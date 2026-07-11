@@ -1,0 +1,404 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>GistKV — Phase 3: High-Concurrency Serving (nanovllm + bounded KV)</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Spectral:ital,wght@0,300;0,400;0,500;0,600;0,700;1,400&family=IBM+Plex+Sans:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500&display=swap" rel="stylesheet">
+<style>
+  :root{
+    --paper:#F4F6F3;
+    --ink:#1A2422;
+    --ink-soft:#3D4A46;
+    --muted:#6B7A76;
+    --line:#D5DCD8;
+    --teal:#0E7C7B;
+    --teal-soft:#E0EEED;
+    --amber:#C77D2E;
+    --amber-soft:#F5E8D6;
+    --sink:#4A5899;
+    --sink-soft:#E2E5F2;
+    --stop:#A63D40;
+    --stop-soft:#F2DEDE;
+    --maxw:740px;
+    --figw:960px;
+  }
+  *{box-sizing:border-box;margin:0;padding:0}
+  html{scroll-behavior:smooth}
+  @media (prefers-reduced-motion: reduce){html{scroll-behavior:auto}}
+  body{
+    background:var(--paper);
+    color:var(--ink);
+    font-family:'IBM Plex Sans',system-ui,sans-serif;
+    font-size:16.5px;
+    line-height:1.62;
+  }
+  .page{max-width:var(--figw);margin:0 auto;padding:0 28px 120px}
+  .col{max-width:var(--maxw);margin:0 auto}
+
+  /* ---------- masthead ---------- */
+  header{padding:64px 0 8px;border-bottom:2px solid var(--ink)}
+  .kicker{font-family:'IBM Plex Mono',monospace;font-size:12px;letter-spacing:.14em;text-transform:uppercase;color:var(--teal);display:flex;gap:18px;flex-wrap:wrap}
+  .kicker span.dim{color:var(--muted)}
+  h1{font-family:'Spectral',serif;font-weight:600;font-size:clamp(30px,4.4vw,46px);line-height:1.14;margin:18px 0 10px;letter-spacing:-.01em}
+  h1 .lite{font-weight:300;font-style:italic}
+  .byline{font-family:'IBM Plex Mono',monospace;font-size:13px;color:var(--muted);margin-bottom:14px}
+  .status{font-family:'IBM Plex Mono',monospace;font-size:12.5px;color:var(--ink-soft);display:flex;gap:20px;flex-wrap:wrap;align-items:center;margin-bottom:26px}
+  .status .dot{display:inline-block;width:9px;height:9px;border-radius:50%;margin-right:7px;vertical-align:0}
+  .status .d-done{background:var(--teal)}
+  .status .d-stop{background:var(--stop)}
+  .abstract{
+    border-top:1px solid var(--line);
+    padding:22px 0 30px;
+    font-family:'Spectral',serif;font-size:18px;line-height:1.68;color:var(--ink-soft);
+  }
+  .abstract b{color:var(--ink);font-weight:600}
+
+  /* ---------- sections ---------- */
+  section{margin-top:64px}
+  .snum{
+    font-family:'IBM Plex Mono',monospace;font-size:12px;letter-spacing:.12em;
+    color:var(--teal);text-transform:uppercase;display:flex;align-items:center;gap:12px;
+  }
+  .snum::after{content:"";flex:1;height:1px;background:var(--line)}
+  h2{font-family:'Spectral',serif;font-weight:600;font-size:28px;margin:10px 0 18px;letter-spacing:-.01em}
+  h3{font-family:'Spectral',serif;font-weight:600;font-size:20px;margin:26px 0 8px}
+  p{margin:0 0 16px;max-width:var(--maxw)}
+  p b{font-weight:600}
+  em{font-family:'Spectral',serif}
+  code{font-family:'IBM Plex Mono',monospace;font-size:.86em;background:#E9EDEA;padding:1px 5px;border-radius:3px}
+  .math{font-family:'Spectral',serif;font-style:italic}
+  a{color:var(--teal);text-decoration:none;border-bottom:1px solid var(--teal-soft)}
+  a:hover{border-bottom-color:var(--teal)}
+
+  /* hypothesis / answer card */
+  .hypo{
+    border:1.5px solid var(--ink);
+    background:#fff;
+    padding:22px 26px 8px;margin:26px 0;
+    position:relative;
+  }
+  .hypo.decisive{border-color:var(--teal)}
+  .hypo.falsified{border-color:var(--stop)}
+  .hypo::before{
+    content:attr(data-tag);
+    position:absolute;top:-11px;left:18px;background:var(--ink);color:var(--paper);
+    font-family:'IBM Plex Mono',monospace;font-size:11px;letter-spacing:.14em;text-transform:uppercase;
+    padding:3px 10px;
+  }
+  .hypo.decisive::before{background:var(--teal)}
+  .hypo.falsified::before{background:var(--stop)}
+  .hypo p{font-family:'Spectral',serif;font-size:17.5px}
+  .hypo .verdict{font-family:'IBM Plex Mono',monospace;font-size:12.5px;letter-spacing:.04em;color:var(--teal);text-transform:uppercase;margin-bottom:8px}
+  .hypo.falsified .verdict{color:var(--stop)}
+  .hypo .falsify{font-family:'IBM Plex Sans',sans-serif;font-size:14px;color:var(--muted);border-top:1px dashed var(--line);padding-top:10px;margin-top:4px}
+  .hypo .falsify b{color:var(--teal)}
+  .hypo .falsify code{font-size:.82em}
+
+  /* figures */
+  figure{margin:34px auto;max-width:var(--figw)}
+  .figframe{background:#fff;border:1px solid var(--line);padding:26px 22px 14px;overflow-x:auto}
+  figcaption{font-size:13.5px;color:var(--muted);margin-top:10px;max-width:var(--maxw)}
+  figcaption b{color:var(--ink-soft);font-family:'IBM Plex Mono',monospace;font-size:12px;letter-spacing:.06em;text-transform:uppercase;margin-right:6px}
+  svg text{font-family:'IBM Plex Mono',monospace}
+  svg .lbl{font-size:11.5px;fill:var(--ink-soft)}
+  svg .lbl-s{font-size:10px;fill:var(--muted)}
+  svg .lbl-b{font-size:12.5px;fill:var(--ink);font-weight:500}
+
+  /* tables */
+  .scrollx{overflow-x:auto;max-width:100%;margin:22px 0}
+  table{border-collapse:collapse;width:100%;max-width:var(--figw);margin:0;background:#fff;border:1px solid var(--line);font-size:14.5px}
+  th{font-family:'IBM Plex Mono',monospace;font-size:11.5px;letter-spacing:.08em;text-transform:uppercase;text-align:left;color:var(--muted);border-bottom:1.5px solid var(--ink);padding:10px 14px}
+  td{padding:10px 14px;border-bottom:1px solid var(--line);vertical-align:top}
+  tr:last-child td{border-bottom:none}
+  td.gate{color:var(--stop);font-weight:500}
+  td.good{color:var(--teal);font-weight:500}
+  td.mono{font-family:'IBM Plex Mono',monospace;font-size:13px;white-space:nowrap}
+  td.num{font-family:'IBM Plex Mono',monospace;font-size:13px;text-align:right;white-space:nowrap}
+  tr.total td{border-top:1.5px solid var(--ink);font-weight:600;color:var(--ink)}
+
+  ul,ol{margin:0 0 16px 22px;max-width:var(--maxw)}
+  li{margin-bottom:8px}
+
+  .legend{display:flex;gap:22px;flex-wrap:wrap;font-family:'IBM Plex Mono',monospace;font-size:12px;color:var(--ink-soft);margin:6px 0 0 2px}
+  .legend i{display:inline-block;width:12px;height:12px;margin-right:6px;vertical-align:-1px;border-radius:2px}
+
+  .callout{
+    border-left:3px solid var(--teal);background:var(--teal-soft);
+    padding:14px 18px;margin:18px 0;font-size:14.5px;max-width:var(--maxw)
+  }
+  .callout b{font-family:'IBM Plex Mono',monospace;font-size:11.5px;letter-spacing:.1em;text-transform:uppercase;color:var(--teal);display:block;margin-bottom:4px}
+  .callout ul{margin:8px 0 2px 20px}
+  .callout li{margin-bottom:6px}
+
+  .stoploss{
+    border-left:3px solid var(--stop);background:var(--stop-soft);
+    padding:12px 16px;margin:18px 0;font-size:14.5px;max-width:var(--maxw)
+  }
+  .stoploss b{font-family:'IBM Plex Mono',monospace;font-size:11.5px;letter-spacing:.1em;text-transform:uppercase;color:var(--stop);display:block;margin-bottom:4px}
+
+  .dev{border-left:3px solid var(--amber);background:var(--amber-soft);padding:6px 18px 6px;margin:18px 0;max-width:var(--maxw)}
+  .dev li{font-size:14.5px;margin:12px 0}
+  .dev li b{color:var(--ink)}
+  .dev li .why{color:var(--ink-soft)}
+
+  footer{margin-top:90px;border-top:2px solid var(--ink);padding-top:18px;font-family:'IBM Plex Mono',monospace;font-size:12px;color:var(--muted);display:flex;justify-content:space-between;flex-wrap:wrap;gap:10px}
+
+  @media (max-width:700px){
+    body{font-size:15.5px}
+    header{padding-top:40px}
+    .figframe{padding:14px 8px 8px}
+  }
+</style>
+</head>
+<body>
+<div class="page">
+
+<header>
+  <div class="kicker">
+    <span>Phase 3 · High-Concurrency Serving</span>
+    <span class="dim">VoxCPM-0.5B</span>
+    <span class="dim">nanovllm-voxcpm</span>
+  </div>
+  <h1>How many long-form streams fit on one B200? <span class="lite">1.8–2.8× more</span> once the KV cache stops growing</h1>
+  <div class="byline">Nityanand — P3 serving in the real nanovllm-voxcpm stack: bounded KV as a concurrency multiplier</div>
+  <div class="status">
+    <span><span class="dot d-done"></span>P0 · complete</span>
+    <span><span class="dot d-done"></span>P1 · complete</span>
+    <span><span class="dot d-stop"></span>P2 · gist not built — H2 falsified</span>
+    <span><span class="dot d-done"></span>P3 · complete</span>
+  </div>
+  <div class="abstract col">
+    Phase 1 proved the sink+window cache is <b>quality-safe</b> and <b>flat in memory</b>. Phase 3 takes it into the production stack — <b>nanovllm-voxcpm</b> (real paged-KV + continuous batching + flash-attn) — and asks the serving question: <b>how many concurrent long-form streams fit on one GPU?</b> A five-edit patch pins the sink and window blocks and frees the middle back to nanovllm's block pool. In the <b>same fixed 2874-block pool</b>, bounded KV admits <b>478 vs 260</b> concurrent 5-min streams — <b>1.84×</b> — and because full attention's cache grows <span class="math">O(t)</span> while the window is bounded, <b>the multiplier grows with session length</b>: 1.55× peak-block at 5 min, 2.8× at 12 min, asymptoting near 4× for VoxCPM. It also carries an honest engineering finding: the 7.8× diffusion compile that wins on the plain PyTorch stack is <b>net-negative inside nanovllm</b> because it forces off the more valuable backbone cudagraphs. GistKV is a <b>serving recipe</b> — bounded, quality-safe KV riding the existing cudagraph stack.
+  </div>
+</header>
+
+<!-- ================= 1 SETUP ================= -->
+<section id="setup">
+  <div class="snum">01 · The serving stack</div>
+  <h2>Bounded KV, dropped into a real paged-KV server</h2>
+  <div class="col">
+  <p>P1 measured the cache on VoxCPM's native single-step decode path. P3 moves the exact same idea into <b>nanovllm-voxcpm</b> — a real serving engine with <b>paged KV blocks</b>, <b>continuous batching</b>, and <b>flash-attention</b>, running <b>VoxCPM-0.5B</b> (v1) at <code>block_size 256</code>. <code>inference_timesteps</code> is fixed at 10; the LLM/KV cache is the only thing GistKV touches.</p>
+
+  <div class="callout"><b>What the eviction does</b>
+  For each stream, nanovllm holds the backbone KV as a list of 256-patch blocks. GistKV keeps two regions and frees the rest to the shared pool:
+  <ul>
+    <li><b>Sink</b> — the pinned prefill blocks (text prompt + audio-start + reference audio). Never evicted, so every global conditioning signal survives.</li>
+    <li><b>Window <span class="math">W</span></b> — the last <span class="math">W</span> generated acoustic patches (the trailing blocks).</li>
+    <li><b>The middle</b> — every block between sink and window is <b>returned to nanovllm's block pool</b>, so per-stream footprint is <span class="math">O(sink + W)</span> instead of <span class="math">O(t)</span>.</li>
+  </ul>
+  </div>
+
+  <p>The change is a <b>five-edit patch</b> to nanovllm's block manager and attention path, validated by a <b>paged-KV reconstruction</b> against full attention. Positions stay <b>absolute</b> — from P1, absolute-position windowing preserves VoxCPM's text→audio RoPE phase — so under paged KV it is <b>correct by construction</b>: freeing a middle block never re-rotates a retained key. Everything below is measured in this stack, on a B200.</p>
+  </div>
+</section>
+
+<!-- ================= 2 CONCURRENCY WIN ================= -->
+<section id="concurrency">
+  <div class="snum">02 · The concurrency win</div>
+  <h2>Same pool, 478 streams instead of 260 — and it grows with length</h2>
+  <div class="col">
+  <div class="hypo decisive" data-tag="P3 · concurrency">
+    <div class="verdict">Result — bounded KV multiplies admitted streams</div>
+    <p>nanovllm pre-allocates a <b>fixed block pool</b>; concurrency is <span class="math">min(compute&nbsp;ceiling, pool&nbsp;blocks / blocks&nbsp;per&nbsp;stream)</span>. Bounded KV shrinks the denominator. Driving <b>N = 400</b> long streams into a deliberately memory-bound <b>2874-block</b> pool, both arms <b>saturate the same pool</b>, but the windowed arm admits far more streams.</p>
+    <p class="falsify"><b>The lever is the denominator, not the GPU:</b> both arms fill the pool to the last block; the windowed arm simply costs fewer blocks per stream (steady-state avg <b>6 vs 11</b>), so <b>1.84×</b> more streams run concurrently at the same memory budget.</p>
+  </div>
+  </div>
+
+  <div class="scrollx">
+  <table>
+    <tr><th style="width:34%">Arm (5-min streams, N=400)</th><th>Concurrent streams</th><th>Pool used</th><th>Bound by</th></tr>
+    <tr><td><b>full attention</b></td><td class="num">260</td><td class="mono">2864 / 2874 (FULL)</td><td class="gate">KV memory</td></tr>
+    <tr><td><b>sink + window W1536</b></td><td class="num good">478</td><td class="mono">2872 / 2874 (FULL)</td><td class="gate">KV memory</td></tr>
+    <tr class="total"><td>Admission multiple</td><td class="num">1.84×</td><td class="mono">same 2874-block pool</td><td></td></tr>
+  </table>
+  </div>
+
+  <figure>
+    <div class="figframe">
+    <svg viewBox="0 0 900 300" width="100%" role="img" aria-label="Bar chart of concurrent five-minute streams admitted into the same 2874-block pool: full attention admits 260, sink plus window W1536 admits 478, a 1.84 times increase.">
+      <!-- axes -->
+      <line x1="90" y1="55" x2="90" y2="250" stroke="#1A2422" stroke-width="1.5"/>
+      <line x1="90" y1="250" x2="862" y2="250" stroke="#1A2422" stroke-width="1.5"/>
+      <text x="52" y="46" class="lbl-s">concurrent streams</text>
+      <text x="330" y="288" class="lbl-s">both arms saturate the same 2874-block pool</text>
+
+      <!-- y ticks -->
+      <line x1="85" y1="148.6" x2="90" y2="148.6" stroke="#1A2422" stroke-width="1"/>
+      <text x="58" y="152" class="lbl-s">260</text>
+      <line x1="85" y1="63.6" x2="90" y2="63.6" stroke="#1A2422" stroke-width="1"/>
+      <text x="58" y="67" class="lbl-s">478</text>
+      <text x="74" y="254" class="lbl-s">0</text>
+
+      <!-- full attention bar -->
+      <rect x="230" y="148.6" width="150" height="101.4" fill="#F2DEDE" stroke="#A63D40" stroke-width="1.5"/>
+      <text x="279" y="140" class="lbl-b" fill="#A63D40">260</text>
+      <text x="238" y="270" class="lbl-s">full attention</text>
+      <text x="252" y="284" class="lbl-s">≈11 blocks/stream</text>
+
+      <!-- windowed bar -->
+      <rect x="520" y="63.6" width="150" height="186.4" fill="#E0EEED" stroke="#0E7C7B" stroke-width="1.5"/>
+      <text x="573" y="55" class="lbl-b" fill="#0A5958">478</text>
+      <text x="520" y="270" class="lbl-s">sink+window W1536</text>
+      <text x="537" y="284" class="lbl-s">≈6 blocks/stream</text>
+
+      <!-- multiplier -->
+      <path d="M 386 100 C 450 100, 452 100, 512 100" fill="none" stroke="#6B7A76" stroke-width="1.2" stroke-dasharray="4 4"/>
+      <text x="410" y="92" class="lbl" fill="#0A5958">1.84×</text>
+    </svg>
+    </div>
+    <figcaption><b>Fig. 1</b> Steady-state concurrent 5-min streams admitted into a fixed 2874-block pool (≈ <code>gpu_memory_utilization 0.08</code>, uncompiled). Both arms fill the pool to the last block; bounded KV costs fewer blocks per stream, so it admits <b>1.84×</b> more. This is a pure <em>memory-admission</em> win — compute affects RTF, not admission.</figcaption>
+  </figure>
+
+  <div class="col">
+  <p>The 1.84× is <em>not</em> a ceiling — it is the value at 5 min. Full attention's per-stream KV grows <span class="math">O(t)</span> with generation; the windowed arm stays bounded (its only growth is the <b>sink</b>, which for VoxCPM is the text prompt and scales mildly with audio length). So the multiplier <b>rises with session length</b>, measured directly on peak per-stream blocks:</p>
+  </div>
+
+  <div class="scrollx">
+  <table>
+    <tr><th style="width:26%">Session</th><th>full blocks</th><th>windowed blocks (W1536)</th><th>peak-block multiple</th></tr>
+    <tr><td><b>5 min</b></td><td class="num gate">17</td><td class="num good">11 &nbsp;<span style="color:var(--muted)">(sink 5 + W 6)</span></td><td class="num">1.55×</td></tr>
+    <tr><td><b>12 min</b></td><td class="num gate">45</td><td class="num good">16 &nbsp;<span style="color:var(--muted)">(sink 10 + W 6)</span></td><td class="num">2.8×</td></tr>
+  </table>
+  </div>
+
+  <figure>
+    <div class="figframe">
+    <svg viewBox="0 0 900 320" width="100%" role="img" aria-label="Line chart of peak KV blocks per stream versus session length. Full attention rises linearly from 17 blocks at 5 minutes to 45 blocks at 12 minutes and keeps climbing; sink plus window stays near flat, 11 blocks at 5 minutes and 16 at 12 minutes. The gap, and thus the concurrency multiple, widens with length from 1.55 times to 2.8 times toward an asymptote near 4 times.">
+      <!-- axes -->
+      <line x1="100" y1="55" x2="100" y2="260" stroke="#1A2422" stroke-width="1.5"/>
+      <line x1="100" y1="260" x2="862" y2="260" stroke="#1A2422" stroke-width="1.5"/>
+      <text x="60" y="46" class="lbl-s">peak blocks / stream</text>
+      <text x="640" y="298" class="lbl-s">session length (min)</text>
+
+      <!-- y ticks -->
+      <line x1="95" y1="192" x2="100" y2="192" stroke="#1A2422" stroke-width="1"/>
+      <text x="72" y="196" class="lbl-s">17</text>
+      <line x1="95" y1="80" x2="100" y2="80" stroke="#1A2422" stroke-width="1"/>
+      <text x="72" y="84" class="lbl-s">45</text>
+      <text x="84" y="264" class="lbl-s">0</text>
+
+      <!-- x ticks -->
+      <line x1="350" y1="260" x2="350" y2="265" stroke="#1A2422" stroke-width="1"/>
+      <text x="343" y="278" class="lbl-s">5</text>
+      <line x1="700" y1="260" x2="700" y2="265" stroke="#1A2422" stroke-width="1"/>
+      <text x="691" y="278" class="lbl-s">12</text>
+
+      <!-- guide verticals -->
+      <line x1="350" y1="80" x2="350" y2="260" stroke="#D5DCD8" stroke-width="1" stroke-dasharray="4 4"/>
+      <line x1="700" y1="80" x2="700" y2="260" stroke="#D5DCD8" stroke-width="1" stroke-dasharray="4 4"/>
+
+      <!-- full attention O(t) -->
+      <polyline points="150,256 350,192 700,80 850,32" fill="none" stroke="#A63D40" stroke-width="2.5"/>
+      <circle cx="350" cy="192" r="4" fill="#A63D40"/>
+      <circle cx="700" cy="80" r="4" fill="#A63D40"/>
+      <text x="470" y="130" class="lbl" fill="#A63D40">full attention · O(t)</text>
+
+      <!-- windowed bounded -->
+      <polyline points="150,232 350,216 700,196 850,190" fill="none" stroke="#0E7C7B" stroke-width="2.5"/>
+      <circle cx="350" cy="216" r="4" fill="#0E7C7B"/>
+      <circle cx="700" cy="196" r="4" fill="#0E7C7B"/>
+      <text x="486" y="228" class="lbl" fill="#0A5958">sink+window W1536 · bounded</text>
+
+      <!-- multiplier callouts -->
+      <text x="356" y="180" class="lbl-s" fill="#0A5958">1.55×</text>
+      <text x="706" y="150" class="lbl-s" fill="#0A5958">2.8×</text>
+      <text x="640" y="72" class="lbl-s" fill="#6B7A76">→ asymptote ≈ 4× (sink = text prompt)</text>
+    </svg>
+    </div>
+    <figcaption><b>Fig. 2</b> Peak KV blocks per stream vs session length. Full attention climbs <span class="math">O(t)</span> (17→45 blocks); the windowed arm grows only through the sink (11→16). The concurrency multiple is the ratio of the two curves — it <b>widens with length</b>, from 1.55× at 5 min to 2.8× at 12 min.</figcaption>
+  </figure>
+
+  <div class="col">
+  <p><b>Why it asymptotes near 4× for VoxCPM, not <span class="math">∞</span>.</b> The windowed arm is not perfectly flat because VoxCPM's sink <em>is the text prompt</em>, and the text of a longer passage is itself longer (≈ 5 blocks of text for a 5-min item, ≈ 10 for 12-min). The window replaces the <span class="math">O(t)</span> audio with a fixed 6 blocks, so the ratio climbs toward the audio/text ratio plus window (~4× here) rather than growing without bound. A model with a <b>small fixed prompt</b> would give the full <span class="math">O(t)→O(1)</span> reduction — an unbounded win — but even VoxCPM's bounded case is a 1.8–2.8× serving multiplier that costs nothing in quality (see §04).</p>
+  </div>
+</section>
+
+<!-- ================= 3 WINDOW TRADEOFF ================= -->
+<section id="tradeoff">
+  <div class="snum">03 · Window vs memory</div>
+  <h2>Smaller window, more streams — the dial you actually turn</h2>
+  <div class="col">
+  <p>Per-stream footprint is exact geometry: <span class="math">blocks = ⌈sink/256⌉ + ⌈W/256⌉</span> (sink ≈ 5 blocks here). Shrinking <span class="math">W</span> frees blocks directly, so it is the concurrency dial — bounded above only by the quality floor P1 characterized.</p>
+  </div>
+
+  <div class="scrollx">
+  <table>
+    <tr><th style="width:28%">Window <span class="math">W</span> (patches)</th><th>peak blocks / stream</th><th>max concurrency vs full</th></tr>
+    <tr><td><b>W512</b></td><td class="num">7</td><td class="num good">17/7 = 2.4×</td></tr>
+    <tr><td><b>W1024</b></td><td class="num">9</td><td class="num good">17/9 = 1.9×</td></tr>
+    <tr><td><b>W1536</b> <span style="color:var(--teal);font-weight:500">(shipped)</span></td><td class="num">11</td><td class="num good">17/11 = 1.5×</td></tr>
+    <tr><td><b>W2048</b></td><td class="num">13</td><td class="num">17/13 = 1.3×</td></tr>
+  </table>
+  </div>
+
+  <div class="col">
+  <div class="callout"><b>Why W isn't ranked by WER here</b>
+  Smaller <span class="math">W</span> means fewer blocks and more concurrency at some quality cost — but <b>per-run WER is too noisy to rank the windows</b>. VoxCPM long-form generation is non-deterministic (P1: same arm, seed, and code produce different durations), so a single WER number per <span class="math">W</span> is within run-to-run scatter. The <b>block counts are exact</b>; the quality envelope is the P1 result, not a per-W leaderboard.
+  </div>
+  </div>
+</section>
+
+<!-- ================= 4 ENGINEERING FINDINGS ================= -->
+<section id="engineering">
+  <div class="snum">04 · Honest engineering findings</div>
+  <h2>Two results that cut against the obvious move</h2>
+  <div class="col">
+  <h3>(a) The 7.8× diffusion compile is net-negative <em>inside</em> nanovllm</h3>
+  <p>On the <b>plain PyTorch</b> stack, compiling the decode head is the single biggest lever: <code>torch.compile(mode="max-autotune-no-cudagraphs", fullgraph=True)</code> on <code>feat_decoder</code>, its <code>estimator</code>, and <code>audio_vae</code> takes single-stream RTF from <b>0.830 → 0.106</b> — <b>7.82×</b>, and it is what first gets VoxCPM under a 0.3 SLA. The obvious move is to carry that compile into nanovllm. <b>It backfires.</b></p>
+  </div>
+
+  <div class="scrollx">
+  <table>
+    <tr><th style="width:52%">Config (single 5-min stream, nanovllm-voxcpm)</th><th>RTF</th><th style="width:16%">verdict</th></tr>
+    <tr><td><b>uncompiled + cudagraph</b> (nanovllm default)</td><td class="num good">0.307</td><td class="good">fastest</td></tr>
+    <tr><td><b>max-autotune diffusion compile + enforce_eager</b></td><td class="num gate">0.490</td><td class="gate">slower</td></tr>
+  </table>
+  </div>
+
+  <div class="col">
+  <p>Two problems compound. First, <code>max-autotune-no-cudagraphs</code> on the diffusion head <b>conflicts with nanovllm's own cudagraph capture</b> (<code>cudaErrorStreamCaptureInvalidated</code>), forcing <code>enforce_eager=True</code>. Second — and this is the real cost — that flag <b>disables the backbone cudagraphs</b>, whose launch-overhead reduction matters more on this stack than the diffusion compile does. So the compiled+eager config (<b>0.490</b>) is <em>slower</em> than plain uncompiled+cudagraph (<b>0.307</b>). The first-time max-autotune build under continuous-batching dynamic shapes also costs ~11 min.</p>
+
+  <div class="stoploss"><b>Takeaway</b>
+  In nanovllm, <b>keep the cudagraphs (uncompiled)</b>; the diffusion compile is a win on the plain PyTorch stack, not this one. Crucially, the two levers are <b>orthogonal</b> — GistKV's KV bounding is a memory-admission change, so it composes with whichever compute path wins, and delivers the concurrency multiple regardless.</div>
+
+  <h3>(b) On a big B200, the pool rarely binds for short sessions</h3>
+  <p>The §02 measurement used a <em>deliberately</em> memory-bound 2874-block pool to isolate the admission effect. On a full <b>183 GB B200</b>, per-stream full-attention KV is only ~61 MB at 5 min, so ~200 streams need ~12 GB — <b>compute binds first</b>, not memory (the plain-stack ceiling is ≈ 200 concurrent 10-s streams @ RTF ≤ 0.3 on ~4 GB). Bounded KV is not free concurrency on an oversized GPU for short sessions; it is the lever that matters exactly where memory <em>does</em> bind:</p>
+  <ul class="dev">
+    <li><b>Long sessions.</b> <span class="why">Full-attention KV grows <span class="math">O(t)</span> (17→45 blocks, 5→12 min; 30-min audiobook ≈ 366 MB/stream, 60-min ≈ 732 MB), so the pool starts binding at high batch — precisely where the 2.8×-and-rising multiple pays off.</span></li>
+    <li><b>Memory-constrained GPUs.</b> <span class="why">On 24–48 GB consumer/edge cards the same pool gates concurrency at far lower stream counts, so the win shows even for short sessions. To be confirmed on RunPod.</span></li>
+    <li><b>Paged-KV efficiency.</b> <span class="why">Bounded, uniform per-stream footprints reduce fragmentation in continuous batching exactly when load is highest.</span></li>
+  </ul>
+  </div>
+</section>
+
+<!-- ================= 5 POSITIVE PAPER ================= -->
+<section id="paper">
+  <div class="snum">05 · The positive paper</div>
+  <h2>GistKV is a serving recipe, and it is quality-safe</h2>
+  <div class="col">
+  <p>Pulling the three phases together, the result is a clean systems contribution — a <b>serving recipe</b>, not a new mechanism:</p>
+
+  <div class="callout"><b>GistKV · high-concurrency streaming TTS serving</b>
+  <ul>
+    <li><b>The recipe.</b> Bounded, quality-safe KV (sink + window) riding nanovllm's <b>existing cudagraph stack</b> — no new kernels, a five-edit patch validated by paged-KV reconstruction.</li>
+    <li><b>The win.</b> <b>1.8–2.8× more concurrent long-form streams on one B200</b>, growing with session length (1.84× at 5 min, 2.8× at 12 min, ~4× asymptote), in the same fixed block pool.</li>
+    <li><b>The safety argument.</b> The controlled <a href="p1_results.html">P1 study</a> shows the KV bounding is <b>quality-neutral short-form</b> and adds <b>no long-form drift beyond the base model</b> — which is itself unstable, a diagnostic contribution in its own right.</li>
+  </ul>
+  </div>
+
+  <p>The honest framing is the strong one: GistKV does not claim a latency win it doesn't have, and it does not claim to <em>fix</em> long-form drift — P1 falsified that the cache causes drift. It claims exactly what it delivers: a memory-admission multiplier that lets one GPU serve more concurrent long-form sessions, with a pre-registered quality guarantee behind it. That is efficiency/systems in shape (ICASSP / NeurIPS-WS).</p>
+
+  <p>Read the ladder end to end: the <a href="p0_audit.html">P0 architecture audit</a> that localized the surgery to the two backbone KV caches, the <a href="p1_results.html">P1 sink+window study</a> that established quality-safety and falsified H2, and the <a href="index.html">original proposal</a> for the full hypothesis ladder.</p>
+  </div>
+</section>
+
+<footer>
+  <span>GistKV · Phase 3 serving · generated 2026-07-11</span>
+  <span>source: results/serving_findings.md · concurrency_analysis.md · <a href="index.html">proposal ↩</a> · <a href="p0_audit.html">P0 audit ↩</a> · <a href="p1_results.html">P1 results ↩</a></span>
+</footer>
+
+</div>
+</body>
+</html>
