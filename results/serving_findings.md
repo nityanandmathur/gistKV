@@ -62,10 +62,11 @@ memory-constrained GPUs — the latter to be confirmed on RunPod).
 | arm | concurrent streams | pool used | bound by |
 |-----|--------------------|-----------|----------|
 | full attention | **260** | 2864/2874 (FULL) | KV memory |
-| sink+window W1536 | **≥397** | 2783/2874 (not full) | N=400 cap, not memory |
+| sink+window W1536 | **478** | 2872/2874 (FULL) | KV memory |
 
-Bounded KV admits **≥1.53× more concurrent 5-min streams** in the same pool (full
-is memory-bound at 260; windowed had headroom at 397). Uncompiled here, so this is
+Both saturate the same 2874-block pool: **bounded KV admits 478 vs 260 concurrent
+5-min streams = 1.84×** (steady-state avg blocks: full 11, windowed 6). At 12-min
+sessions this rises to 2.8×. Uncompiled here, so this is
 the pure *memory-admission* win (compute affects RTF, not admission). The multiple
 **grows with session length** (windowed stays 11 blocks; full grows O(t)); it
 asymptotes near audio/text ratio + window (~2–4× for VoxCPM, since the pinned
