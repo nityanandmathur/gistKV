@@ -12,6 +12,7 @@ p = argparse.ArgumentParser()
 p.add_argument("--gpu", required=True)
 p.add_argument("--arm", required=True, choices=["full", "sink_window", "gist"])
 p.add_argument("--window", type=int, default=512)
+p.add_argument("--position_mode", default="compact", choices=["compact", "absolute"])
 p.add_argument("--out", default="results/p1_pilot")
 p.add_argument("--n_short", type=int, default=8)
 p.add_argument("--n_mid", type=int, default=4)
@@ -31,7 +32,8 @@ SEC_PER_PATCH = 0.08
 # generation caps + per-set model max_length (patches). Full arm preallocates.
 SET_CFG = {"short": {"max_len": 400}, "mid": {"max_len": 1300}, "long": {"max_len": 5200}}
 
-arm_tag = args.arm if args.arm == "full" else f"{args.arm}_W{args.window}"
+_pm = "" if args.position_mode == "compact" else f"_{args.position_mode}"
+arm_tag = args.arm if args.arm == "full" else f"{args.arm}_W{args.window}{_pm}"
 outdir = f"/root/gistKV/{args.out}/{arm_tag}"
 os.makedirs(f"{outdir}/samples", exist_ok=True)
 ref_texts = json.load(open(f"{DATA}/ref_texts.json"))
@@ -47,7 +49,8 @@ def load_set(name, n):
 items = load_set("short", args.n_short) + load_set("mid", args.n_mid) + load_set("long", args.n_long)
 print(f"[{arm_tag} gpu{args.gpu}] {len(items)} items", flush=True)
 
-model = GistKVModel(arm=args.arm, window=args.window, device="cuda", max_length=7168)
+model = GistKVModel(arm=args.arm, window=args.window, position_mode=args.position_mode,
+                    device="cuda", max_length=7168)
 
 meta_path = f"{outdir}/gen_meta.jsonl"
 with open(meta_path, "w") as mf:
