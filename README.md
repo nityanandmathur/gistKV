@@ -3,6 +3,24 @@
 Bounded-memory streaming TTS: pinned prompt sink + sliding window +
 query-readable gist state, retrofit onto VoxCPM for high-concurrency serving.
 
+## Results & status (start here)
+
+- **[results/SUMMARY.md](results/SUMMARY.md)** — the full project arc + headline in one page.
+- Findings: `results/p0_audit.md`, `results/p1_findings.md`, `results/serving_findings.md`,
+  `results/concurrency_analysis.md`, `results/DEVIATIONS.md`.
+- Docs (GitHub-Pages ready): `docs/p0_audit.html`, `docs/p1_results.html`, `docs/serving.html`.
+- Code: `gistkv/` (cache surgery, eval harness, serving benchmarks); vendored
+  VoxCPM + nanovllm-voxcpm with GistKV changes in `vendor/`. Artifacts on private
+  HF dataset `nityanandmathur/gistkv-artifacts`.
+
+**Headline.** P0: the diffusion head reads no KV history → surgery is backbone-only.
+P1: sink+window is short-form-neutral (H1 ✓); **H2 falsified** — long-form drift is
+an intrinsic VoxCPM instability (full attention runs away *more* than sink+window),
+not the cache, so the P2 gist was not built. Compile of the diffusion head = 7.8× on
+the plain stack (not compute-bound). P3: sink+window **KV eviction in nanovllm-voxcpm
+→ 1.84× more concurrent 5-min streams (2.8× at 12-min)** on one B200, growing with
+session length. Quality-safe bounded KV for high-concurrency serving.
+
 ## Contents
 
 | File         | What it is                                                        |
