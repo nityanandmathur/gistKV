@@ -1,0 +1,335 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>GistKV — Phase 0: VoxCPM Architecture Audit</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Spectral:ital,wght@0,300;0,400;0,500;0,600;0,700;1,400&family=IBM+Plex+Sans:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500&display=swap" rel="stylesheet">
+<style>
+  :root{
+    --paper:#F4F6F3;
+    --ink:#1A2422;
+    --ink-soft:#3D4A46;
+    --muted:#6B7A76;
+    --line:#D5DCD8;
+    --teal:#0E7C7B;
+    --teal-soft:#E0EEED;
+    --amber:#C77D2E;
+    --amber-soft:#F5E8D6;
+    --sink:#4A5899;
+    --sink-soft:#E2E5F2;
+    --stop:#A63D40;
+    --stop-soft:#F2DEDE;
+    --maxw:740px;
+    --figw:960px;
+  }
+  *{box-sizing:border-box;margin:0;padding:0}
+  html{scroll-behavior:smooth}
+  @media (prefers-reduced-motion: reduce){html{scroll-behavior:auto}}
+  body{
+    background:var(--paper);
+    color:var(--ink);
+    font-family:'IBM Plex Sans',system-ui,sans-serif;
+    font-size:16.5px;
+    line-height:1.62;
+  }
+  .page{max-width:var(--figw);margin:0 auto;padding:0 28px 120px}
+  .col{max-width:var(--maxw);margin:0 auto}
+
+  /* ---------- masthead ---------- */
+  header{padding:64px 0 8px;border-bottom:2px solid var(--ink)}
+  .kicker{font-family:'IBM Plex Mono',monospace;font-size:12px;letter-spacing:.14em;text-transform:uppercase;color:var(--teal);display:flex;gap:18px;flex-wrap:wrap}
+  .kicker span.dim{color:var(--muted)}
+  h1{font-family:'Spectral',serif;font-weight:600;font-size:clamp(30px,4.4vw,46px);line-height:1.14;margin:18px 0 10px;letter-spacing:-.01em}
+  h1 .lite{font-weight:300;font-style:italic}
+  .byline{font-family:'IBM Plex Mono',monospace;font-size:13px;color:var(--muted);margin-bottom:14px}
+  .status{font-family:'IBM Plex Mono',monospace;font-size:12.5px;color:var(--ink-soft);display:flex;gap:20px;flex-wrap:wrap;align-items:center;margin-bottom:26px}
+  .status .dot{display:inline-block;width:9px;height:9px;border-radius:50%;margin-right:7px;vertical-align:0}
+  .status .d-done{background:var(--teal)}
+  .status .d-prog{background:var(--amber)}
+  .abstract{
+    border-top:1px solid var(--line);
+    padding:22px 0 30px;
+    font-family:'Spectral',serif;font-size:18px;line-height:1.68;color:var(--ink-soft);
+  }
+  .abstract b{color:var(--ink);font-weight:600}
+
+  /* ---------- sections ---------- */
+  section{margin-top:64px}
+  .snum{
+    font-family:'IBM Plex Mono',monospace;font-size:12px;letter-spacing:.12em;
+    color:var(--teal);text-transform:uppercase;display:flex;align-items:center;gap:12px;
+  }
+  .snum::after{content:"";flex:1;height:1px;background:var(--line)}
+  h2{font-family:'Spectral',serif;font-weight:600;font-size:28px;margin:10px 0 18px;letter-spacing:-.01em}
+  h3{font-family:'Spectral',serif;font-weight:600;font-size:20px;margin:26px 0 8px}
+  p{margin:0 0 16px;max-width:var(--maxw)}
+  p b{font-weight:600}
+  em{font-family:'Spectral',serif}
+  code{font-family:'IBM Plex Mono',monospace;font-size:.86em;background:#E9EDEA;padding:1px 5px;border-radius:3px}
+  .math{font-family:'Spectral',serif;font-style:italic}
+  a{color:var(--teal);text-decoration:none;border-bottom:1px solid var(--teal-soft)}
+  a:hover{border-bottom-color:var(--teal)}
+
+  /* hypothesis / answer card */
+  .hypo{
+    border:1.5px solid var(--ink);
+    background:#fff;
+    padding:22px 26px 8px;margin:26px 0;
+    position:relative;
+  }
+  .hypo.decisive{border-color:var(--teal)}
+  .hypo::before{
+    content:attr(data-tag);
+    position:absolute;top:-11px;left:18px;background:var(--ink);color:var(--paper);
+    font-family:'IBM Plex Mono',monospace;font-size:11px;letter-spacing:.14em;text-transform:uppercase;
+    padding:3px 10px;
+  }
+  .hypo.decisive::before{background:var(--teal)}
+  .hypo p{font-family:'Spectral',serif;font-size:17.5px}
+  .hypo .verdict{font-family:'IBM Plex Mono',monospace;font-size:12.5px;letter-spacing:.04em;color:var(--teal);text-transform:uppercase;margin-bottom:8px}
+  .hypo .falsify{font-family:'IBM Plex Sans',sans-serif;font-size:14px;color:var(--muted);border-top:1px dashed var(--line);padding-top:10px;margin-top:4px}
+  .hypo .falsify b{color:var(--stop)}
+  .hypo .falsify code{font-size:.82em}
+
+  /* figures */
+  figure{margin:34px auto;max-width:var(--figw)}
+  .figframe{background:#fff;border:1px solid var(--line);padding:26px 22px 14px;overflow-x:auto}
+  figcaption{font-size:13.5px;color:var(--muted);margin-top:10px;max-width:var(--maxw)}
+  figcaption b{color:var(--ink-soft);font-family:'IBM Plex Mono',monospace;font-size:12px;letter-spacing:.06em;text-transform:uppercase;margin-right:6px}
+  svg text{font-family:'IBM Plex Mono',monospace}
+  svg .lbl{font-size:11.5px;fill:var(--ink-soft)}
+  svg .lbl-s{font-size:10px;fill:var(--muted)}
+  svg .lbl-b{font-size:12.5px;fill:var(--ink);font-weight:500}
+
+  /* tables */
+  .scrollx{overflow-x:auto;max-width:100%;margin:22px 0}
+  table{border-collapse:collapse;width:100%;max-width:var(--figw);margin:0;background:#fff;border:1px solid var(--line);font-size:14.5px}
+  th{font-family:'IBM Plex Mono',monospace;font-size:11.5px;letter-spacing:.08em;text-transform:uppercase;text-align:left;color:var(--muted);border-bottom:1.5px solid var(--ink);padding:10px 14px}
+  td{padding:10px 14px;border-bottom:1px solid var(--line);vertical-align:top}
+  tr:last-child td{border-bottom:none}
+  td.gate{color:var(--stop);font-weight:500}
+  td.mono{font-family:'IBM Plex Mono',monospace;font-size:13px;white-space:nowrap}
+  td.num{font-family:'IBM Plex Mono',monospace;font-size:13px;text-align:right;white-space:nowrap}
+  tr.total td{border-top:1.5px solid var(--ink);font-weight:600;color:var(--ink)}
+
+  ul,ol{margin:0 0 16px 22px;max-width:var(--maxw)}
+  li{margin-bottom:8px}
+
+  .legend{display:flex;gap:22px;flex-wrap:wrap;font-family:'IBM Plex Mono',monospace;font-size:12px;color:var(--ink-soft);margin:6px 0 0 2px}
+  .legend i{display:inline-block;width:12px;height:12px;margin-right:6px;vertical-align:-1px;border-radius:2px}
+
+  .callout{
+    border-left:3px solid var(--teal);background:var(--teal-soft);
+    padding:14px 18px;margin:18px 0;font-size:14.5px;max-width:var(--maxw)
+  }
+  .callout b{font-family:'IBM Plex Mono',monospace;font-size:11.5px;letter-spacing:.1em;text-transform:uppercase;color:var(--teal);display:block;margin-bottom:4px}
+  .callout ul{margin:8px 0 2px 20px}
+  .callout li{margin-bottom:6px}
+
+  .dev{border-left:3px solid var(--amber);background:var(--amber-soft);padding:6px 18px 6px;margin:18px 0;max-width:var(--maxw)}
+  .dev li{font-size:14.5px;margin:12px 0}
+  .dev li b{color:var(--ink)}
+  .dev li .why{color:var(--ink-soft)}
+
+  footer{margin-top:90px;border-top:2px solid var(--ink);padding-top:18px;font-family:'IBM Plex Mono',monospace;font-size:12px;color:var(--muted);display:flex;justify-content:space-between;flex-wrap:wrap;gap:10px}
+
+  @media (max-width:700px){
+    body{font-size:15.5px}
+    header{padding-top:40px}
+    .figframe{padding:14px 8px 8px}
+  }
+</style>
+</head>
+<body>
+<div class="page">
+
+<header>
+  <div class="kicker">
+    <span>Phase 0 · Instrumentation</span>
+    <span class="dim">VoxCPM-0.5B audit</span>
+    <span class="dim">GistKV</span>
+  </div>
+  <h1>Where the memory lives, and where the <span class="lite">surgery</span> goes: a VoxCPM architecture audit</h1>
+  <div class="byline">Nityanand — P0 instrumentation of the pinned baseline, feeding the P1 sink+window sweep</div>
+  <div class="status">
+    <span><span class="dot d-done"></span>P0 · complete</span>
+    <span><span class="dot d-prog"></span>P1 · sink+window sweep — in progress</span>
+  </div>
+  <div class="abstract col">
+    Before compressing anything, we had to find where global context actually flows in vanilla <b>VoxCPM-0.5B</b>. Three questions decided the shape of the surgery: what positional scheme the backbone uses, where the text prompt and reference audio enter, and — the decisive one — whether the per-patch diffusion head reads any KV history. The answer localizes the entire intervention to <b>two backbone KV caches</b>: the diffusion head, local encoder, and VAE are provably untouched. Everything downstream (P1 sink+window, P2 gist) rides on that.
+  </div>
+</header>
+
+<!-- ================= 1 BASELINE ================= -->
+<section id="baseline">
+  <div class="snum">01 · Pinned baseline</div>
+  <h2>The model everything is measured against</h2>
+  <div class="col">
+  <p>Loaded with <code>optimize=False</code> (no <code>torch.compile</code>) so internals stay hookable. All facts below are audited from the installed <code>voxcpm==2.0.3</code> package, the checkpoint's <code>config.json</code>, and a smoke-test generation — not assumed.</p>
+  </div>
+  <div class="scrollx">
+  <table>
+    <tr><th style="width:34%">Pin</th><th>Value</th><th style="width:30%">Source</th></tr>
+    <tr><td><b>HF model</b></td><td class="mono">openbmb/VoxCPM-0.5B</td><td class="mono">config, task.md pin</td></tr>
+    <tr><td><b>Snapshot</b></td><td class="mono">f67d35a3848e…293ee72f</td><td class="mono">p0_baseline.yaml</td></tr>
+    <tr><td><b>Architecture</b></td><td class="mono">voxcpm (v1)</td><td class="mono">config.json</td></tr>
+    <tr><td><b>base_lm</b></td><td class="mono">MiniCPM4 · 24 layers</td><td class="mono">model/voxcpm.py:137</td></tr>
+    <tr><td><b>residual_lm</b></td><td class="mono">MiniCPM4 · 6 layers</td><td class="mono">model/voxcpm.py:145-149</td></tr>
+    <tr><td><b>Attention</b></td><td class="mono">16 heads · 2 KV heads (GQA 8:1) · head_dim 64</td><td class="mono">config.json</td></tr>
+    <tr><td><b>Positional</b></td><td class="mono">RoPE — MiniCPMLongRoPE · use_mup=false</td><td class="mono">minicpm4/model.py:53</td></tr>
+    <tr><td><b>Audio VAE</b></td><td class="mono">16 kHz · patch_size 2 · 1280 samples/patch</td><td class="mono">smoke test</td></tr>
+    <tr><td><b>Patch rate</b></td><td class="mono">80 ms/patch · 12.5 patches/s</td><td class="mono">smoke test</td></tr>
+    <tr><td><b>Cache ceiling</b></td><td class="mono">max_length 4096 patches → 327.68 s</td><td class="mono">config.json</td></tr>
+  </table>
+  </div>
+  <div class="col">
+  <p>VoxCPM v1 is <b>two MiniCPM4 LM backbones</b> (<code>base_lm</code> 24L, <code>residual_lm</code> 6L acoustic residual) feeding a <b>per-patch local diffusion head</b> (<code>UnifiedCFM</code> + <code>VoxCPMLocDiT</code>), over a 16 kHz AudioVAE. A 4-layer bidirectional feature encoder and the diffusion head are both <em>cache-free</em>. That hierarchy is what lets the surgery be narrow.</p>
+  </div>
+</section>
+
+<!-- ================= 2 QUESTIONS ================= -->
+<section id="questions">
+  <div class="snum">02 · Audit questions</div>
+  <h2>Three questions, three answers, three code sites</h2>
+  <div class="col">
+  <p>Each question was answered by reading the installed source and confirmed dynamically where it mattered. The verdicts, in the order that de-risks the design:</p>
+
+  <div class="hypo" data-tag="Q1 · Positional scheme">
+    <div class="verdict">Answer — RoPE, absolute positions</div>
+    <p>The backbone uses <b>RoPE</b> (<code>MiniCPMLongRoPE</code>, LongRoPE/NTK scaling). In this checkpoint <code>short_factor == long_factor</code> and every sequence (5 min ≈ 4096 patches + text ≪ 32768) stays in the <code>short_factor</code> regime, so scaling is effectively fixed. Positions are <b>absolute</b>: prefill uses <code>arange(0, seq_len)</code>; decode writes each new KV at the absolute <code>position_id</code> and attends under a causal mask.</p>
+    <p class="falsify"><b>Consequence:</b> a sliding window needs <b>StreamingLLM-style re-indexing</b> — compacted positions, not absolute <span class="math">t</span> — so evicted slots don't leave positional holes. <code>model.py:53, :369, :196-197, :201</code>. Implemented in <code>gistkv/src/cache/positions.py</code> + <code>manager.py</code>; unit-tested (<code>tests/test_cache_equivalence.py</code>). A native <code>StaticKVCache</code> (<code>minicpm4/cache.py</code>) already exists — see deviations.</p>
+  </div>
+
+  <div class="hypo" data-tag="Q2 · Where conditioning enters">
+    <div class="verdict">Answer — prefix only</div>
+    <p>Text tokens and (optional) reference/prompt-audio features are combined into one embedding sequence and consumed <b>only at prefill</b>: <span class="math">combined = text_mask·text_embed + feat_mask·feat_embed</span>, then <code>base_lm(combined)</code>. Reference audio enters as VAE features <b>prepended</b> to the sequence. There is <b>no</b> cross-attention, FiLM, or per-step re-injection — during decode only the just-generated patch is re-encoded and fed back.</p>
+    <p class="falsify"><b>Consequence:</b> the <b>sink is the entire prefill prefix</b> (text + audio_start + reference-audio patches). Pinning all prefill positions preserves every global conditioning signal — and this holds for <em>both</em> backbones. <code>voxcpm.py:778-799</code> (combine), <code>:656-676</code> (ref prepend), <code>:827-852</code> (decode feedback).</p>
+  </div>
+
+  <div class="hypo decisive" data-tag="Q3 · Diffusion-head conditioning · decisive">
+    <div class="verdict" style="color:var(--teal)">Answer — head is backbone-only · zero KV history</div>
+    <p>The thinking point: if the head reads anything beyond the current patch's backbone hidden, the surgery is <em>not</em> backbone-only. <b>It does not.</b> The head is called as <code>feat_decoder(mu=dit_hidden, cond=prefix_feat_cond)</code> where <span class="math">mu</span> is a projection of the <b>current step's</b> two backbone hiddens (<span class="math">lm_to_dit_proj(lm) + res_to_dit_proj(res)</span>) and <span class="math">cond</span> is the <b>immediately previous</b> predicted patch. <code>VoxCPMLocDiT.forward</code> runs a 4-layer bidirectional, cache-free transformer over <span class="math">[mu+t | cond | x]</span> — it never attends over backbone KV.</p>
+    <p class="falsify"><b>Confirmed dynamically:</b> a 20-step hooked generation (<a href="#memory">conditioning trace</a>) shows <span class="math">mu</span>=[1,1024] and <span class="math">cond</span>=[1,64,2] on <em>every</em> step (fixed size, no growth), estimator inputs fixed, and both backbones' positions incrementing by exactly 1 in lockstep (27→32…). No head/estimator input carries a time dimension that grows with generation. <code>voxcpm.py:813-817</code>, <code>locdit/local_dit.py:82</code>.</p>
+  </div>
+
+  <p>Net: <b>all global memory lives in the two backbone KV caches.</b> The surgery target is exactly <code>MiniCPMAttention.forward_step</code> plus the cache, applied to <code>base_lm</code> <em>and</em> <code>residual_lm</code>. The diffusion head, local encoder, and VAE are untouched.</p>
+  </div>
+</section>
+
+<!-- ================= 3 MEMORY MATH ================= -->
+<section id="memory">
+  <div class="snum">03 · Memory math</div>
+  <h2>The bytes that grow, and the bytes that don't</h2>
+  <div class="col">
+  <p>Per-patch KV footprint (bf16), summed over both backbones. Every figure below is derived from the audited geometry — <code>(layers) × 2 KV-heads × 64 head_dim × 2 [k,v] × 2 bytes</code> — and recorded in <code>results/p0_audit/conditioning_trace.json</code>.</p>
+  </div>
+  <div class="scrollx">
+  <table>
+    <tr><th style="width:52%">Region</th><th>Formula</th><th style="text-align:right">Bytes / patch</th></tr>
+    <tr><td><b>base_lm</b> KV</td><td class="mono">24 L × 2 × 64 × 2[k,v] × 2 B</td><td class="num">12,288</td></tr>
+    <tr><td><b>residual_lm</b> KV</td><td class="mono">6 L × 2 × 64 × 2[k,v] × 2 B</td><td class="num">3,072</td></tr>
+    <tr class="total"><td>Total per patch</td><td class="mono">15 KB / patch (80 ms)</td><td class="num">15,360</td></tr>
+  </table>
+  </div>
+  <div class="scrollx">
+  <table>
+    <tr><th style="width:30%">Arm</th><th>Per-stream KV</th><th style="width:22%">Growth</th></tr>
+    <tr><td><b>Full attention</b></td><td class="mono">5-min stream = 3,750 patches → <b>57.6 MB</b></td><td class="gate">O(t)</td></tr>
+    <tr><td><b>Sink + window</b></td><td class="mono">(|sink| + W) × 15,360 — bounded after warm-up</td><td style="color:var(--teal);font-weight:500">O(1)</td></tr>
+    <tr><td><b>+ Gist (P2)</b></td><td class="mono">adds d²·H·L·4 fp32 / stream — checked ≤5% in P2</td><td style="color:var(--teal);font-weight:500">O(1)</td></tr>
+  </table>
+  </div>
+
+  <figure>
+    <div class="figframe">
+    <svg viewBox="0 0 900 300" width="100%" role="img" aria-label="Per-stream KV memory versus generated audio: full attention grows linearly to 57.6 megabytes at five minutes, while sink-plus-window stays bounded and flat after the window fills.">
+      <!-- axes -->
+      <line x1="88" y1="48" x2="88" y2="250" stroke="#1A2422" stroke-width="1.5"/>
+      <line x1="88" y1="250" x2="862" y2="250" stroke="#1A2422" stroke-width="1.5"/>
+      <polygon points="862,250 852,245 852,255" fill="#1A2422"/>
+      <polygon points="88,48 83,58 93,58" fill="#1A2422"/>
+      <text x="48" y="40" class="lbl-s">KV MB / stream</text>
+      <text x="638" y="288" class="lbl-s">generated audio (min)</text>
+
+      <!-- y gridline + tick at 57.6 -->
+      <line x1="88" y1="67.6" x2="862" y2="67.6" stroke="#D5DCD8" stroke-width="1" stroke-dasharray="4 4"/>
+      <line x1="83" y1="67.6" x2="88" y2="67.6" stroke="#1A2422" stroke-width="1"/>
+      <text x="46" y="71" class="lbl-s">57.6</text>
+      <line x1="83" y1="158.8" x2="88" y2="158.8" stroke="#1A2422" stroke-width="1"/>
+      <text x="46" y="162" class="lbl-s">28.8</text>
+      <text x="72" y="254" class="lbl-s">0</text>
+
+      <!-- x ticks -->
+      <text x="82" y="268" class="lbl-s">0</text>
+      <text x="460" y="268" class="lbl-s">2.5</text>
+      <text x="845" y="268" class="lbl-s">5</text>
+
+      <!-- full attention O(t) -->
+      <line x1="88" y1="250" x2="850" y2="67.6" stroke="#A63D40" stroke-width="2.5"/>
+      <text x="470" y="128" class="lbl" fill="#A63D40">full attention · O(t)</text>
+      <circle cx="850" cy="67.6" r="4" fill="#A63D40"/>
+      <text x="628" y="60" class="lbl-s" fill="#A63D40">57.6 MB @ 5 min (3,750 patches)</text>
+
+      <!-- sink+window O(1) -->
+      <path d="M88 247 L 192 222 L 850 222" fill="none" stroke="#0E7C7B" stroke-width="2.5"/>
+      <text x="360" y="214" class="lbl" fill="#0A5958">sink + window · O(1) after warm-up</text>
+      <line x1="192" y1="222" x2="192" y2="240" stroke="#6B7A76" stroke-width="1" stroke-dasharray="3 3"/>
+      <text x="150" y="252" class="lbl-s">window fills (W)</text>
+      <circle cx="192" cy="222" r="3.5" fill="#0E7C7B"/>
+    </svg>
+    <div class="legend">
+      <span><i style="background:#F2DEDE;border:1px solid #A63D40"></i>full attention · O(t)</span>
+      <span><i style="background:#E0EEED;border:1px solid #0E7C7B"></i>sink+window · O(1)</span>
+    </div>
+    </div>
+    <figcaption><b>Fig. P0·1</b> Per-stream KV memory vs generated audio. <b style="color:var(--amber)">Geometry-derived</b> from the audited 15,360 B/patch figure — <em>not yet measured</em>. P1's <code>bench_memory</code> replaces this with real occupancy curves. Full attention grows O(t) to 57.6 MB at 5 min; sink+window is bounded O(1) once the window fills.</figcaption>
+  </figure>
+
+  <div class="col">
+  <p><b>Ceiling &amp; feasibility.</b> <code>max_length=4096</code> patches = <b>327.68 s (5.46 min)</b>, but text tokens share the same cache, so a full 5-min (3,750-patch) generation with a non-trivial prompt needs <code>max_length</code> bumped (e.g. 5120). 5-min <b>is feasible</b> — no stop-loss triggered; the bump is applied identically to every arm and logged.</p>
+  <p><b>Why the bound has to be measured carefully.</b> The native <code>StaticKVCache</code> preallocates to <code>max_length</code>, so <code>cuda.memory_allocated</code> is <em>flat</em> and hides the O(t) growth entirely. Per-stream memory is therefore measured as <em>logically-occupied</em> KV (<span class="math">current_length × 15,360 B</span>); the hybrid arm additionally swaps in a non-allocating <code>CounterCache</code> so its O(1) bound is real, not an artifact of preallocation.</p>
+  </div>
+</section>
+
+<!-- ================= 4 IMPLICATIONS ================= -->
+<section id="implications">
+  <div class="snum">04 · What this means for P1 / P2</div>
+  <h2>The audit that narrows the build</h2>
+  <div class="col">
+  <div class="callout"><b>Localized surgery</b>
+  Because global memory lives <em>only</em> in the two backbone KV caches, the intervention is small and provable:
+  <ul>
+    <li><b>P1 (in progress).</b> A training-free cache manager patches <code>base_lm</code> and <code>residual_lm</code> only — sink = full prefill prefix, window = last W generated patches, RoPE re-indexed StreamingLLM-style. Implemented and unit-tested; W ∈ {256, 512, 1024} sweep underway to test H1 (short-form neutrality) and H2 (long-form drift).</li>
+    <li><b>P2 (gist).</b> Folds evicted KV per backbone layer into a decayed state; the diffusion head, encoder, and VAE stay frozen and untouched — Q3 guarantees they need no state path.</li>
+    <li><b>Memory accounting.</b> Reported as logically-occupied KV, not allocator bytes, so the O(t)→O(1) claim is measured honestly across arms.</li>
+  </ul>
+  </div>
+  </div>
+</section>
+
+<!-- ================= 5 DEVIATIONS ================= -->
+<section id="deviations">
+  <div class="snum">05 · Deviations</div>
+  <h2>Where the plan met the code</h2>
+  <div class="col">
+  <p>Pre-registration only works if deviations are visible. Each is one line plus a reason; all confirmed with Nityanand on 2026-07-11.</p>
+  <ul class="dev">
+    <li><b>VoxCPM already ships a KV cache.</b> <span class="why">task.md expected no KV caching (pointing at <code>nanovllm-voxcpm</code>); <code>voxcpm==2.0.3</code> in fact includes <code>StaticKVCache</code> + a single-step decode path. Decision: build the P1/P2 surgery on this native path for full attention-level control; nanovllm deferred to P3 for the production concurrency number.</span></li>
+    <li><b>Two backbones, not one.</b> <span class="why">VoxCPM v1 has <code>base_lm</code> (24L) and <code>residual_lm</code> (6L), each with its own KV cache. The proposal describes "the backbone" singular; the cache surgery, memory math, and sink/window/gist all cover both.</span></li>
+    <li><b>Language scope: English-only.</b> <span class="why">EVALS.md allowed 100 Hindi; VoxCPM's Hindi support is unverified. Fixed to 200 EN to keep the pre-registered set clean and comparable.</span></li>
+    <li><b><code>max_length</code> bumped for 5-min.</b> <span class="why">Default 4096 patches = 327 s, but text tokens share the cache; a full 5-min needs ~5120. Bumped identically for all arms (a confound only if done inconsistently — it isn't).</span></li>
+    <li><b>Memory measured as occupied KV, not allocator bytes.</b> <span class="why"><code>StaticKVCache</code> preallocates, so <code>cuda.memory_allocated</code> is flat and hides O(t) growth. <code>bench_memory</code> reports logically-occupied KV; the hybrid arm uses a non-allocating <code>CounterCache</code> so its bound is real.</span></li>
+  </ul>
+  </div>
+</section>
+
+<footer>
+  <span>GistKV · Phase 0 audit · generated 2026-07-11</span>
+  <span>source: results/p0_audit.md · conditioning_trace.json · <a href="index.html">proposal ↩</a></span>
+</footer>
+
+</div>
+</body>
+</html>

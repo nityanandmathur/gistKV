@@ -141,6 +141,20 @@
   </div>
 </header>
 
+<!-- ================= RESULTS & PROGRESS ================= -->
+<section id="progress">
+  <div class="snum">Results &amp; progress</div>
+  <h2>Where the project stands</h2>
+  <div class="col">
+  <p><b>Phase 0 is complete.</b> An instrumentation pass on vanilla VoxCPM-0.5B audited the positional scheme, where conditioning enters, and — decisively — proved the per-patch diffusion head reads no KV history, localizing the entire surgery to the two backbone KV caches.</p>
+  <table>
+    <tr><th style="width:30%">Phase</th><th style="width:22%">Status</th><th>Report</th></tr>
+    <tr><td><b>P0</b> · Instrument &amp; audit</td><td>complete</td><td><a href="p0_audit.html" style="color:var(--teal);font-weight:600">VoxCPM architecture audit →</a></td></tr>
+    <tr><td><b>P1</b> · sink + window sweep</td><td class="gate">in progress</td><td class="mono">W ∈ {256, 512, 1024} — testing H1 &amp; H2</td></tr>
+  </table>
+  </div>
+</section>
+
 <!-- ================= 1 NEED ================= -->
 <section id="need">
   <div class="snum">01 · Need</div>
