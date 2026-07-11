@@ -1,0 +1,250 @@
+{
+  "arm": "sink_window_W1024_absolute",
+  "n_items": 8,
+  "sr": 16000,
+  "pins": {
+    "_note": "Pinned checkpoints for the GistKV quality-metric harness. Every metric traces to one of these. FAIL LOUD if a pin cannot load (EVALS Rule 12).",
+    "wer": {
+      "backend": "transformers",
+      "hf_id": "openai/whisper-large-v3",
+      "revision": "06f233fe06e710322aca913c1bc4249a0d71fce1",
+      "normalizer": "transformers.models.whisper.english_normalizer.EnglishTextNormalizer",
+      "normalizer_mapping": "whisper tokenizer english_spelling_normalizer (1740 entries, bundled with the checkpoint)",
+      "language": "en",
+      "task": "transcribe"
+    },
+    "spksim": {
+      "backend": "transformers.WavLMForXVector",
+      "hf_id": "microsoft/wavlm-base-plus-sv",
+      "revision": "feb593a6c23c1cc3d9510425c29b0a14d2b07b1e",
+      "sample_rate": 16000,
+      "note": "WavLM-base+ speaker-verification x-vector head; cosine of L2-normalized embeddings."
+    },
+    "sigmos": {
+      "backend": "torchaudio.pipelines.SQUIM_SUBJECTIVE",
+      "torch_version": "2.13.0+cu130",
+      "torchaudio_version": "2.11.0+cu130",
+      "sample_rate": 16000,
+      "kind": "MOS proxy (EVALS permits a pinned MOS-predictor proxy)",
+      "non_matching_reference": "self",
+      "note": "SQUIM_SUBJECTIVE predicts a subjective MOS from a signal + a non-matching clean reference (NMR). The harness API takes no reference argument, so each segment is scored with itself as its own NMR. Documented deviation: DNSMOS/SIGMOS not used; SQUIM_SUBJECTIVE self-NMR is the pinned proxy."
+    }
+  },
+  "wer": 0.011091500553709856,
+  "spksim_avg": 0.9611702859401703,
+  "spksim_late": 0.9611702859401703,
+  "spksim_curve": [
+    0.9611702859401703
+  ],
+  "sigmos": 4.757756412029266,
+  "prosody": {
+    "drift": {
+      "logf0_mean_z": 0.0,
+      "logf0_std_z": 0.0,
+      "speaking_rate": 0.0,
+      "rms": 0.0
+    }
+  },
+  "per_item": [
+    {
+      "item_id": "short_0000",
+      "wer": 0.023255813953488372,
+      "wer_segments": [
+        {
+          "start": 0.0,
+          "end": 20.56,
+          "wer": 0.023255813953488372,
+          "hyp": "also a draft on futurity sometimes honored but generally extended the scottish national hymn in germany they generally hock the kaiser the song of the wretched the beggar is plea the politician is scepter and the drummer is ableist assistant painful to hear",
+          "n_ref_words": 43
+        }
+      ],
+      "spksim_avg": 0.9382584095001221,
+      "spksim_late": 0.9382584095001221,
+      "spksim_curve": [
+        0.9382584095001221
+      ],
+      "sigmos": 4.483658790588379,
+      "prosody_drift": {
+        "logf0_mean_z": 0.0,
+        "logf0_std_z": 0.0,
+        "speaking_rate": 0.0,
+        "rms": 0.0
+      }
+    },
+    {
+      "item_id": "short_0001",
+      "wer": 0.0,
+      "wer_segments": [
+        {
+          "start": 0.0,
+          "end": 14.8,
+          "wer": 0.0,
+          "hyp": "and yet what cause was there for anger is not the raft spinning along with marvelous speed you seem anxious my uncle i said seeing him continually with his glass to his eye i am not complaining that the rate is slow but that the sea is so wide",
+          "n_ref_words": 49
+        }
+      ],
+      "spksim_avg": 0.9706452488899231,
+      "spksim_late": 0.9706452488899231,
+      "spksim_curve": [
+        0.9706452488899231
+      ],
+      "sigmos": 4.994380474090576,
+      "prosody_drift": {
+        "logf0_mean_z": 0.0,
+        "logf0_std_z": 0.0,
+        "speaking_rate": 0.0,
+        "rms": 0.0
+      }
+    },
+    {
+      "item_id": "short_0002",
+      "wer": 0.020833333333333332,
+      "wer_segments": [
+        {
+          "start": 0.0,
+          "end": 13.68,
+          "wer": 0.020833333333333332,
+          "hyp": "from the graveyard gate one can count a dozen gaily painted farmhouses the gilded weather vanes on the big red barns wink at each other across the green and brown and yellow fields the grain is so heavy that it bends toward the blade and cuts like velvet",
+          "n_ref_words": 48
+        }
+      ],
+      "spksim_avg": 0.9647405743598938,
+      "spksim_late": 0.9647405743598938,
+      "spksim_curve": [
+        0.9647405743598938
+      ],
+      "sigmos": 4.994603633880615,
+      "prosody_drift": {
+        "logf0_mean_z": 0.0,
+        "logf0_std_z": 0.0,
+        "speaking_rate": 0.0,
+        "rms": 0.0
+      }
+    },
+    {
+      "item_id": "short_0003",
+      "wer": 0.020833333333333332,
+      "wer_segments": [
+        {
+          "start": 0.0,
+          "end": 15.44,
+          "wer": 0.020833333333333332,
+          "hyp": "help what are they about thought the tree all passed so quickly there was so much going on around him the tree quite forgot to look to himself no said the tree what a nice little fur but this was what the tree could not bear to hear",
+          "n_ref_words": 48
+        }
+      ],
+      "spksim_avg": 0.9183465242385864,
+      "spksim_late": 0.9183465242385864,
+      "spksim_curve": [
+        0.9183465242385864
+      ],
+      "sigmos": 4.4939374923706055,
+      "prosody_drift": {
+        "logf0_mean_z": 0.0,
+        "logf0_std_z": 0.0,
+        "speaking_rate": 0.0,
+        "rms": 0.0
+      }
+    },
+    {
+      "item_id": "short_0004",
+      "wer": 0.023809523809523808,
+      "wer_segments": [
+        {
+          "start": 0.0,
+          "end": 15.52,
+          "wer": 0.023809523809523808,
+          "hyp": "too then he looked down a great sheet of dazzling sunlight swept the place and beneath lay a mighty mass of olive green thick tall wet and willowy the swamp the eternal swamp had been drained in its deepest fastness but how how",
+          "n_ref_words": 42
+        }
+      ],
+      "spksim_avg": 0.9641566872596741,
+      "spksim_late": 0.9641566872596741,
+      "spksim_curve": [
+        0.9641566872596741
+      ],
+      "sigmos": 4.9944963455200195,
+      "prosody_drift": {
+        "logf0_mean_z": 0.0,
+        "logf0_std_z": 0.0,
+        "speaking_rate": 0.0,
+        "rms": 0.0
+      }
+    },
+    {
+      "item_id": "short_0005",
+      "wer": 0.0,
+      "wer_segments": [
+        {
+          "start": 0.0,
+          "end": 15.36,
+          "wer": 0.0,
+          "hyp": "for a full hour he had paced up and down waiting but he could wait no longer he set off abruptly for the bull walking rapidly lest his father is shrill whistle might call him back and in a few moments he had rounded the curve at the police barrack and was safe",
+          "n_ref_words": 53
+        }
+      ],
+      "spksim_avg": 0.9779868125915527,
+      "spksim_late": 0.9779868125915527,
+      "spksim_curve": [
+        0.9779868125915527
+      ],
+      "sigmos": 4.6639299392700195,
+      "prosody_drift": {
+        "logf0_mean_z": 0.0,
+        "logf0_std_z": 0.0,
+        "speaking_rate": 0.0,
+        "rms": 0.0
+      }
+    },
+    {
+      "item_id": "short_0006",
+      "wer": 0.0,
+      "wer_segments": [
+        {
+          "start": 0.0,
+          "end": 15.92,
+          "wer": 0.0,
+          "hyp": "i will briefly describe them to you and you shall read the account of them at your leisure in the sacred registers a little while afterwards there were great earthquakes and floods and your warrior race all sank into the earth and the great island of atlantis also disappeared in the sea",
+          "n_ref_words": 52
+        }
+      ],
+      "spksim_avg": 0.9838483333587646,
+      "spksim_late": 0.9838483333587646,
+      "spksim_curve": [
+        0.9838483333587646
+      ],
+      "sigmos": 4.442440986633301,
+      "prosody_drift": {
+        "logf0_mean_z": 0.0,
+        "logf0_std_z": 0.0,
+        "speaking_rate": 0.0,
+        "rms": 0.0
+      }
+    },
+    {
+      "item_id": "short_0007",
+      "wer": 0.0,
+      "wer_segments": [
+        {
+          "start": 0.0,
+          "end": 20.96,
+          "wer": 0.0,
+          "hyp": "so that the schools of crystal visionary passionate and fantastic in purpose are in method trenchantly formal and clear and the schools of clay absolutely realistic temperate and simple in purpose are in method mysterious and soft sometimes licentious sometimes terrific and always obscure",
+          "n_ref_words": 44
+        }
+      ],
+      "spksim_avg": 0.9713796973228455,
+      "spksim_late": 0.9713796973228455,
+      "spksim_curve": [
+        0.9713796973228455
+      ],
+      "sigmos": 4.994603633880615,
+      "prosody_drift": {
+        "logf0_mean_z": 0.0,
+        "logf0_std_z": 0.0,
+        "speaking_rate": 0.0,
+        "rms": 0.0
+      }
+    }
+  ]
+}

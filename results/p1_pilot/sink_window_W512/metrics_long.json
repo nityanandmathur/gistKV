@@ -1,0 +1,321 @@
+{
+  "arm": "sink_window_W512",
+  "n_items": 2,
+  "sr": 16000,
+  "pins": {
+    "_note": "Pinned checkpoints for the GistKV quality-metric harness. Every metric traces to one of these. FAIL LOUD if a pin cannot load (EVALS Rule 12).",
+    "wer": {
+      "backend": "transformers",
+      "hf_id": "openai/whisper-large-v3",
+      "revision": "06f233fe06e710322aca913c1bc4249a0d71fce1",
+      "normalizer": "transformers.models.whisper.english_normalizer.EnglishTextNormalizer",
+      "normalizer_mapping": "whisper tokenizer english_spelling_normalizer (1740 entries, bundled with the checkpoint)",
+      "language": "en",
+      "task": "transcribe"
+    },
+    "spksim": {
+      "backend": "transformers.WavLMForXVector",
+      "hf_id": "microsoft/wavlm-base-plus-sv",
+      "revision": "feb593a6c23c1cc3d9510425c29b0a14d2b07b1e",
+      "sample_rate": 16000,
+      "note": "WavLM-base+ speaker-verification x-vector head; cosine of L2-normalized embeddings."
+    },
+    "sigmos": {
+      "backend": "torchaudio.pipelines.SQUIM_SUBJECTIVE",
+      "torch_version": "2.13.0+cu130",
+      "torchaudio_version": "2.11.0+cu130",
+      "sample_rate": 16000,
+      "kind": "MOS proxy (EVALS permits a pinned MOS-predictor proxy)",
+      "non_matching_reference": "self",
+      "note": "SQUIM_SUBJECTIVE predicts a subjective MOS from a signal + a non-matching clean reference (NMR). The harness API takes no reference argument, so each segment is scored with itself as its own NMR. Documented deviation: DNSMOS/SIGMOS not used; SQUIM_SUBJECTIVE self-NMR is the pinned proxy."
+    }
+  },
+  "wer": 1.0371946532098173,
+  "spksim_avg": 0.9265318810939789,
+  "spksim_late": 0.6959185302257538,
+  "spksim_curve": [
+    0.9615834951400757,
+    0.9486146569252014,
+    0.9444213211536407,
+    0.9427717328071594,
+    0.9387283325195312,
+    0.9246592223644257,
+    0.9205679893493652,
+    0.8741749823093414,
+    0.8121182918548584,
+    0.8062788844108582,
+    0.8845100998878479,
+    0.8800995349884033,
+    0.8680227100849152,
+    0.6738336980342865
+  ],
+  "sigmos": 4.50164110319955,
+  "prosody": {
+    "drift": {
+      "logf0_mean_z": 0.7739308184211464,
+      "logf0_std_z": 0.1263645205641944,
+      "speaking_rate": 0.45702931682465114,
+      "rms": 0.17698991298675537
+    }
+  },
+  "per_item": [
+    {
+      "item_id": "long_0000",
+      "wer": 1.2513904338153503,
+      "wer_segments": [
+        {
+          "start": 0.0,
+          "end": 30.0,
+          "wer": 0.4153846153846154,
+          "hyp": "it is a truth universally acknowledged that a single man in possession of a good fortune must be in want of a wife however little known the feelings or views of such a man may be on his 1st entering a neighborhood this truth is so well fixed in the minds of the surrounding families that he is considered as the rightful property of some one or other of their daughters my dear mister bennet said his lady to him one day have you heard that netherfield park is let at last",
+          "n_ref_words": 65
+        },
+        {
+          "start": 30.0,
+          "end": 60.0,
+          "wer": 1.4615384615384615,
+          "hyp": "that he had not but it is returned she for missus long has just been here and she told me all about it peebloom mister bennet made no answer do not you want to know who has taken it peebloom cried his wife impatiently you want to tell me and i have no objection to hearing it peebloom this was invitation enough why my dear you must know missus long says that netherfield is taken by a young man of large fortune from the north of england that he came down on monday in a chaise and 4 to see the place",
+          "n_ref_words": 65
+        },
+        {
+          "start": 60.0,
+          "end": 90.0,
+          "wer": 0.9076923076923077,
+          "hyp": "and patiently you want to tell me and i have no objection to hearing it teebloom this was invitation enough why my dear you must know missus long says that netherfield is taken by a young man of large fortune from the north of england that he came down on monday in a chaise and 4 to see the place and both impatiently you want to tell me and i have no objection to hearing it teebloom this was invitation enough why my dear you must know missus long says that netherfield is taken by a young man of large fortune from the north of england that he came down on monday",
+          "n_ref_words": 65
+        },
+        {
+          "start": 90.0,
+          "end": 120.0,
+          "wer": 1.2,
+          "hyp": "in a chaise and 4 to see the place and was so much delighted with it that he agreed with mister morris immediately that he is to take possession before maculmus and some of his servants are to be in the house by the end of next week demel this was invitation enough why my dear you must know missus long says that netherfield is taken by a young man of large fortune from the north of england that he came down on monday in a chaise and 4 to see the place and was so much delighted with it that he agreed with mister morris immediately that he is to take possession before maculmus and some of his servants are",
+          "n_ref_words": 65
+        },
+        {
+          "start": 120.0,
+          "end": 150.0,
+          "wer": 1.7538461538461538,
+          "hyp": "to be in the house by the end of next week deem 0 this was invitation enough why my dear you must know missus long says that netherfield is taken by a young man of large fortune from the north of england that he came down on monday in a chaise and 4 to see the place and was so much delighted with it that he agreed with mister morris immediately that he is to take possession before maculmus and some of his servants are to be in the house by the end of next week deem 0 this was invitation enough why my dear you must know missus long says that netherfield is taken by a young man of large fortune",
+          "n_ref_words": 65
+        },
+        {
+          "start": 150.0,
+          "end": 180.0,
+          "wer": 1.646153846153846,
+          "hyp": "from the north of england that he came down on monday in a chaise and 4 to see the place and was so much delighted with it that he agreed with mister morris immediately that he is to take possession before maculmus and hymody you must know missus long says that netherfield is taken by a young man of large fortune from the north of england that he came down on monday in a chaise and 4 to see the place and was so much delighted with it that he agreed with mister morris immediately that he is to take possession before maculmus and hymody some of the changes to waiterland this was invitation enough",
+          "n_ref_words": 65
+        },
+        {
+          "start": 180.0,
+          "end": 210.0,
+          "wer": 1.646153846153846,
+          "hyp": "you must know missus long says that netherfield is taken by a young man of large fortune from the north of england that he came down on monday in a chaise and 4 to see the place and was so much delighted with it that he agreed with mister morris immediately that he is to take possession before maculmus and some of his servants are to be in the house by the end of next week do not you want to know who has taken it ta alderman this was invitation enough why my dear you must know missus long says that netherfield is taken by a young man of large fortune from the north of england",
+          "n_ref_words": 65
+        },
+        {
+          "start": 210.0,
+          "end": 240.0,
+          "wer": 1.2307692307692308,
+          "hyp": "on monday in a chaise and 4 to see the place and was so much delighted with it that he agreed with mister morris immediately that he is to take possession before mccolmice heldeth and mister bennet made no answer do not you want to know who has taken it dial cried his wife impatiently you want to tell me and i have no objection to hearing it dial this was invitation enough why my dear you must know missus long says that netherford",
+          "n_ref_words": 65
+        },
+        {
+          "start": 240.0,
+          "end": 270.0,
+          "wer": 1.2153846153846153,
+          "hyp": "is taken by a young man of large fortune from the north of england that he came down on but it is return she for missus long has just been here and she told me all about it nihon mister bennett made no answer do not you want to know who has taken it nihon cried his wife impatiently you want to tell me and i have no objection to hearing it nihon this was invitation enough why my dear you must know missus long",
+          "n_ref_words": 65
+        },
+        {
+          "start": 270.0,
+          "end": 300.0,
+          "wer": 1.2461538461538462,
+          "hyp": "no answer do not you want to know who has taken it made no answer do not you want to know who has taken it nihong cried his wife impatiently you want to tell me and i have no objection to hearing it nihong this was invitation enough why my dear you must know missus long has just been here and she told me all about it nihong mister bennett made no answer do not you want to know who has taken it nihong cried his",
+          "n_ref_words": 65
+        },
+        {
+          "start": 300.0,
+          "end": 330.0,
+          "wer": 1.2615384615384615,
+          "hyp": "wife impatiently you want to tell me and i have no objection to hearing it nihong this was invitation enough why my dear you must know missus nong has just been here and she told me all about it nihong mister bennett made no answer do not you want to know who has taken it nihong dried his wife impatiently you want to tell me and i have no objection to hearing it nihong this nong has just been here and she told me all about it",
+          "n_ref_words": 65
+        },
+        {
+          "start": 330.0,
+          "end": 360.0,
+          "wer": 1.523076923076923,
+          "hyp": "mister bennett made no answer do not you want to know who has taken it nihong jai nuka not do not you cried his wife impatiently you want to tell me and i have no objection to hearing it nihong this was invitation enough why my dear you must know missus nongu says this netherfield is taken by a young man of large fortune from the north of england that he came down on monday in the chase and for to seize invitation enough why my dear you must know missus nongu says that netherfield is taken by a young man of large fortune from the",
+          "n_ref_words": 65
+        },
+        {
+          "start": 360.0,
+          "end": 390.0,
+          "wer": 1.6923076923076923,
+          "hyp": "north of england that he came down on monday in a chaise and for to seize invitation enough why my dear you must know missus nong says that netherfield is taken by a young man of large fortune from the north of england that he came down on monday in a chaise and for to see the place and was so much delighted with it that he agreed with mister morris immediately that he is to take possession before macilmes and some of his nong says that netherfield is taken by a young man of large fortune from the north of england that he came down on monday in a chaise and for to see the place and was so much",
+          "n_ref_words": 65
+        },
+        {
+          "start": 390.0,
+          "end": 416.0,
+          "wer": 1.7592592592592593,
+          "hyp": "with it that he agrees with morris immediately that he is to take possession before macphillmas and some of his nuns says that netherfield is taken by a young man of large fortune from the north of england that he came down on monday in a chaise and forward to see the place and was so much delighted with it that he agreed with mister morris immediately that he is to take possession before macphillmas and some of his nuns says that netherfield is taken by a young man of large fortune from the north of england that he came down on monday in",
+          "n_ref_words": 54
+        }
+      ],
+      "spksim_avg": 0.939471423625946,
+      "spksim_late": 0.7943676114082336,
+      "spksim_curve": [
+        0.955361008644104,
+        0.9409821033477783,
+        0.9406437277793884,
+        0.9392338991165161,
+        0.940189003944397,
+        0.9107085466384888,
+        0.8910553455352783,
+        0.8445550799369812,
+        0.8142430782318115,
+        0.801343560218811,
+        0.8194359540939331,
+        0.8219327926635742,
+        0.8394615054130554,
+        0.7873438596725464
+      ],
+      "sigmos": 4.384291291236877,
+      "prosody_drift": {
+        "logf0_mean_z": 0.6479718383982027,
+        "logf0_std_z": 0.1664934854232608,
+        "speaking_rate": 0.36460610070348254,
+        "rms": 0.011309608817100525
+      }
+    },
+    {
+      "item_id": "long_0001",
+      "wer": 0.8229988726042841,
+      "wer_segments": [
+        {
+          "start": 0.0,
+          "end": 30.0,
+          "wer": 0.65625,
+          "hyp": "it was then disclosed in the following manner observing his 2nd daughter employed in trimming a hat he suddenly addressed her with",
+          "n_ref_words": 64
+        },
+        {
+          "start": 30.0,
+          "end": 60.0,
+          "wer": 1.328125,
+          "hyp": "own she is a selfish hypocritical woman and i have no opinion of her twall no more have i said mister bennet and i am glad to find that you do not depend on her serving you twall missus bennet deigned not to make any reply but unable to contain herself began scolding one of her daughters do not keep coughing so kitty for heaven is sake have a little compassion on my nerves you tear them to pieces twall kitty has no discretion in her coughs said her father she times them ill",
+          "n_ref_words": 64
+        },
+        {
+          "start": 60.0,
+          "end": 90.0,
+          "wer": 0.53125,
+          "hyp": "i do not cloe for my own amusement replied kitty fretfully when is your next ball to be lizzie twall missus bennet deigned not to make any reply but unable to contain herself began scolding one of her daughters do not keep coughing so kitty for heaven is sake have a little compassion on my nerves you tear them to pieces twall kitty has no discretion in her coughs said her father she times them ill twall i do not call for my own amusement twall no more have i said mister bennet",
+          "n_ref_words": 64
+        },
+        {
+          "start": 90.0,
+          "end": 120.0,
+          "wer": 1.4375,
+          "hyp": "find that you do not depend on her serving you twall missus bennet deigned not to make any reply but unable to contain herself began scolding one of her daughters do not keep coughing so kitty for heaven is sake have a little compassion on my nerves you tear them to pieces twall kitty has no discretion in her coughs said her father she times them ill twall i do not cough for my own amusement replied kitty fretfully when is your next ball to be lizzie twall missus bennet deigned not to make any reply but unable to contain",
+          "n_ref_words": 64
+        },
+        {
+          "start": 120.0,
+          "end": 150.0,
+          "wer": 0.953125,
+          "hyp": "began scolding one of her daughters",
+          "n_ref_words": 64
+        },
+        {
+          "start": 150.0,
+          "end": 180.0,
+          "wer": 1.71875,
+          "hyp": "has no discretion in her coughs said her father she times them ill not waal you tear them to pieces t waal kitty has no discretion in her coughs said her father she times them ill not waal you tear them to pieces t waal kitty has no discretion in her coughs said her father she times them ill not waal you tear them to pieces t waal kitty has no discretion in her coughs said her father she times them ill not waal you do not have to have done you tom no more have i said mister bennet and i am glad to find that you do not depend on her serving you not waal you",
+          "n_ref_words": 64
+        },
+        {
+          "start": 180.0,
+          "end": 210.0,
+          "wer": 1.375,
+          "hyp": "missus bennet deigned not to make any reply but unable to contain herself began scolding one of her daughters do not keep coughing so kitty for heaven is sake have a little compassion on my nerves you tear them to pieces kitty has no discretion in her coughs said her father she times them ill missus bennet deigned not to make any reply but unable to contain herself began scolding one of her daughters do not keep coughing so kitty for heaven is sake have a little compassion on my nerves",
+          "n_ref_words": 64
+        },
+        {
+          "start": 210.0,
+          "end": 240.0,
+          "wer": 0.953125,
+          "hyp": "you tear them to pieces grong kitty has no discretion in her costs said her father she times them ill grong you do fear us that is what is left of us",
+          "n_ref_words": 64
+        },
+        {
+          "start": 240.0,
+          "end": 270.0,
+          "wer": 0.984375,
+          "hyp": "and she herself began scolding one of her daughters do not keep coughing so kitty for heaven is sake have infirmity",
+          "n_ref_words": 64
+        },
+        {
+          "start": 270.0,
+          "end": 300.0,
+          "wer": 0.96875,
+          "hyp": "a battle of monsters",
+          "n_ref_words": 64
+        },
+        {
+          "start": 300.0,
+          "end": 330.0,
+          "wer": 1.0,
+          "hyp": "hat he suddenly addressed her with",
+          "n_ref_words": 64
+        },
+        {
+          "start": 330.0,
+          "end": 360.0,
+          "wer": 1.71875,
+          "hyp": "but unable to contain herself began scolding one of her daughters do not keep coughing so kitty for heaven is sake have a little compassion on my nerves you tear them to pieces tyall and kitty has no discretion in her coughs said her father she times them ill tyall and i oikly tyall no more have i said mister bennet and i am glad to find that you do not depend on her serving you tyall and missus bennet deigned not to make any reply but unable to contain herself began scolding one of her daughters do not keep coughing so kitty for heaven is sake have a little compassion on my nerves you tear them to pieces",
+          "n_ref_words": 64
+        },
+        {
+          "start": 360.0,
+          "end": 390.0,
+          "wer": 0.953125,
+          "hyp": "discretion in her coughs said her father she times them ill tile and dial and dial interpeer known tile not put mac and cycle notion planet and reply arm tile not dependings man aware of tile not be tankier until here is the end point i am going to tile not reply time",
+          "n_ref_words": 64
+        },
+        {
+          "start": 390.0,
+          "end": 416.0,
+          "wer": 1.0,
+          "hyp": "so",
+          "n_ref_words": 55
+        }
+      ],
+      "spksim_avg": 0.9135923385620117,
+      "spksim_late": 0.5974694490432739,
+      "spksim_curve": [
+        0.9678059816360474,
+        0.9562472105026245,
+        0.9481989145278931,
+        0.9463095664978027,
+        0.9372676610946655,
+        0.9386098980903625,
+        0.9500806331634521,
+        0.9037948846817017,
+        0.8099935054779053,
+        0.8112142086029053,
+        0.9495842456817627,
+        0.9382662773132324,
+        0.8965839147567749,
+        0.5603235363960266
+      ],
+      "sigmos": 4.618990915162223,
+      "prosody_drift": {
+        "logf0_mean_z": 0.89988979844409,
+        "logf0_std_z": 0.08623555570512798,
+        "speaking_rate": 0.5494525329458197,
+        "rms": 0.3426702171564102
+      }
+    }
+  ]
+}

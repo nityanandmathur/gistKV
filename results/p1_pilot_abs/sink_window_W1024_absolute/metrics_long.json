@@ -1,0 +1,285 @@
+{
+  "arm": "sink_window_W1024_absolute",
+  "n_items": 2,
+  "sr": 16000,
+  "pins": {
+    "_note": "Pinned checkpoints for the GistKV quality-metric harness. Every metric traces to one of these. FAIL LOUD if a pin cannot load (EVALS Rule 12).",
+    "wer": {
+      "backend": "transformers",
+      "hf_id": "openai/whisper-large-v3",
+      "revision": "06f233fe06e710322aca913c1bc4249a0d71fce1",
+      "normalizer": "transformers.models.whisper.english_normalizer.EnglishTextNormalizer",
+      "normalizer_mapping": "whisper tokenizer english_spelling_normalizer (1740 entries, bundled with the checkpoint)",
+      "language": "en",
+      "task": "transcribe"
+    },
+    "spksim": {
+      "backend": "transformers.WavLMForXVector",
+      "hf_id": "microsoft/wavlm-base-plus-sv",
+      "revision": "feb593a6c23c1cc3d9510425c29b0a14d2b07b1e",
+      "sample_rate": 16000,
+      "note": "WavLM-base+ speaker-verification x-vector head; cosine of L2-normalized embeddings."
+    },
+    "sigmos": {
+      "backend": "torchaudio.pipelines.SQUIM_SUBJECTIVE",
+      "torch_version": "2.13.0+cu130",
+      "torchaudio_version": "2.11.0+cu130",
+      "sample_rate": 16000,
+      "kind": "MOS proxy (EVALS permits a pinned MOS-predictor proxy)",
+      "non_matching_reference": "self",
+      "note": "SQUIM_SUBJECTIVE predicts a subjective MOS from a signal + a non-matching clean reference (NMR). The harness API takes no reference argument, so each segment is scored with itself as its own NMR. Documented deviation: DNSMOS/SIGMOS not used; SQUIM_SUBJECTIVE self-NMR is the pinned proxy."
+    }
+  },
+  "wer": 0.4927045332845088,
+  "spksim_avg": 0.8760925531387329,
+  "spksim_late": 0.6315058171749115,
+  "spksim_curve": [
+    0.9615834951400757,
+    0.9518551826477051,
+    0.9409337639808655,
+    0.9441087245941162,
+    0.8691311180591583,
+    0.6350425332784653,
+    0.8320365250110626,
+    0.6787975430488586,
+    0.5994559824466705,
+    0.5548405051231384
+  ],
+  "sigmos": 4.54757638488497,
+  "prosody": {
+    "drift": {
+      "logf0_mean_z": 1.3621334992061827,
+      "logf0_std_z": 0.3804384896417268,
+      "speaking_rate": 0.276472412571382,
+      "rms": 0.12081813625991344
+    }
+  },
+  "per_item": [
+    {
+      "item_id": "long_0000",
+      "wer": 0.6618464961067854,
+      "wer_segments": [
+        {
+          "start": 0.0,
+          "end": 30.0,
+          "wer": 0.4153846153846154,
+          "hyp": "it is a truth universally acknowledged that a single man in possession of a good fortune must be in want of a wife however little known the feelings or views of such a man may be on his 1st entering a neighborhood this truth is so well fixed in the minds of the surrounding families that he is considered as the rightful property of some one or other of their daughters my dear mister bennet said his lady to him one day have you heard that netherfield park is let at last",
+          "n_ref_words": 65
+        },
+        {
+          "start": 30.0,
+          "end": 60.0,
+          "wer": 1.353846153846154,
+          "hyp": "that he had not but it is returned she for missus long has just been here and she told me all about it pee bloom mister bennet made no answer do not you want to know who has taken it pee bloom cried his wife impatiently you want to tell me and i have no objection to hearing it pee bloom missus long has just been here and and she told me all about it pee bloom mister mister long says that netherfield is taken by a young man of large fortune from the north of england that he came down on monday in a",
+          "n_ref_words": 65
+        },
+        {
+          "start": 60.0,
+          "end": 90.0,
+          "wer": 1.2923076923076924,
+          "hyp": "4 to see the place and was so much delighted with it that he agreed with mister morris immediately that he is to take possession before macilmus and some of his servants are to be in the house by the end of next week dibloom what is his name dibloom bingley dibloom is he married or single 0 single my dear to be sure a single man of large fortune 4 or 5000 a year what a fine thing for our girls dibloom mister bennett replied his wife how can you be so tiresome",
+          "n_ref_words": 65
+        },
+        {
+          "start": 90.0,
+          "end": 120.0,
+          "wer": 1.4923076923076923,
+          "hyp": "know that i am thinking of his marrying one of them diblu mister bayid ed is the side in settling here diblu mister bayi nonsense how can you talk so but it is very likely that he may fall in love with one of them and therefore you must visit him as soon as he comes diblu mister mayi diblu mister mayi nonsense how can you talk so but it is very likely that he may fall in love with one of them and therefore you must visit him as soon as he comes diblu mister mayi dayum the kim at his turgs",
+          "n_ref_words": 65
+        },
+        {
+          "start": 120.0,
+          "end": 150.0,
+          "wer": 1.0,
+          "hyp": "the",
+          "n_ref_words": 65
+        },
+        {
+          "start": 150.0,
+          "end": 180.0,
+          "wer": 0.9846153846153847,
+          "hyp": "thank you",
+          "n_ref_words": 65
+        },
+        {
+          "start": 180.0,
+          "end": 210.0,
+          "wer": 3.4153846153846152,
+          "hyp": "none none none none none none none none none none none none none none none none none none none none none none none none none none none none none none none none none none none none none none none none none none none none none none none none none none none none none none none none none none none none none none none none none none none none none none none none none none none none none none none none none none none none none none none none none none none none none none none none none none none none none none none none none none none none none none none none none none none none none none none none none none none none none none none none none none none none none none none none none none none none none none none none none none none none none none none none none none none none none none none none none none none none none none none none none none none none none none none none none none none none none none none none none none none none none none none none none none none none none none none none none none none none none none none none none none none none none none none none none none none none none none",
+          "n_ref_words": 65
+        },
+        {
+          "start": 210.0,
+          "end": 240.0,
+          "wer": 0.9846153846153847,
+          "hyp": "thank you",
+          "n_ref_words": 65
+        },
+        {
+          "start": 240.0,
+          "end": 270.0,
+          "wer": 0.9846153846153847,
+          "hyp": "thank you",
+          "n_ref_words": 65
+        },
+        {
+          "start": 270.0,
+          "end": 300.0,
+          "wer": 0.9846153846153847,
+          "hyp": "thank you",
+          "n_ref_words": 65
+        },
+        {
+          "start": 300.0,
+          "end": 330.0,
+          "wer": 0.9846153846153847,
+          "hyp": "thank you",
+          "n_ref_words": 65
+        },
+        {
+          "start": 330.0,
+          "end": 360.0,
+          "wer": 0.9846153846153847,
+          "hyp": "thank you",
+          "n_ref_words": 65
+        },
+        {
+          "start": 360.0,
+          "end": 390.0,
+          "wer": 1.0,
+          "hyp": "thank you",
+          "n_ref_words": 65
+        },
+        {
+          "start": 390.0,
+          "end": 416.0,
+          "wer": 1.0,
+          "hyp": "so",
+          "n_ref_words": 54
+        }
+      ],
+      "spksim_avg": 0.8363895416259766,
+      "spksim_late": 0.36964482069015503,
+      "spksim_curve": [
+        0.955361008644104,
+        0.9478981494903564,
+        0.9406454563140869,
+        0.9504226446151733,
+        0.8241454362869263,
+        0.3562559187412262,
+        0.7597526907920837,
+        0.46108776330947876,
+        0.30411583185195923,
+        0.29713118076324463,
+        0.4758332371711731,
+        0.36945706605911255,
+        0.38646799325942993,
+        0.36284321546554565
+      ],
+      "sigmos": 4.308391009058271,
+      "prosody_drift": {
+        "logf0_mean_z": 2.044405315357267,
+        "logf0_std_z": 0.2514536526111992,
+        "speaking_rate": 0.40813074886351824,
+        "rms": 0.09578010067343712
+      }
+    },
+    {
+      "item_id": "long_0001",
+      "wer": 0.32356257046223225,
+      "wer_segments": [
+        {
+          "start": 0.0,
+          "end": 30.0,
+          "wer": 0.7755102040816326,
+          "hyp": "it was then disclosed in the following manner observing his 2nd daughter employed in trimming a hat he suddenly addressed her with",
+          "n_ref_words": 98
+        },
+        {
+          "start": 30.0,
+          "end": 60.0,
+          "wer": 0.1836734693877551,
+          "hyp": "own she is a selfish hypocritical woman and i have no opinion of her twall no more have i said mister bennet and i am glad to find that you do not depend on her serving you twall missus bennet deigned not to make any reply but unable to contain herself began scolding one of her daughters do not keep coughing so kitty for heaven is sake have a little compassion on my nerves you tear them to pieces twall kitty has no discretion in her coughs said her father she times them ill twall i do not cough for my own amusement",
+          "n_ref_words": 98
+        },
+        {
+          "start": 60.0,
+          "end": 90.0,
+          "wer": 0.2857142857142857,
+          "hyp": "replied kitty fretfully when is your next ball to be lizzie twall tomorrow fortnight twall ay so it is cried her mother and missus long does not come back till the day before so it will be impossible for her to introduce him for she will not know him herself twall then my dear you may have the advantage of your friend and introduce mister bingley to her twall impossible mister bennet impossible when i am not acquainted with him myself how can you be so teasing twall on your circumspection",
+          "n_ref_words": 98
+        },
+        {
+          "start": 90.0,
+          "end": 120.0,
+          "wer": 0.23469387755102042,
+          "hyp": "is certainly very little one cannot know what a man really is by the end of a fortnight but if we do not venture somebody else will and after all missus long and her nieces must stand their chance and therefore as she will think it an act of kindness if you decline the office i will take it on myself twal the girls stared at their father missus bennett said only nonsense nonsense twal what can be the meaning of that emphatic exclamation twal cried he do you consider the forms of introduction and the stress that is laid on them as nonsense",
+          "n_ref_words": 98
+        },
+        {
+          "start": 120.0,
+          "end": 150.0,
+          "wer": 0.09183673469387756,
+          "hyp": "what say you mary for you are a young lady of deep reflection i know and read great books and make extracts twong mary wished to say something very sensible but knew not how while mary is adjusting her ideas he continued let us return to mister bingley twong i am sick of mister bingley cried his wife i am sorry to hear that but why did you not tell me so before if i had known as much this morning i certainly would not have called on him it is very unlucky but as i have actually paid the visit we cannot escape the acquaintance now",
+          "n_ref_words": 98
+        },
+        {
+          "start": 150.0,
+          "end": 180.0,
+          "wer": 0.6632653061224489,
+          "hyp": "was just what he wished that of missus bennet perhaps surpassing the rest though when the 1st tumult of joy was over she began to declare that it was what she had expected all the while how good it was in you my dear mister bennet but i knew i should persuade you at last i was sure you loved your girls too well to neglect such an acquaintance well how pleased i am and it is such a good joke too that you should have gone this morning and never said of mister bingley cried his wife i am sorry to hear that but why did you not tell me so before if i had known as much this morning i certainly would not have called on him it is very unlucky but as i have actually paid the visit",
+          "n_ref_words": 98
+        },
+        {
+          "start": 180.0,
+          "end": 210.0,
+          "wer": 1.3265306122448979,
+          "hyp": "we cannot escape the acquaintance now poirot the astonishment of the ladies was just what he wished that of missus bennet perhaps surpassing the rest though when the 1st tumult of joy was over she began to declare that it was what she had expected all the while how good it was in you my dear mister bennet but i knew i should persuade you at last i was sure you loved your girls too well to neglect such an acquaintance well how pleased i am and it is such a good joke too that you should have gone this morning and never said a word about it till now poirot now kitty you may cough as much as you choose said mister bennet and as he spoke he left the room fatigued with the raptures",
+          "n_ref_words": 98
+        },
+        {
+          "start": 210.0,
+          "end": 240.0,
+          "wer": 0.9897959183673469,
+          "hyp": "of his wife",
+          "n_ref_words": 98
+        },
+        {
+          "start": 240.0,
+          "end": 270.0,
+          "wer": 0.23469387755102042,
+          "hyp": "with the assistance of her 5 daughters could ask on the subject was sufficient to draw from her husband any satisfactory description of mister bingley they attacked him in various ways with barefaced questions ingenious suppositions and distant surmises but he eluded the skill of them all and they were at last obliged to accept the 2nd hand intelligence of their neighbor lady lucas her report was highly favorable sir william had been delighted with him he was quite young wonderfully handsome extremely agreeable and to crown the whole he meant to be at the next assembly with a large party nothing could be more delightful to be fond of dancing was a certain step towards falling in love",
+          "n_ref_words": 98
+        },
+        {
+          "start": 270.0,
+          "end": 271.2,
+          "wer": 0.0,
+          "hyp": "very lively hopes of mister",
+          "n_ref_words": 5
+        }
+      ],
+      "spksim_avg": 0.9157955646514893,
+      "spksim_late": 0.893366813659668,
+      "spksim_curve": [
+        0.9678059816360474,
+        0.9558122158050537,
+        0.941222071647644,
+        0.9377948045730591,
+        0.9141167998313904,
+        0.9138291478157043,
+        0.9043203592300415,
+        0.8965073227882385,
+        0.8947961330413818,
+        0.8125498294830322
+      ],
+      "sigmos": 4.78676176071167,
+      "prosody_drift": {
+        "logf0_mean_z": 0.6798616830550983,
+        "logf0_std_z": 0.5094233266722543,
+        "speaking_rate": 0.1448140762792458,
+        "rms": 0.14585617184638977
+      }
+    }
+  ]
+}

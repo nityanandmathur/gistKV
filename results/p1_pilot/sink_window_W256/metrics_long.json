@@ -1,0 +1,321 @@
+{
+  "arm": "sink_window_W256",
+  "n_items": 2,
+  "sr": 16000,
+  "pins": {
+    "_note": "Pinned checkpoints for the GistKV quality-metric harness. Every metric traces to one of these. FAIL LOUD if a pin cannot load (EVALS Rule 12).",
+    "wer": {
+      "backend": "transformers",
+      "hf_id": "openai/whisper-large-v3",
+      "revision": "06f233fe06e710322aca913c1bc4249a0d71fce1",
+      "normalizer": "transformers.models.whisper.english_normalizer.EnglishTextNormalizer",
+      "normalizer_mapping": "whisper tokenizer english_spelling_normalizer (1740 entries, bundled with the checkpoint)",
+      "language": "en",
+      "task": "transcribe"
+    },
+    "spksim": {
+      "backend": "transformers.WavLMForXVector",
+      "hf_id": "microsoft/wavlm-base-plus-sv",
+      "revision": "feb593a6c23c1cc3d9510425c29b0a14d2b07b1e",
+      "sample_rate": 16000,
+      "note": "WavLM-base+ speaker-verification x-vector head; cosine of L2-normalized embeddings."
+    },
+    "sigmos": {
+      "backend": "torchaudio.pipelines.SQUIM_SUBJECTIVE",
+      "torch_version": "2.13.0+cu130",
+      "torchaudio_version": "2.11.0+cu130",
+      "sample_rate": 16000,
+      "kind": "MOS proxy (EVALS permits a pinned MOS-predictor proxy)",
+      "non_matching_reference": "self",
+      "note": "SQUIM_SUBJECTIVE predicts a subjective MOS from a signal + a non-matching clean reference (NMR). The harness API takes no reference argument, so each segment is scored with itself as its own NMR. Documented deviation: DNSMOS/SIGMOS not used; SQUIM_SUBJECTIVE self-NMR is the pinned proxy."
+    }
+  },
+  "wer": 1.099599580142285,
+  "spksim_avg": 0.9386547207832336,
+  "spksim_late": 0.9266063272953033,
+  "spksim_curve": [
+    0.9613960087299347,
+    0.953954815864563,
+    0.9574912190437317,
+    0.9421271979808807,
+    0.9496361911296844,
+    0.9532356262207031,
+    0.938831090927124,
+    0.931919515132904,
+    0.8691087961196899,
+    0.8439720273017883,
+    0.951783150434494,
+    0.9408622682094574,
+    0.92350172996521,
+    0.9260962307453156
+  ],
+  "sigmos": 4.477632233074733,
+  "prosody": {
+    "drift": {
+      "logf0_mean_z": 0.9558699335892759,
+      "logf0_std_z": 0.41905606410856344,
+      "speaking_rate": 0.3063749620954056,
+      "rms": 0.04783081263303757
+    }
+  },
+  "per_item": [
+    {
+      "item_id": "long_0000",
+      "wer": 1.2758620689655173,
+      "wer_segments": [
+        {
+          "start": 0.0,
+          "end": 30.0,
+          "wer": 0.4153846153846154,
+          "hyp": "it is a truth universally acknowledged that a single man in possession of a good fortune must be in want of a wife however little known the feelings or views of such a man may be on his 1st entering a neighborhood this truth is so well fixed in the minds of the surrounding families that he is considered as the rightful property of some one or other of their daughters my dear mister bennet said his lady to him one day have you heard that netherfield park is let at last",
+          "n_ref_words": 65
+        },
+        {
+          "start": 30.0,
+          "end": 60.0,
+          "wer": 0.8769230769230769,
+          "hyp": "that he had not but it is returned she for missus long has just been here and she told me all about it twill mister bennet made no answer do not you want to know who has taken it twill mister bennet replied that he had not but it is returned she for missus long has just been here and she told me all about it of some one or other of their daughters my dear mister bennet said his lady to him one day",
+          "n_ref_words": 65
+        },
+        {
+          "start": 60.0,
+          "end": 90.0,
+          "wer": 1.1384615384615384,
+          "hyp": "have you heard that netherfield park is let at last t wan muster bennett replied that he had not but it is returned she for missus long has just been here and she told me all about it t wan muster bennett made no answer do not you want to know who has taken it t wan must throw in a burst my 3 tome mister bennett replied that he had not but it is returned she",
+          "n_ref_words": 65
+        },
+        {
+          "start": 90.0,
+          "end": 120.0,
+          "wer": 1.2153846153846153,
+          "hyp": "it dumansna bennett made no answer do not you want to know who has taken it dumansam mitzumatsna bennett replied that he had not but it is returned she for missus long has just been here and she told me all about it dumansam the dear mister bennett said his lady to him one day have you heard that netherfield park is let at last dumansna bennett replied that he had not but it is returned she for missus long has just been here",
+          "n_ref_words": 65
+        },
+        {
+          "start": 120.0,
+          "end": 150.0,
+          "wer": 1.2615384615384615,
+          "hyp": "here and she told me all about it dumont to bennett made no answer dumont to bennett dumont to bennett to said his lady to him one day have you heard that netherfield park is let at last dumont to bennett replied that he had not but it is returned she for missus long has just been here and she told me all about it dumont to bennett made no answer dumont to mont du bernard port et humorissimart port mister bennett replied that he had not",
+          "n_ref_words": 65
+        },
+        {
+          "start": 150.0,
+          "end": 180.0,
+          "wer": 1.5384615384615385,
+          "hyp": "it is returned she for missus long has just been here and she told me all about it nit or mister bennet made no answer do mon to mon who amour we na cano te darken not to his lady to him one day have you heard that netherfield park is let at last mister bennet replied that he had not but it is returned she for missus long has just been here and she told me all about it nit or mon who amour do all the path on the den of god must be them it said his lady to him one day",
+          "n_ref_words": 65
+        },
+        {
+          "start": 180.0,
+          "end": 210.0,
+          "wer": 4.984615384615385,
+          "hyp": "fatherfield park is let at last miss turman who then replied that he had not but it is returned she for missus long has just been here and she told me all about it miss turman or other of their daughters mitzpzunumentend and sended me to meet him and he will meet him and he will send him to me and he will send him to me and he will send him to me and he will send him to me and he will send him to me and he will send him to me and he will send him to me and he will send him to me and he will send him to me and he will send him to me and he will send him to me and he will send him to me and he will send him to me and he will send him to me and he will send him to me and he will send him to me and he will send him to me and he will send him to me and he will send him to me and he will send him to me and he will send him to me and he will send him to me and he will send him to me and he will send him to me and he will send him to me and he will send him to me and he will send him to me and he will send him to me and he will send him to me and he will send him to me and he will send him to me and he will send him to me and he will send him to me and he will send him to me and he will send him to me and he will send him to me and he will send him to me and he will send him to me and he will send him to me and he will send him",
+          "n_ref_words": 65
+        },
+        {
+          "start": 210.0,
+          "end": 240.0,
+          "wer": 0.9230769230769231,
+          "hyp": "it is a truth universally acknowledged that a single man in possession of a good fortune must be in want of a wife however little known the feelings or views of such a man may be on his 1st entering a neighborhood",
+          "n_ref_words": 65
+        },
+        {
+          "start": 240.0,
+          "end": 270.0,
+          "wer": 1.2461538461538462,
+          "hyp": "this truth is so well fixed in the minds of the surrounding families that he is considered as the rightful property of some one or other of their daughters my dear mister bennet said his lady to him one day have you heard that netherfield park is let at last nibel mister bennet replied that he had not but it is returned she for missus long has just been here and she told me all about it the nibel mister bennet made no answer",
+          "n_ref_words": 65
+        },
+        {
+          "start": 270.0,
+          "end": 300.0,
+          "wer": 1.1692307692307693,
+          "hyp": "who has taken it i will mister bennet for mister bennet me de preforde this truth is so well fixed in the minds of the surrounding families that he is considered as the rightful property of some one or other of their daughters my dear mister bennet said his lady to him one day have you heard that netherfield park is let at last but mister bennet replied that he had not but it is truth is so well fixed",
+          "n_ref_words": 65
+        },
+        {
+          "start": 300.0,
+          "end": 330.0,
+          "wer": 1.2615384615384615,
+          "hyp": "in the minds of the surrounding families that he is considered as the rightful property of some one or other of their daughters my dear mister bennet said his lady to him one day have you heard that netherfield park is let at last bloody mister bennet replied that he had not but it is truth is so well fixed in the minds of the surrounding families that he is considered as the rightful property of some one or other of their daughters",
+          "n_ref_words": 65
+        },
+        {
+          "start": 330.0,
+          "end": 360.0,
+          "wer": 1.1384615384615384,
+          "hyp": "lady mister bennet replied that he had not but it is returned she for missus long has just been here and she told me all about it you would some one or other of their daughters my dear mister bennet said his lady to him one day have you heard that netherfield park is let at last lady mister bennet said his lady to him one day have you heard that netherfield park is let at last",
+          "n_ref_words": 65
+        },
+        {
+          "start": 360.0,
+          "end": 390.0,
+          "wer": 1.1692307692307693,
+          "hyp": "park is let at last let it mister bennett said his lady to him one day have you heard that netherfield park is let at last let it mister bennett said his lady to him one day have you heard that netherfield park is let at last let it mister bennett said his lady to him one day have you heard that netherfield park is let at last let it mister bennett said his lady to him",
+          "n_ref_words": 65
+        },
+        {
+          "start": 390.0,
+          "end": 416.0,
+          "wer": 1.1111111111111112,
+          "hyp": "one day have you heard that netherfield park is let at last lutted mister bennet replied that he has considered as the rightful property of some one or other of their daughters my dear mister bennet said his lady to him one day have you heard that netherfield park is let at last you mister bennet replied that he has not the kin said his lady",
+          "n_ref_words": 54
+        }
+      ],
+      "spksim_avg": 0.948660135269165,
+      "spksim_late": 0.948489785194397,
+      "spksim_curve": [
+        0.9537062644958496,
+        0.9611625671386719,
+        0.9651803970336914,
+        0.9542772173881531,
+        0.9409286379814148,
+        0.942065954208374,
+        0.9132403135299683,
+        0.9083504676818848,
+        0.8963772058486938,
+        0.9306847453117371,
+        0.9422619938850403,
+        0.9273378252983093,
+        0.9199596643447876,
+        0.9475566744804382
+      ],
+      "sigmos": 4.482941048485892,
+      "prosody_drift": {
+        "logf0_mean_z": 0.32384896116786116,
+        "logf0_std_z": 0.8235883209943511,
+        "speaking_rate": 0.45276299881462156,
+        "rms": 0.01448976993560791
+      }
+    },
+    {
+      "item_id": "long_0001",
+      "wer": 0.923337091319053,
+      "wer_segments": [
+        {
+          "start": 0.0,
+          "end": 30.0,
+          "wer": 0.65625,
+          "hyp": "it was then disclosed in the following manner observing his 2nd daughter employed in trimming a hat he suddenly addressed her with",
+          "n_ref_words": 64
+        },
+        {
+          "start": 30.0,
+          "end": 60.0,
+          "wer": 1.6875,
+          "hyp": "own she is a selfish hypocritical woman and i have no opinion of her twall no more have i said mister bennet and i am glad to find that you do not depend on her serving you twall impossible mister bennet impossible when i am not acquainted with him myself how can you be so teasing bar our own your circumspection a fortnight is acquaintance is certainly very little one cannot know what a man really is by the end of a fortnight but if we do not venture somebody else will and after all missus long and her nieces must stand their chance and therefore as she will think it an act of kindness if you",
+          "n_ref_words": 64
+        },
+        {
+          "start": 60.0,
+          "end": 90.0,
+          "wer": 0.90625,
+          "hyp": "i do not believe missus long will do any such thing she has 2 nieces of her own she is a selfish hypocritical woman and i have no opinion of her no more have i said mister bennett and i am glad that i have been able to do so",
+          "n_ref_words": 64
+        },
+        {
+          "start": 90.0,
+          "end": 120.0,
+          "wer": 0.9375,
+          "hyp": "to momos is bennet dane not to make any reply but unable to contain herself begins 2 nieces of her own she is a selfish hypocritical woman and i have no opinion of her to momomor have i said mister bennet and i am glad to find that you do not depend on her serving you",
+          "n_ref_words": 64
+        },
+        {
+          "start": 120.0,
+          "end": 150.0,
+          "wer": 1.75,
+          "hyp": "to missus bennet deign not to make any reply but unable to contain herself began school nieces of her own she is a selfish hypocritical woman and i have no opinion of her to my mother have i said mister bennet and i am glad to find that you do not depend on her serving you to missus bennet deign not to make any reply but unable to contain herself began school nieces of her own she is a selfish hypocritical woman and i have no opinion of her to my mother have i said mister bennet and i am glad to find that you do not depend on her serving you to missus bennet deign not to make any reply",
+          "n_ref_words": 64
+        },
+        {
+          "start": 150.0,
+          "end": 180.0,
+          "wer": 1.59375,
+          "hyp": "but you forget mama said elizabeth that we shall meet him at the assemblies and that missus long has promised to introduce him i do not believe missus long will do any such thing she has 2 nieces of her own she is a selfish hypocritical woman and i have no opinion of her no more have i said mister bennet and i am glad to find that you do not depend on her serving you she is a selfish hypocritical woman and i have no opinion of her no more have i said mister bennet and i am glad to find that you do not depend on her serving you",
+          "n_ref_words": 64
+        },
+        {
+          "start": 180.0,
+          "end": 210.0,
+          "wer": 1.8125,
+          "hyp": "to missus bennet dame not to make any reply but unable to contain herself began to skew nieces of her own she is a selfish hypocritical woman and i have no opinion of her to more have i said mister bennet and i am glad to find that you do not depend on her serving you to missus bennet dame not to bennet not to pendis and for the most it dame mister brevard goes for naventure for kubik you forget mama said elizabeth that we shall meet him at the assemblies and that missus long has promised to introduce him to missus bennet dear aunt i do not believe missus long will do any such thing she has 2 nieces of her own",
+          "n_ref_words": 64
+        },
+        {
+          "start": 210.0,
+          "end": 240.0,
+          "wer": 0.984375,
+          "hyp": "the end",
+          "n_ref_words": 64
+        },
+        {
+          "start": 240.0,
+          "end": 270.0,
+          "wer": 0.96875,
+          "hyp": "mister bennet",
+          "n_ref_words": 64
+        },
+        {
+          "start": 270.0,
+          "end": 300.0,
+          "wer": 0.984375,
+          "hyp": "thank you",
+          "n_ref_words": 64
+        },
+        {
+          "start": 300.0,
+          "end": 330.0,
+          "wer": 1.28125,
+          "hyp": "heh abel i do not believe missus long will do any such thing she has 2 nieces of her own she is a selfish hypocritical woman and i have no opinion of her twain no more have i said mister bennet and i am glad to find that you do not depend on her serving you twain shrethan the fortnight is acquaintance is certainly very listenful but you forget mama said elizabeth that we shall meet him at the assemblies and that missus long has promised to introduce you to him",
+          "n_ref_words": 64
+        },
+        {
+          "start": 330.0,
+          "end": 360.0,
+          "wer": 0.984375,
+          "hyp": "him",
+          "n_ref_words": 64
+        },
+        {
+          "start": 360.0,
+          "end": 390.0,
+          "wer": 2.109375,
+          "hyp": "kitty for heaven is sake have a little compassion on my nerves you tear them to pieces 0 kitty has 2 nieces of her own she is a selfish hypocritical woman and i have no opinion of her 0 no more of her said mister bennet i am glad to find that you do not depend on her serving you 0 missus bennet deigned not to make any reply but unable to contain herself began scolding one of her daughters do not keep coughing so kitty for heaven is sake heaven do not believe missus long will do any such thing she has 2 nieces of her own she is a selfish hypocritical woman and i have no opinion of her 0 no more of her said mister bennet and i am glad to find that you do not depend on her serving you",
+          "n_ref_words": 64
+        },
+        {
+          "start": 390.0,
+          "end": 416.0,
+          "wer": 0.9454545454545454,
+          "hyp": "to make any reply but unable to contain herself against scolding one of her daughters do not keep coughing so kitty for heaven is sake have a look i do not cook cats no",
+          "n_ref_words": 55
+        }
+      ],
+      "spksim_avg": 0.9286493062973022,
+      "spksim_late": 0.9047228693962097,
+      "spksim_curve": [
+        0.9690857529640198,
+        0.9467470645904541,
+        0.949802041053772,
+        0.9299771785736084,
+        0.9583437442779541,
+        0.9644052982330322,
+        0.9644218683242798,
+        0.9554885625839233,
+        0.841840386390686,
+        0.7572593092918396,
+        0.9613043069839478,
+        0.9543867111206055,
+        0.9270437955856323,
+        0.9046357870101929
+      ],
+      "sigmos": 4.472323417663574,
+      "prosody_drift": {
+        "logf0_mean_z": 1.5878909060106905,
+        "logf0_std_z": 0.014523807222775797,
+        "speaking_rate": 0.15998692537618964,
+        "rms": 0.08117185533046722
+      }
+    }
+  ]
+}

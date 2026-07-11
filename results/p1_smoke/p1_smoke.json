@@ -1,0 +1,35 @@
+[
+  {
+    "tag": "full",
+    "dur_s": 21.84,
+    "gen_s": 16.03,
+    "rtf": 0.734,
+    "occ_patches": 442,
+    "occ_kv_MB": 6.79,
+    "wav": "/root/gistKV/results/p1_smoke/full.wav",
+    "wer": 0.0233,
+    "spksim_avg": 0.958
+  },
+  {
+    "tag": "sink_window_W512",
+    "dur_s": 21.84,
+    "gen_s": 24.24,
+    "rtf": 1.11,
+    "occ_patches": 442,
+    "occ_kv_MB": 6.79,
+    "wav": "/root/gistKV/results/p1_smoke/sink_window_W512.wav",
+    "wer": 0.0233,
+    "spksim_avg": 0.9474
+  },
+  {
+    "tag": "sink_window_W128",
+    "dur_s": 21.84,
+    "gen_s": 13.74,
+    "rtf": 0.629,
+    "occ_patches": 298,
+    "occ_kv_MB": 4.58,
+    "wav": "/root/gistKV/results/p1_smoke/sink_window_W128.wav",
+    "wer": 0.0233,
+    "spksim_avg": 0.9465
+  }
+]

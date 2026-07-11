@@ -1,0 +1,321 @@
+{
+  "arm": "sink_window_W1024",
+  "n_items": 2,
+  "sr": 16000,
+  "pins": {
+    "_note": "Pinned checkpoints for the GistKV quality-metric harness. Every metric traces to one of these. FAIL LOUD if a pin cannot load (EVALS Rule 12).",
+    "wer": {
+      "backend": "transformers",
+      "hf_id": "openai/whisper-large-v3",
+      "revision": "06f233fe06e710322aca913c1bc4249a0d71fce1",
+      "normalizer": "transformers.models.whisper.english_normalizer.EnglishTextNormalizer",
+      "normalizer_mapping": "whisper tokenizer english_spelling_normalizer (1740 entries, bundled with the checkpoint)",
+      "language": "en",
+      "task": "transcribe"
+    },
+    "spksim": {
+      "backend": "transformers.WavLMForXVector",
+      "hf_id": "microsoft/wavlm-base-plus-sv",
+      "revision": "feb593a6c23c1cc3d9510425c29b0a14d2b07b1e",
+      "sample_rate": 16000,
+      "note": "WavLM-base+ speaker-verification x-vector head; cosine of L2-normalized embeddings."
+    },
+    "sigmos": {
+      "backend": "torchaudio.pipelines.SQUIM_SUBJECTIVE",
+      "torch_version": "2.13.0+cu130",
+      "torchaudio_version": "2.11.0+cu130",
+      "sample_rate": 16000,
+      "kind": "MOS proxy (EVALS permits a pinned MOS-predictor proxy)",
+      "non_matching_reference": "self",
+      "note": "SQUIM_SUBJECTIVE predicts a subjective MOS from a signal + a non-matching clean reference (NMR). The harness API takes no reference argument, so each segment is scored with itself as its own NMR. Documented deviation: DNSMOS/SIGMOS not used; SQUIM_SUBJECTIVE self-NMR is the pinned proxy."
+    }
+  },
+  "wer": 0.7584915219591353,
+  "spksim_avg": 0.9231239557266235,
+  "spksim_late": 0.7221370935440063,
+  "spksim_curve": [
+    0.9615834951400757,
+    0.9518551826477051,
+    0.9413407742977142,
+    0.9283381998538971,
+    0.8952115476131439,
+    0.6340302079916,
+    0.48226766288280487,
+    0.4887593388557434,
+    0.5085124671459198,
+    0.71800297498703,
+    0.7063942104578018,
+    0.702813446521759,
+    0.7166428864002228,
+    0.7217686772346497
+  ],
+  "sigmos": 4.520048797130585,
+  "prosody": {
+    "drift": {
+      "logf0_mean_z": 1.4039450345605677,
+      "logf0_std_z": 0.10930119487824574,
+      "speaking_rate": 0.20265010547650836,
+      "rms": 0.07376541802659631
+    }
+  },
+  "per_item": [
+    {
+      "item_id": "long_0000",
+      "wer": 0.7030033370411568,
+      "wer_segments": [
+        {
+          "start": 0.0,
+          "end": 30.0,
+          "wer": 0.4153846153846154,
+          "hyp": "it is a truth universally acknowledged that a single man in possession of a good fortune must be in want of a wife however little known the feelings or views of such a man may be on his 1st entering a neighborhood this truth is so well fixed in the minds of the surrounding families that he is considered as the rightful property of some one or other of their daughters my dear mister bennet said his lady to him one day have you heard that netherfield park is let at last",
+          "n_ref_words": 65
+        },
+        {
+          "start": 30.0,
+          "end": 60.0,
+          "wer": 1.353846153846154,
+          "hyp": "that he had not but it is returned she for missus long has just been here and she told me all about it pee bloom mister bennet made no answer do not you want to know who has taken it pee bloom cried his wife impatiently you want to tell me and i have no objection to hearing it pee bloom missus long has just been here and and she told me all about it pee bloom mister mister long says that netherfield is taken by a young man of large fortune from the north of england that he came down on monday in a",
+          "n_ref_words": 65
+        },
+        {
+          "start": 60.0,
+          "end": 90.0,
+          "wer": 1.2461538461538462,
+          "hyp": "4 to see the place and was so much delighted with it that he agreed with mister morris immediately that he is to take possession before macilmus and some of his servants are to be in the house by the end of next week dibloom what is his name dibloom bingley dibloom is he married or single 0 single my dear to be sure a single man of large fortune 4 or 5000 a year what a fine thing for our girls dibloom mister bennett dibloom mister bennett",
+          "n_ref_words": 65
+        },
+        {
+          "start": 90.0,
+          "end": 120.0,
+          "wer": 0.9230769230769231,
+          "hyp": "so tiresome you must know that i am thinking of his marrying one of them",
+          "n_ref_words": 65
+        },
+        {
+          "start": 120.0,
+          "end": 150.0,
+          "wer": 0.9692307692307692,
+          "hyp": "a single man of large fortune 4 or 5000 a year what a fine thing for our girls",
+          "n_ref_words": 65
+        },
+        {
+          "start": 150.0,
+          "end": 180.0,
+          "wer": 0.9846153846153847,
+          "hyp": "thank you",
+          "n_ref_words": 65
+        },
+        {
+          "start": 180.0,
+          "end": 210.0,
+          "wer": 0.9846153846153847,
+          "hyp": "thank you",
+          "n_ref_words": 65
+        },
+        {
+          "start": 210.0,
+          "end": 240.0,
+          "wer": 0.9846153846153847,
+          "hyp": "thank you",
+          "n_ref_words": 65
+        },
+        {
+          "start": 240.0,
+          "end": 270.0,
+          "wer": 0.9846153846153847,
+          "hyp": "thank you",
+          "n_ref_words": 65
+        },
+        {
+          "start": 270.0,
+          "end": 300.0,
+          "wer": 0.9846153846153847,
+          "hyp": "thank you",
+          "n_ref_words": 65
+        },
+        {
+          "start": 300.0,
+          "end": 330.0,
+          "wer": 0.9846153846153847,
+          "hyp": "thank you",
+          "n_ref_words": 65
+        },
+        {
+          "start": 330.0,
+          "end": 360.0,
+          "wer": 0.9846153846153847,
+          "hyp": "thank you",
+          "n_ref_words": 65
+        },
+        {
+          "start": 360.0,
+          "end": 390.0,
+          "wer": 1.0,
+          "hyp": "thank you",
+          "n_ref_words": 65
+        },
+        {
+          "start": 390.0,
+          "end": 416.0,
+          "wer": 1.0,
+          "hyp": "so",
+          "n_ref_words": 54
+        }
+      ],
+      "spksim_avg": 0.9100791215896606,
+      "spksim_late": 0.5286731719970703,
+      "spksim_curve": [
+        0.955361008644104,
+        0.9478981494903564,
+        0.9413944482803345,
+        0.9296106696128845,
+        0.8679773807525635,
+        0.3911532461643219,
+        0.4452398717403412,
+        0.49925655126571655,
+        0.4879438877105713,
+        0.4724537134170532,
+        0.47221341729164124,
+        0.47754693031311035,
+        0.503729522228241,
+        0.5330916047096252
+      ],
+      "sigmos": 4.254104478018625,
+      "prosody_drift": {
+        "logf0_mean_z": 2.780224397112394,
+        "logf0_std_z": 0.18467279777988388,
+        "speaking_rate": 0.16843751681913943,
+        "rms": 0.12128700036555529
+      }
+    },
+    {
+      "item_id": "long_0001",
+      "wer": 0.8139797068771139,
+      "wer_segments": [
+        {
+          "start": 0.0,
+          "end": 30.0,
+          "wer": 0.65625,
+          "hyp": "it was then disclosed in the following manner observing his 2nd daughter employed in trimming a hat he suddenly addressed her with",
+          "n_ref_words": 64
+        },
+        {
+          "start": 30.0,
+          "end": 60.0,
+          "wer": 1.421875,
+          "hyp": "own she is a selfish hypocritical woman and i have no opinion of her twall no more have i said mister bennet and i am glad to find that you do not depend on her serving you twall missus bennet deigned not to make any reply but unable to contain herself began scolding one of her daughters do not keep coughing so kitty for heaven is sake have a little compassion on my nerves you tear them to pieces twall kitty has no discretion in her coughs said her father she times them ill twall i do not cough for my own amusement",
+          "n_ref_words": 64
+        },
+        {
+          "start": 60.0,
+          "end": 90.0,
+          "wer": 1.296875,
+          "hyp": "replied kitty fretfully when is your next ball to be lizzie twall tomorrow fortnight twall ay so it is cried her mother and missus long does not come back till the day before so it will be impossible for her to introduce him for she will not know him herself twall then my dear you may have the advantage of your friend and introduce mister bingley to her twall impossible mister bennet impossible when i am not acquainted with him myself how can you be so teasing twall honor your circumspection",
+          "n_ref_words": 64
+        },
+        {
+          "start": 90.0,
+          "end": 120.0,
+          "wer": 1.640625,
+          "hyp": "a fortnight is acquaintance is certainly very little one cannot know what a man really is by the end of a fortnight but if we do not venture somebody else will and after all missus long and her nieces must stand their chance and therefore as she will think it an act of kindness if you decline the office i will take it on myself poirot when i am not acquainted with him myself how can you be so teasing poirot i honor your circumspection a fortnight is acquaintance is certainly very little one cannot know what a man really is by the end of a fortnight but if we do not venture somebody else will",
+          "n_ref_words": 64
+        },
+        {
+          "start": 120.0,
+          "end": 150.0,
+          "wer": 1.734375,
+          "hyp": "and after all missus long and her nieces must stand their chance and therefore as she will think it an act of kindness if you decline the office i will take it on myself poirot the girls stared at their father missus bennet said only nonsense nonsense poirot what can be the meaning of that emphatic exclamation poirot poirot why probably being that should it not signor and that there a panacea in my heart or a dark mind that now when he would remain in his fan squat prive at howling us and down a master that be ruined all the cause and how my income on out on you which i am threatening to say prime a call",
+          "n_ref_words": 64
+        },
+        {
+          "start": 150.0,
+          "end": 180.0,
+          "wer": 0.984375,
+          "hyp": "thank you for watching",
+          "n_ref_words": 64
+        },
+        {
+          "start": 180.0,
+          "end": 210.0,
+          "wer": 0.984375,
+          "hyp": "thank you",
+          "n_ref_words": 64
+        },
+        {
+          "start": 210.0,
+          "end": 240.0,
+          "wer": 0.984375,
+          "hyp": "thank you",
+          "n_ref_words": 64
+        },
+        {
+          "start": 240.0,
+          "end": 270.0,
+          "wer": 0.984375,
+          "hyp": "thank you",
+          "n_ref_words": 64
+        },
+        {
+          "start": 270.0,
+          "end": 300.0,
+          "wer": 1.5,
+          "hyp": "and i am a wing miner absorbing his glamour and foid and trimming a hat he suddenly addressed her with i hope mister bingley will like it lizzie tilne we are not in a way to know what mister bingley likes said her mother resentfully since we are not to visit tilne but you forget mama said elizabeth that we shall meet him at the assemblies and that missus long has promised to introduce him tilne i do not believe missus long will do any such thing she has 2 nieces of her own and she will not be able to visit",
+          "n_ref_words": 64
+        },
+        {
+          "start": 300.0,
+          "end": 330.0,
+          "wer": 1.53125,
+          "hyp": "her own she is a selfish hypocritical woman and i have no opinion of her tilm no more have i said mister bennet and i am glad to find that you do not depend on her serving you tilm missus bennet deigned not to make any reply but unable to contain herself began scolding one of her daughters do not keep coughing so kitty for heaven is sake have a little compassion on my nerves you tear them to pieces tilm kitty has no discretion in her coughs said her father she times them ill tilm i do not cough for my own amusement replied kitty fretfully",
+          "n_ref_words": 64
+        },
+        {
+          "start": 330.0,
+          "end": 360.0,
+          "wer": 1.4375,
+          "hyp": "when is your next ball to be lizzie tilm tomorrow fortnight tilm aye so it is cried her mother and missus long does not come back till the day before so it will be impossible for her to introduce him for she will not know him herself tilm then my dear you may have the advantage of your friend and introduce mister bingley to her tilm impossible mister bennett impossible when i am not acquainted with him myself how can you be so teasing tilm i honor your circumspection a fortnight is acquaintance is certainly very little",
+          "n_ref_words": 64
+        },
+        {
+          "start": 360.0,
+          "end": 390.0,
+          "wer": 1.59375,
+          "hyp": "what a man really is by the end of a fortnight but if we do not venture somebody else will and after all missus long and her nieces must stand their chance and therefore as she will think it an act of kindness if you decline the office i will take it on myself tum the girls stared at their father missus bennet said only nonsense tov tum then my dear you may have the advantage of your friend and introduce mister bingley to her tum impossible mister bennet impossible when i am not acquainted with him myself how can you be so teasing tum i honor your",
+          "n_ref_words": 64
+        },
+        {
+          "start": 390.0,
+          "end": 416.0,
+          "wer": 1.7454545454545454,
+          "hyp": "a fortnight is acquaintance is certainly very little one cannot know what a man really is by the end of a fortnight but if we do not venture somebody else will and after all missus long and her nieces must stand their chance and therefore as she will think it an act of kindness if you decline the office i will take it on myself warn tome it is the behalf of the hohen pariwaf 0 i tutor up help me sever it i tutor i tutor 0 i tutor 0 i tutor 0 i tutor 0 i tutor",
+          "n_ref_words": 55
+        }
+      ],
+      "spksim_avg": 0.9361687898635864,
+      "spksim_late": 0.9156010150909424,
+      "spksim_curve": [
+        0.9678059816360474,
+        0.9558122158050537,
+        0.941287100315094,
+        0.9270657300949097,
+        0.9224457144737244,
+        0.8769071698188782,
+        0.5192954540252686,
+        0.47826212644577026,
+        0.5290810465812683,
+        0.9635522365570068,
+        0.9405750036239624,
+        0.9280799627304077,
+        0.9295562505722046,
+        0.9104457497596741
+      ],
+      "sigmos": 4.785993116242545,
+      "prosody_drift": {
+        "logf0_mean_z": 0.027665672008741482,
+        "logf0_std_z": 0.03392959197660761,
+        "speaking_rate": 0.23686269413387728,
+        "rms": 0.02624383568763733
+      }
+    }
+  ]
+}

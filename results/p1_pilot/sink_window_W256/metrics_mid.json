@@ -1,0 +1,249 @@
+{
+  "arm": "sink_window_W256",
+  "n_items": 4,
+  "sr": 16000,
+  "pins": {
+    "_note": "Pinned checkpoints for the GistKV quality-metric harness. Every metric traces to one of these. FAIL LOUD if a pin cannot load (EVALS Rule 12).",
+    "wer": {
+      "backend": "transformers",
+      "hf_id": "openai/whisper-large-v3",
+      "revision": "06f233fe06e710322aca913c1bc4249a0d71fce1",
+      "normalizer": "transformers.models.whisper.english_normalizer.EnglishTextNormalizer",
+      "normalizer_mapping": "whisper tokenizer english_spelling_normalizer (1740 entries, bundled with the checkpoint)",
+      "language": "en",
+      "task": "transcribe"
+    },
+    "spksim": {
+      "backend": "transformers.WavLMForXVector",
+      "hf_id": "microsoft/wavlm-base-plus-sv",
+      "revision": "feb593a6c23c1cc3d9510425c29b0a14d2b07b1e",
+      "sample_rate": 16000,
+      "note": "WavLM-base+ speaker-verification x-vector head; cosine of L2-normalized embeddings."
+    },
+    "sigmos": {
+      "backend": "torchaudio.pipelines.SQUIM_SUBJECTIVE",
+      "torch_version": "2.13.0+cu130",
+      "torchaudio_version": "2.11.0+cu130",
+      "sample_rate": 16000,
+      "kind": "MOS proxy (EVALS permits a pinned MOS-predictor proxy)",
+      "non_matching_reference": "self",
+      "note": "SQUIM_SUBJECTIVE predicts a subjective MOS from a signal + a non-matching clean reference (NMR). The harness API takes no reference argument, so each segment is scored with itself as its own NMR. Documented deviation: DNSMOS/SIGMOS not used; SQUIM_SUBJECTIVE self-NMR is the pinned proxy."
+    }
+  },
+  "wer": 0.8784444997511199,
+  "spksim_avg": 0.9390991479158401,
+  "spksim_late": 0.90537329018116,
+  "spksim_curve": [
+    0.9595638364553452,
+    0.9378268420696259,
+    0.9091169834136963,
+    0.8952704668045044
+  ],
+  "sigmos": 4.811506390571594,
+  "prosody": {
+    "drift": {
+      "logf0_mean_z": 0.5312444995690354,
+      "logf0_std_z": 0.15641468049517626,
+      "speaking_rate": 0.13757719280817726,
+      "rms": 0.06827083602547646
+    }
+  },
+  "per_item": [
+    {
+      "item_id": "mid_0000",
+      "wer": 1.02,
+      "wer_segments": [
+        {
+          "start": 0.0,
+          "end": 30.0,
+          "wer": 0.9166666666666666,
+          "hyp": "it is a truth universally acknowledged that a single man in possession of a good fortune must be in want of a wife however little known the feelings or views of such a man may be on his 1st entering a neighborhood this truth is so well fixed in the minds of the surrounding families that he is considered as the rightful property of some one or other of their daughters my dear mister bennett said his lady to him one day have you heard that netherfield park is let at last",
+          "n_ref_words": 48
+        },
+        {
+          "start": 30.0,
+          "end": 60.0,
+          "wer": 0.7916666666666666,
+          "hyp": "tob mister bennet replied that he had not but it is returned she for mister thurmurket for mister machen families that he is considered as the rightful property of some one or other of their daughters my dear mister bennet said his lady to him one day have you heard that netherfield park is let at last tobloom mister mennet or tive that he is considered as the rightful property of some one or other of their daughters",
+          "n_ref_words": 48
+        },
+        {
+          "start": 60.0,
+          "end": 90.0,
+          "wer": 1.6458333333333333,
+          "hyp": "my dear mister bennett said his lady to him one day have you heard that netherfield park is let at last tableau mister bennett remithed that he is considered as the rightful property of some one or other of their daughters my dear mister bennett said his lady to him one day have you heard that netherfield park is let at last tableau mister bennett replied that he is considered as the rightful property of some one or other of their daughters",
+          "n_ref_words": 48
+        },
+        {
+          "start": 90.0,
+          "end": 93.92,
+          "wer": 1.8333333333333333,
+          "hyp": "one day have you heard that netherfield park is let at last",
+          "n_ref_words": 6
+        }
+      ],
+      "spksim_avg": 0.9473958015441895,
+      "spksim_late": 0.9196532964706421,
+      "spksim_curve": [
+        0.9667097330093384,
+        0.9596521258354187,
+        0.922439455986023,
+        0.8891826868057251
+      ],
+      "sigmos": 4.90589714050293,
+      "prosody_drift": {
+        "logf0_mean_z": 0.3851466442091118,
+        "logf0_std_z": 0.16629415896407895,
+        "speaking_rate": 0.27168961657599366,
+        "rms": 0.023934364318847656
+      }
+    },
+    {
+      "item_id": "mid_0001",
+      "wer": 0.8503401360544217,
+      "wer_segments": [
+        {
+          "start": 0.0,
+          "end": 30.0,
+          "wer": 1.255813953488372,
+          "hyp": "it was then disclosed in the following manner observing his 2nd daughter employed in trimming a hat he suddenly addressed her with i hope mister bingley will like it lizzie tyrrell we are not in a way to know what mister bingley likes said her mother resentfully since we are not to visit tyrrell but you forget mama said elizabeth that we shall meet him at the assemblies and that missus long has promised to introduce him tyrrell i do not believe missus long will do any such thing she has 2 nieces of her own",
+          "n_ref_words": 43
+        },
+        {
+          "start": 30.0,
+          "end": 60.0,
+          "wer": 1.4186046511627908,
+          "hyp": "hypocritical woman and i have no opinion of her tyrm no more have i said mister mace said my mother resentfully since we are not to visit tyrm but you forget mama said elizabeth that we shall meet him at the assemblies and that missus long has promised to introduce him tyrm i do not believe missus long will do any such thing she has 2 nieces of her own she is a selfish hypocritical woman and i have no opinion of her tyrm no more have i said mister bennets and i am glad to find that you do not depend on",
+          "n_ref_words": 43
+        },
+        {
+          "start": 60.0,
+          "end": 90.0,
+          "wer": 0.9767441860465116,
+          "hyp": "to introduce him",
+          "n_ref_words": 43
+        },
+        {
+          "start": 90.0,
+          "end": 101.6,
+          "wer": 2.5555555555555554,
+          "hyp": "missus long will do any such thing she has 2 nieces of her own she is a selfish hypocritical woman and i have no opinion of her tyrm no more have i said mister bennet and i am glad to find that you do not depend to show",
+          "n_ref_words": 18
+        }
+      ],
+      "spksim_avg": 0.9476220607757568,
+      "spksim_late": 0.9317135214805603,
+      "spksim_curve": [
+        0.9664938449859619,
+        0.9387972950935364,
+        0.9316980838775635,
+        0.9259001612663269
+      ],
+      "sigmos": 4.884214758872986,
+      "prosody_drift": {
+        "logf0_mean_z": 1.2828160010097471,
+        "logf0_std_z": 0.05026695973347961,
+        "speaking_rate": 0.05898462651154901,
+        "rms": 0.1327919065952301
+      }
+    },
+    {
+      "item_id": "mid_0002",
+      "wer": 0.6190476190476191,
+      "wer_segments": [
+        {
+          "start": 0.0,
+          "end": 30.0,
+          "wer": 0.9183673469387755,
+          "hyp": "bingley is heart were entertained",
+          "n_ref_words": 49
+        },
+        {
+          "start": 30.0,
+          "end": 60.0,
+          "wer": 0.9795918367346939,
+          "hyp": "the end",
+          "n_ref_words": 49
+        },
+        {
+          "start": 60.0,
+          "end": 90.0,
+          "wer": 1.346938775510204,
+          "hyp": "and sat about 10 minutes with him in his library he had entertained hopes of being admitted to a sight of the young ladies of whose beauty he had heard much but he saw only the father the ladies were somewhat more fortunate for they had the advantage of ascertaining from an upper window that he wore a blue coat and rode a black horse an invitation to dinner was soon afterwards dispatched and already had missus bennet planned the courses that were to do credit to her housekeeping when an answer arrived which deferred he admitted to a sight of the young ladies of whose beauty he had heard much",
+          "n_ref_words": 49
+        },
+        {
+          "start": 90.0,
+          "end": 103.52,
+          "wer": 2.0952380952380953,
+          "hyp": "but he saw only the father the ladies were somewhat more fortunate for they had the advantage of ascertaining from an upper window that he wore a blue coat and rode a black horse an invitation to dinner was soon afterwards dispatched and already had missus bennet",
+          "n_ref_words": 21
+        }
+      ],
+      "spksim_avg": 0.9307804703712463,
+      "spksim_late": 0.8646693229675293,
+      "spksim_curve": [
+        0.9627272486686707,
+        0.9276590347290039,
+        0.8681577444076538,
+        0.8633438348770142
+      ],
+      "sigmos": 4.872528314590454,
+      "prosody_drift": {
+        "logf0_mean_z": 0.16743912811015285,
+        "logf0_std_z": 0.127582543413847,
+        "speaking_rate": 0.12118362259714155,
+        "rms": 0.04957912862300873
+      }
+    },
+    {
+      "item_id": "mid_0003",
+      "wer": 1.024390243902439,
+      "wer_segments": [
+        {
+          "start": 0.0,
+          "end": 30.0,
+          "wer": 0.46938775510204084,
+          "hyp": "you had better return to your partner and enjoy her smiles for you are wasting your time with me tylem mister bingley followed his advice mister darcy walked off and elizabeth remained with no very cordial feelings towards him she told the story however with great spirit among her friends for she had a lively playful disposition which delighted in anything ridiculous the evening altogether passed off pleasantly to the whole family",
+          "n_ref_words": 49
+        },
+        {
+          "start": 30.0,
+          "end": 60.0,
+          "wer": 1.0,
+          "hyp": "party mister bingley had danced with her twice and she had been distinguished by his tinklis by his cistern still the evening to 20 baby bearing the truth on you betrewed the cith system mister moivre the teal that playful disposition which delighted in anything ridiculous the evening altogether passed off pleasantly to the whole family missus bennet had seen her eldest daughter much admired by the netherfield party mister bingley had danced with her twice and she did a very full entry 20 that world mauds of a lovier",
+          "n_ref_words": 49
+        },
+        {
+          "start": 60.0,
+          "end": 90.0,
+          "wer": 1.3673469387755102,
+          "hyp": "missus bennet had seen her eldest daughter much admired by the netherfield party mister bingley had danced with her twice since she there guarded and torn mister bingley had dennedstime of the habelair in everampire mister bingley had danced with her twice since she there dennedstinedchenickstensiestenthaler mister bingley had dennedstime with an emetheosenthal mister bingley had danced with her twice since he thenethedneeththrenthentheosence the evening altogether passed off pleasantly to the whole family",
+          "n_ref_words": 49
+        },
+        {
+          "start": 90.0,
+          "end": 100.64,
+          "wer": 2.0,
+          "hyp": "missus bennet had seen her eldest daughter much admired by the netherfield party mister bingley had danced with her twice and she had been distinguished by his sisters jane was as much gratified by this",
+          "n_ref_words": 17
+        }
+      ],
+      "spksim_avg": 0.930598258972168,
+      "spksim_late": 0.9054570198059082,
+      "spksim_curve": [
+        0.9423245191574097,
+        0.9251989126205444,
+        0.9141726493835449,
+        0.9026551842689514
+      ],
+      "sigmos": 4.583385348320007,
+      "prosody_drift": {
+        "logf0_mean_z": 0.28957622494713,
+        "logf0_std_z": 0.2815150598692995,
+        "speaking_rate": 0.09845090554802483,
+        "rms": 0.06677794456481934
+      }
+    }
+  ]
+}

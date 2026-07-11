@@ -1,0 +1,321 @@
+{
+  "arm": "sink_window_W512_absolute",
+  "n_items": 2,
+  "sr": 16000,
+  "pins": {
+    "_note": "Pinned checkpoints for the GistKV quality-metric harness. Every metric traces to one of these. FAIL LOUD if a pin cannot load (EVALS Rule 12).",
+    "wer": {
+      "backend": "transformers",
+      "hf_id": "openai/whisper-large-v3",
+      "revision": "06f233fe06e710322aca913c1bc4249a0d71fce1",
+      "normalizer": "transformers.models.whisper.english_normalizer.EnglishTextNormalizer",
+      "normalizer_mapping": "whisper tokenizer english_spelling_normalizer (1740 entries, bundled with the checkpoint)",
+      "language": "en",
+      "task": "transcribe"
+    },
+    "spksim": {
+      "backend": "transformers.WavLMForXVector",
+      "hf_id": "microsoft/wavlm-base-plus-sv",
+      "revision": "feb593a6c23c1cc3d9510425c29b0a14d2b07b1e",
+      "sample_rate": 16000,
+      "note": "WavLM-base+ speaker-verification x-vector head; cosine of L2-normalized embeddings."
+    },
+    "sigmos": {
+      "backend": "torchaudio.pipelines.SQUIM_SUBJECTIVE",
+      "torch_version": "2.13.0+cu130",
+      "torchaudio_version": "2.11.0+cu130",
+      "sample_rate": 16000,
+      "kind": "MOS proxy (EVALS permits a pinned MOS-predictor proxy)",
+      "non_matching_reference": "self",
+      "note": "SQUIM_SUBJECTIVE predicts a subjective MOS from a signal + a non-matching clean reference (NMR). The harness API takes no reference argument, so each segment is scored with itself as its own NMR. Documented deviation: DNSMOS/SIGMOS not used; SQUIM_SUBJECTIVE self-NMR is the pinned proxy."
+    }
+  },
+  "wer": 0.794735601250544,
+  "spksim_avg": 0.9228962063789368,
+  "spksim_late": 0.6065710186958313,
+  "spksim_curve": [
+    0.9615834951400757,
+    0.9477275311946869,
+    0.9329202473163605,
+    0.937165766954422,
+    0.9114549160003662,
+    0.9110521674156189,
+    0.8260341882705688,
+    0.8471090793609619,
+    0.9093222618103027,
+    0.8063223659992218,
+    0.5721939504146576,
+    0.9036471545696259,
+    0.678667351603508,
+    0.6006110906600952
+  ],
+  "sigmos": 4.3908627203532635,
+  "prosody": {
+    "drift": {
+      "logf0_mean_z": 0.8458088099132084,
+      "logf0_std_z": 0.25311807199765424,
+      "speaking_rate": 0.38269692995755944,
+      "rms": 0.051963333040475845
+    }
+  },
+  "per_item": [
+    {
+      "item_id": "long_0000",
+      "wer": 0.42825361512791993,
+      "wer_segments": [
+        {
+          "start": 0.0,
+          "end": 30.0,
+          "wer": 0.4153846153846154,
+          "hyp": "it is a truth universally acknowledged that a single man in possession of a good fortune must be in want of a wife however little known the feelings or views of such a man may be on his 1st entering a neighborhood this truth is so well fixed in the minds of the surrounding families that he is considered as the rightful property of some one or other of their daughters my dear mister bennet said his lady to him one day have you heard that netherfield park is let at last",
+          "n_ref_words": 65
+        },
+        {
+          "start": 30.0,
+          "end": 60.0,
+          "wer": 1.4615384615384615,
+          "hyp": "that he had not but it is returned she for missus long has just been here and she told me all about it peebloom mister bennet made no answer do not you want to know who has taken it peebloom cried his wife impatiently you want to tell me and i have no objection to hearing it peebloom this was invitation enough why my dear you must know missus long says that netherfield is taken by a young man of large fortune from the north of england that he came down on monday in a chaise and 4 to see the place",
+          "n_ref_words": 65
+        },
+        {
+          "start": 60.0,
+          "end": 90.0,
+          "wer": 0.8307692307692308,
+          "hyp": "so much delighted with it that he agreed with mister morris immediately that he is to take possession before macilmus and some of his servants are to be in the house by the end of next week why my dear you must know missus long says that netherfield is taken by a young man of large fortune from the north of england that he came down on monday in a chaise and 4 to see the place and was so much delighted with it that he agreed with mister morris immediately that he is to take possession before macilmus",
+          "n_ref_words": 65
+        },
+        {
+          "start": 90.0,
+          "end": 120.0,
+          "wer": 0.7538461538461538,
+          "hyp": "some of his servants are to be in the house by the end of next week",
+          "n_ref_words": 65
+        },
+        {
+          "start": 120.0,
+          "end": 150.0,
+          "wer": 0.9846153846153847,
+          "hyp": "of next week",
+          "n_ref_words": 65
+        },
+        {
+          "start": 150.0,
+          "end": 180.0,
+          "wer": 0.9846153846153847,
+          "hyp": "how can it affect them",
+          "n_ref_words": 65
+        },
+        {
+          "start": 180.0,
+          "end": 210.0,
+          "wer": 1.9230769230769231,
+          "hyp": "by themselves which perhaps will be still better for as you are as handsome as any of them they really might like you the best of the party and do you flatter me and that is why i said i would an established share of beauty but i do not pretend to be anything extraordinary now an orphaned spouse in general and as i have not ever shared you i think what an establishment it would be for one of them sir william and lady lucas are determined to go merely on that account for in general you know their visit no newcomer indeed you must go for it will be impossible for us to visit him if you do an establishment it would be for one of them sir william and lady lucas are determined to go merely on that account for in general",
+          "n_ref_words": 65
+        },
+        {
+          "start": 210.0,
+          "end": 240.0,
+          "wer": 2.0615384615384613,
+          "hyp": "know they visit no newcomers indeed you must go for it will be impossible for us to visit him if you do not thou you are overscrupulous surely i dare say mister billy will be very glad to see you and i will send a few lines by you to assure him of my hearty consent to his marrying whichever he chooses of the girls though i must throw in a good word for my little lizzy thou may desire you will do no such thing lizzy is not a bit better than the others and i am sure she is not half so handsome as jane nor half so good humored as lydia but you are always giving her the preference thou may have none of them much to recommend them replied he they are all silly and ignorant like other",
+          "n_ref_words": 65
+        },
+        {
+          "start": 240.0,
+          "end": 270.0,
+          "wer": 1.3846153846153846,
+          "hyp": "girls but lizzie has something more of quickness than her sisters sound mister bennett how can you abuse your own children in such a way you take delight in vexing me you have no compassion on my poor nerves sound you mistake me my dear i have a high respect for your nerves they are my old friends i have heard you mention them with consideration these 20 years at least sound sound you do not know what i suffer sound dumb it is wonderful my little lizzie sound dumb it is wonderful my little lizzie",
+          "n_ref_words": 65
+        },
+        {
+          "start": 270.0,
+          "end": 300.0,
+          "wer": 0.9230769230769231,
+          "hyp": "now i am selved by hope you will get over it and live to see many young men of 4000 a year come into the naifers them to theory the withceivers them to theory them to me no one to .",
+          "n_ref_words": 65
+        },
+        {
+          "start": 300.0,
+          "end": 330.0,
+          "wer": 0.9846153846153847,
+          "hyp": "thank you",
+          "n_ref_words": 65
+        },
+        {
+          "start": 330.0,
+          "end": 360.0,
+          "wer": 0.9230769230769231,
+          "hyp": "but i left the bond now let us turn it to this",
+          "n_ref_words": 65
+        },
+        {
+          "start": 360.0,
+          "end": 390.0,
+          "wer": 1.0,
+          "hyp": "thank you",
+          "n_ref_words": 65
+        },
+        {
+          "start": 390.0,
+          "end": 416.0,
+          "wer": 1.0,
+          "hyp": "so",
+          "n_ref_words": 54
+        }
+      ],
+      "spksim_avg": 0.9224778413772583,
+      "spksim_late": 0.35434865951538086,
+      "spksim_curve": [
+        0.955361008644104,
+        0.9425990581512451,
+        0.9350957274436951,
+        0.9489486217498779,
+        0.9050880670547485,
+        0.9080560207366943,
+        0.7456214427947998,
+        0.8240503072738647,
+        0.8629267811775208,
+        0.8701013922691345,
+        0.5408732891082764,
+        0.8883383870124817,
+        0.48327091336250305,
+        0.34943443536758423
+      ],
+      "sigmos": 4.318383642605373,
+      "prosody_drift": {
+        "logf0_mean_z": 1.1348334677189176,
+        "logf0_std_z": 0.3817128849103244,
+        "speaking_rate": 0.49009328140239766,
+        "rms": 0.0810970887541771
+      }
+    },
+    {
+      "item_id": "long_0001",
+      "wer": 1.161217587373168,
+      "wer_segments": [
+        {
+          "start": 0.0,
+          "end": 30.0,
+          "wer": 0.65625,
+          "hyp": "it was then disclosed in the following manner observing his 2nd daughter employed in trimming a hat he suddenly addressed her with",
+          "n_ref_words": 64
+        },
+        {
+          "start": 30.0,
+          "end": 60.0,
+          "wer": 1.3125,
+          "hyp": "she is a selfish hypocritical woman and i have no opinion of her twall no more have i said mister bennet and i am glad to find that you do not depend on her serving you twall missus bennet deigned not to make any reply but unable to contain herself began scolding one of her daughters do not keep coughing so kitty for heaven is sake have a little compassion on my nerves you tear them to pieces twall kitty has no discretion in her coughs said her father she times them ill",
+          "n_ref_words": 64
+        },
+        {
+          "start": 60.0,
+          "end": 90.0,
+          "wer": 1.21875,
+          "hyp": "amusement replied kitty fretfully when is your next ball to be lizzy twall tomorrow fortnight twall i so it is cried her mother and missus long does not come back till the day before so it will be impossible for her to introduce him for she will not know him herself twall then my dear you may have the advantage of your friend and introduce mister bingley to her twall said her father she times them ill twall i do not cough for my own amusement replied kitty fretfully when is your next ball to be lizzy twall tomorrow fortnight",
+          "n_ref_words": 64
+        },
+        {
+          "start": 90.0,
+          "end": 120.0,
+          "wer": 1.15625,
+          "hyp": "not wal eh so it is cried her mother and missus long does not come back till the day before so it will be impossible for her to introduce him for she will not know him herself not wal then my dear you may have the advantage of your friend and introduce mister bingley to her not wal impossible mister bennet impossible when i am not acquainted with him myself how can you be so teasing not wal i honor your circumspection a fortnight is acquaintance is certainly very little one cannot know what a man really is by the end of a fortnight but if we do not venture somebody else will",
+          "n_ref_words": 64
+        },
+        {
+          "start": 120.0,
+          "end": 150.0,
+          "wer": 1.21875,
+          "hyp": "and after all missus long and her nieces must stand their chance and therefore as she will think it an act of kindness if you decline the office i will take it on myself quall the girls stared at their father missus bennet said only nonsense nonsense quall one to the meaning of that emphatic exclamation quall quall impossible mister bennet impossible when i am not acquainted with him myself how can you be so teasing quall i honor your circumspection a fortnight is acquaintance is certainly very little one cannot know what a man really is by the end of a fortnight",
+          "n_ref_words": 64
+        },
+        {
+          "start": 150.0,
+          "end": 180.0,
+          "wer": 0.75,
+          "hyp": "but if we do not venture somebody else will and after all missus long and her nieces must stand their chance and therefore as she will think it an act of kindness if you decline the office i will take it on myself poil the girls stared at their father missus bennet said only nonsense nonsense poil what can be the meaning of that emphatic exclamation poil cried he do you consider the forms of introduction and the stress that is laid on them as nonsense i cannot quite agree with you there what say you mary for you are a young lady of deep reflection i know and read great books",
+          "n_ref_words": 64
+        },
+        {
+          "start": 180.0,
+          "end": 210.0,
+          "wer": 1.21875,
+          "hyp": "tracks brom mary wished to say something very sensible but knew not how while mary is adjusting her ideas he continued let us return to mister bingley brom i am sick of mister bingley cried his wife i am sorry to hear that but why did you not tell me so before if i had known as much this morning i certainly would not have called on him it is very unlucky but as i have actually paid the visit we cannot escape the acquaintance now",
+          "n_ref_words": 64
+        },
+        {
+          "start": 210.0,
+          "end": 240.0,
+          "wer": 0.96875,
+          "hyp": "mary is adjusting her ideas he continued let us return to mister bingley mary for you are a young lady of deep reflection i know",
+          "n_ref_words": 64
+        },
+        {
+          "start": 240.0,
+          "end": 270.0,
+          "wer": 2.734375,
+          "hyp": "and redaw stared to his mirror and mirruses must stand their chance and therefore as she will think it an act of kindness if you decline the office i will take it on myself brunt the girl stared at their father missus bennet said only nonsense nonsense brunt what can be the meaning of that emphatic exclamation brunt brunt brunt brunt brunt brunt brunt brunt brunt brunt brunt brunt brunt brunt brunt brunt brunt brunt brunt brunt brunt brunt brunt brunt brunt brunt brunt brunt brunt brunt brunt brunt brunt brunt brunt brunt brunt brunt brunt brunt brunt brunt brunt brunt brunt brunt brunt brunt brunt brunt brunt brunt brunt brunt brunt brunt brunt brunt brunt brunt brunt brunt brunt brunt brunt brunt brunt brunt brunt brunt brunt brunt brunt brunt brunt brunt brunt brunt brunt brunt brunt brunt brunt brunt brunt brunt brunt brunt brunt brunt brunt brunt brunt brunt brunt brunt brunt brunt brunt brunt brunt brunt brunt brunt brunt brunt brunt brunt brunt brunt brunt brunt brunt brunt brunt brunt brunt brunt brunt brunt brunt br",
+          "n_ref_words": 64
+        },
+        {
+          "start": 270.0,
+          "end": 300.0,
+          "wer": 6.875,
+          "hyp": "right right right right right right right right right right right right right right right right right right right right right right right right right right right right right right right right right right right right right right right right right right right right right right right right right right right right right right right right right right right right right right right right right right right right right right right right right right right right right right right right right right right right right right right right right right right right right right right right right right right right right right right right right right right right right right right right right right right right right right right right right right right right right right right right right right right right right right right right right right right right right right right right right right right right right right right right right right right right right right right right right right right right right right right right right right right right right right right right right right right right right right right right right right right right right right right right right right right right right right right right right right right right right right right right right right right right right right right right right right right right right right right right right right right right right right right right right right right right right right right right right right right right right right right right right right right right right right right right right right right right right right right right right right right right right right right right right right right right right right right right right right right right right right right right right right right right right right right right right right right right right right right right right right right right right right right right right right right right right right right right right right right right right right right right right right right right right right right right right right right right right right right right right right right right right right right right right right right right right right right right right right right right right right right right right right right right right right right right right right right right right right right right right right right right right right right right right right right right right right right right right right right right right right right right right right right right right right right right right right right right right right right right right right right right right right right right right right right right right right right right",
+          "n_ref_words": 64
+        },
+        {
+          "start": 300.0,
+          "end": 330.0,
+          "wer": 1.0,
+          "hyp": "bye",
+          "n_ref_words": 64
+        },
+        {
+          "start": 330.0,
+          "end": 360.0,
+          "wer": 0.953125,
+          "hyp": "to well know pity you may cough as much as you choose said mister bennett and as he spoke he left the room",
+          "n_ref_words": 64
+        },
+        {
+          "start": 360.0,
+          "end": 390.0,
+          "wer": 1.8125,
+          "hyp": "what an excellent father you have girls said she when the door was shut i do not know how you will ever make him amends for his kindness or me either for that matter at our time of life it is not so pleasant i can tell you to be making new acquaintances every day but for your sakes we would do anything lydia my love though you are the youngest i dare say mister bingley will dance with you at the next ball to will though said lydia stoutly i am not afraid for though i am the youngest i am the tallest to will though said lydia stoutly i am not afraid for though i am the youngest i am the tallest",
+          "n_ref_words": 64
+        },
+        {
+          "start": 390.0,
+          "end": 416.0,
+          "wer": 1.5272727272727273,
+          "hyp": "the rest of the evening was spent in conjecturing how soon he would return mister bennet is visit and determining when they should ask him to dinner not all that missus bennet however with the assistance of her 5 daughters could ask on the subject was sufficient to draw from her husband any satisfactory description of mister bingley they attacked him in various ways with barefaced questions ingenious suppositions and distant surmises but he eluded the skill of them all and they were at last obliged to accept the 2nd hand information",
+          "n_ref_words": 55
+        }
+      ],
+      "spksim_avg": 0.9233145713806152,
+      "spksim_late": 0.8587933778762817,
+      "spksim_curve": [
+        0.9678059816360474,
+        0.9528560042381287,
+        0.9307447671890259,
+        0.9253829121589661,
+        0.9178217649459839,
+        0.9140483140945435,
+        0.9064469337463379,
+        0.8701678514480591,
+        0.9557177424430847,
+        0.7425433397293091,
+        0.6035146117210388,
+        0.91895592212677,
+        0.8740637898445129,
+        0.8517877459526062
+      ],
+      "sigmos": 4.463341798101153,
+      "prosody_drift": {
+        "logf0_mean_z": 0.5567841521074992,
+        "logf0_std_z": 0.12452325908498407,
+        "speaking_rate": 0.27530057851272116,
+        "rms": 0.022829577326774597
+      }
+    }
+  ]
+}

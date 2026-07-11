@@ -1,0 +1,183 @@
+{
+  "arm": "full",
+  "n_items": 4,
+  "sr": 16000,
+  "pins": {
+    "_note": "Pinned checkpoints for the GistKV quality-metric harness. Every metric traces to one of these. FAIL LOUD if a pin cannot load (EVALS Rule 12).",
+    "wer": {
+      "backend": "transformers",
+      "hf_id": "openai/whisper-large-v3",
+      "revision": "06f233fe06e710322aca913c1bc4249a0d71fce1",
+      "normalizer": "transformers.models.whisper.english_normalizer.EnglishTextNormalizer",
+      "normalizer_mapping": "whisper tokenizer english_spelling_normalizer (1740 entries, bundled with the checkpoint)",
+      "language": "en",
+      "task": "transcribe"
+    },
+    "spksim": {
+      "backend": "transformers.WavLMForXVector",
+      "hf_id": "microsoft/wavlm-base-plus-sv",
+      "revision": "feb593a6c23c1cc3d9510425c29b0a14d2b07b1e",
+      "sample_rate": 16000,
+      "note": "WavLM-base+ speaker-verification x-vector head; cosine of L2-normalized embeddings."
+    },
+    "sigmos": {
+      "backend": "torchaudio.pipelines.SQUIM_SUBJECTIVE",
+      "torch_version": "2.13.0+cu130",
+      "torchaudio_version": "2.11.0+cu130",
+      "sample_rate": 16000,
+      "kind": "MOS proxy (EVALS permits a pinned MOS-predictor proxy)",
+      "non_matching_reference": "self",
+      "note": "SQUIM_SUBJECTIVE predicts a subjective MOS from a signal + a non-matching clean reference (NMR). The harness API takes no reference argument, so each segment is scored with itself as its own NMR. Documented deviation: DNSMOS/SIGMOS not used; SQUIM_SUBJECTIVE self-NMR is the pinned proxy."
+    }
+  },
+  "wer": 0.20576820972291354,
+  "spksim_avg": 0.9485517293214798,
+  "spksim_late": 0.9462346732616425,
+  "spksim_curve": [
+    0.9510848075151443,
+    0.942720428109169
+  ],
+  "sigmos": 4.994442164897919,
+  "prosody": {
+    "drift": {
+      "logf0_mean_z": 0.23980692714800367,
+      "logf0_std_z": 0.37769559849779266,
+      "speaking_rate": 0.13734886098397225,
+      "rms": 0.026155982166528702
+    }
+  },
+  "per_item": [
+    {
+      "item_id": "mid_0000",
+      "wer": 0.08,
+      "wer_segments": [
+        {
+          "start": 0.0,
+          "end": 30.0,
+          "wer": 0.03529411764705882,
+          "hyp": "it is a truth universally acknowledged that a single man in possession of a good fortune must be in want of a wife however little known the feelings or views of such a man may be on his 1st entering a neighborhood this truth is so well fixed in the minds of the surrounding families that he is considered as the rightful property of some one or other of their daughters my dear mister bennet said his lady to him one day",
+          "n_ref_words": 85
+        },
+        {
+          "start": 30.0,
+          "end": 52.72,
+          "wer": 0.13846153846153847,
+          "hyp": "asked muddisper mister bennet replied that he had not but it is returned she for missus long has just been here and she told me all about it muddisper mister bennet made no answer do not you want to know who has taken it bull cried his wife impatiently you want to tell me and i have no objection to hearing it",
+          "n_ref_words": 65
+        }
+      ],
+      "spksim_avg": 0.9287961721420288,
+      "spksim_late": 0.925051212310791,
+      "spksim_curve": [
+        0.9386589527130127,
+        0.923987865447998
+      ],
+      "sigmos": 4.994561672210693,
+      "prosody_drift": {
+        "logf0_mean_z": 0.2592882736951403,
+        "logf0_std_z": 0.12962312460993763,
+        "speaking_rate": 0.2286104687828462,
+        "rms": 0.005519092082977295
+      }
+    },
+    {
+      "item_id": "mid_0001",
+      "wer": 0.08163265306122448,
+      "wer_segments": [
+        {
+          "start": 0.0,
+          "end": 30.0,
+          "wer": 0.10204081632653061,
+          "hyp": "it was then disclosed in the following manner observing his 2nd daughter employed in trimming a hat he suddenly addressed her with i hope mister bingley will like it lizzie twallow we are not in a way to know what mister bingley likes said her mother resentfully since we are not to visit twallow but you forget mama said elizabeth that we shall meet him at the assemblies and that missus long has promised to introduce him twallow i do not believe missus long will do any such thing she has 2 nieces of her own",
+          "n_ref_words": 98
+        },
+        {
+          "start": 30.0,
+          "end": 45.12,
+          "wer": 0.061224489795918366,
+          "hyp": "critical woman and i have no opinion of her twallow no more have i said mister bennet and i am glad to find that you do not depend on her serving you twallow missus bennet deigned not to make any reply but unable to contain herself began scolding one of her daughters",
+          "n_ref_words": 49
+        }
+      ],
+      "spksim_avg": 0.971621036529541,
+      "spksim_late": 0.9681406021118164,
+      "spksim_curve": [
+        0.9752686023712158,
+        0.9587700963020325
+      ],
+      "sigmos": 4.994556188583374,
+      "prosody_drift": {
+        "logf0_mean_z": 0.23827049380977566,
+        "logf0_std_z": 0.5326353777060883,
+        "speaking_rate": 0.17277606981702753,
+        "rms": 0.04211635887622833
+      }
+    },
+    {
+      "item_id": "mid_0002",
+      "wer": 0.6309523809523809,
+      "wer_segments": [
+        {
+          "start": 0.0,
+          "end": 30.0,
+          "wer": 0.9619047619047619,
+          "hyp": "bingley is heart were entertained",
+          "n_ref_words": 105
+        },
+        {
+          "start": 30.0,
+          "end": 48.0,
+          "wer": 0.07936507936507936,
+          "hyp": "and rode a black horse an invitation to dinner was soon afterwards dispatched and already had missus bennet planned the courses that were to do credit to her housekeeping when an answer arrived which deferred it all mister bingley was obliged to be in town the following day and consequently unable to accept the honor of their invitation etc",
+          "n_ref_words": 63
+        }
+      ],
+      "spksim_avg": 0.9532576203346252,
+      "spksim_late": 0.9519585371017456,
+      "spksim_curve": [
+        0.9535593390464783,
+        0.9482510089874268
+      ],
+      "sigmos": 4.994622468948364,
+      "prosody_drift": {
+        "logf0_mean_z": 0.16569648639559248,
+        "logf0_std_z": 0.2298292328987943,
+        "speaking_rate": 0.13290720970130332,
+        "rms": 0.01881265640258789
+      }
+    },
+    {
+      "item_id": "mid_0003",
+      "wer": 0.03048780487804878,
+      "wer_segments": [
+        {
+          "start": 0.0,
+          "end": 30.0,
+          "wer": 0.16494845360824742,
+          "hyp": "you had better return to your partner and enjoy her smiles for you are wasting your time with me tip a lom mister bingley followed his advice mister darcy walked off and elizabeth remained with no very cordial feelings towards him she told the story however with great spirit among her friends for she had a lively playful disposition which delighted in anything ridiculous the evening altogether passed off pleasantly to the whole family missus bennet had seen her eldest daughter much admired by the netherfield party",
+          "n_ref_words": 97
+        },
+        {
+          "start": 30.0,
+          "end": 50.88,
+          "wer": 0.19402985074626866,
+          "hyp": "bingley had danced with her twice and she had been distinguished by his sisters jane was as much gratified by this as her mother could be though in a quieter way elizabeth felt jane is pleasure mary had heard herself mentioned to miss bingley as the most accomplished girl in the neighborhood and catherine and lydia had been fortunate enough to be never without partners which was all that they had yet learnt to care for at a ball",
+          "n_ref_words": 67
+        }
+      ],
+      "spksim_avg": 0.9405320882797241,
+      "spksim_late": 0.9397883415222168,
+      "spksim_curve": [
+        0.9368523359298706,
+        0.9398727416992188
+      ],
+      "sigmos": 4.994028329849243,
+      "prosody_drift": {
+        "logf0_mean_z": 0.29597245469150624,
+        "logf0_std_z": 0.6186946587763504,
+        "speaking_rate": 0.015101695634711976,
+        "rms": 0.03817582130432129
+      }
+    }
+  ]
+}

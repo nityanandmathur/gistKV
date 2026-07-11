@@ -1,0 +1,260 @@
+{
+  "arm": "full",
+  "n_items": 2,
+  "sr": 16000,
+  "pins": {
+    "_note": "Pinned checkpoints for the GistKV quality-metric harness. Every metric traces to one of these. FAIL LOUD if a pin cannot load (EVALS Rule 12).",
+    "wer": {
+      "backend": "transformers",
+      "hf_id": "openai/whisper-large-v3",
+      "revision": "06f233fe06e710322aca913c1bc4249a0d71fce1",
+      "normalizer": "transformers.models.whisper.english_normalizer.EnglishTextNormalizer",
+      "normalizer_mapping": "whisper tokenizer english_spelling_normalizer (1740 entries, bundled with the checkpoint)",
+      "language": "en",
+      "task": "transcribe"
+    },
+    "spksim": {
+      "backend": "transformers.WavLMForXVector",
+      "hf_id": "microsoft/wavlm-base-plus-sv",
+      "revision": "feb593a6c23c1cc3d9510425c29b0a14d2b07b1e",
+      "sample_rate": 16000,
+      "note": "WavLM-base+ speaker-verification x-vector head; cosine of L2-normalized embeddings."
+    },
+    "sigmos": {
+      "backend": "torchaudio.pipelines.SQUIM_SUBJECTIVE",
+      "torch_version": "2.13.0+cu130",
+      "torchaudio_version": "2.11.0+cu130",
+      "sample_rate": 16000,
+      "kind": "MOS proxy (EVALS permits a pinned MOS-predictor proxy)",
+      "non_matching_reference": "self",
+      "note": "SQUIM_SUBJECTIVE predicts a subjective MOS from a signal + a non-matching clean reference (NMR). The harness API takes no reference argument, so each segment is scored with itself as its own NMR. Documented deviation: DNSMOS/SIGMOS not used; SQUIM_SUBJECTIVE self-NMR is the pinned proxy."
+    }
+  },
+  "wer": 0.3042124971626999,
+  "spksim_avg": 0.9256695508956909,
+  "spksim_late": 0.8830724358558655,
+  "spksim_curve": [
+    0.9608408808708191,
+    0.9455729126930237,
+    0.9423064887523651,
+    0.8637315034866333,
+    0.9184851050376892,
+    0.9122009575366974,
+    0.8976944088935852,
+    0.8694664537906647,
+    0.8451537489891052
+  ],
+  "sigmos": 4.595645917786492,
+  "prosody": {
+    "drift": {
+      "logf0_mean_z": 1.2007624932637515,
+      "logf0_std_z": 0.5831027090680301,
+      "speaking_rate": 0.14700848969321162,
+      "rms": 0.053217336535453796
+    }
+  },
+  "per_item": [
+    {
+      "item_id": "long_0000",
+      "wer": 0.5272525027808677,
+      "wer_segments": [
+        {
+          "start": 0.0,
+          "end": 30.0,
+          "wer": 0.15,
+          "hyp": "it is a truth universally acknowledged that a single man in possession of a good fortune must be in want of a wife however little known the feelings or views of such a man may be on his 1st entering a neighborhood this truth is so well fixed in the minds of the surrounding families that he is considered as the rightful property of some one or other of their daughters my dear mister bennet said his lady to him one day have you heard that netherfield park is let at last",
+          "n_ref_words": 80
+        },
+        {
+          "start": 30.0,
+          "end": 60.0,
+          "wer": 0.3875,
+          "hyp": "my mister bennet replied that he had not but it is returned she for missus long has just been here and she told me all about it my mister bennet made no answer do not you want to know who has taken it migen cried his wife impatiently you want to tell me and i have no objection to hearing it my mister mibes this was invitation enough why my dear you must know missus long says that netherfield is taken by a young man of large fortune",
+          "n_ref_words": 80
+        },
+        {
+          "start": 60.0,
+          "end": 90.0,
+          "wer": 0.95,
+          "hyp": "my meester one is his name my meekum is he married or single my meekum is he married or single my meekum my meekum because this nothing brought not to divermline store enim to meekum",
+          "n_ref_words": 80
+        },
+        {
+          "start": 90.0,
+          "end": 120.0,
+          "wer": 0.9875,
+          "hyp": "my",
+          "n_ref_words": 80
+        },
+        {
+          "start": 120.0,
+          "end": 150.0,
+          "wer": 1.0,
+          "hyp": "something is settling here",
+          "n_ref_words": 80
+        },
+        {
+          "start": 150.0,
+          "end": 180.0,
+          "wer": 3.8875,
+          "hyp": "talk so but it is very likely that he may fall in love with one of them and therefore you must visit him as soon as he comes dot non he see no occasion for that you and the girls may go or you may send them by themselves which perhaps will be still better for as you are as handsome as any of them mister bingley might like you the best of the party dot my niece knew the afternoon of some the miss the miss the miss the miss the miss the miss the miss the miss the miss the miss the miss the miss the miss the miss the miss the miss the miss the miss the miss the miss the miss the miss the miss the miss the miss the miss the miss the miss the miss the miss the miss the miss the miss the miss the miss the miss the miss the miss the miss the miss the miss the miss the miss the miss the miss the miss the miss the miss the miss the miss the miss the miss the miss the miss the miss the miss the miss the miss the miss the miss the miss the miss the miss the miss the miss the miss the miss the miss the miss the miss the miss the miss the miss the miss the miss the miss the miss the miss the miss the miss the miss the miss the miss the miss the miss the miss the miss the miss the miss the miss the miss the miss the miss the miss the miss the miss the miss the miss the miss the miss the miss the miss the miss the miss the miss the miss the miss the miss the miss the miss the miss the miss the miss the miss the miss the miss",
+          "n_ref_words": 80
+        },
+        {
+          "start": 180.0,
+          "end": 210.0,
+          "wer": 0.8625,
+          "hyp": "more than i engage for i assure you that mister bingley would be very glad to see you and to go and see mister bingley when he comes into the neighborhood",
+          "n_ref_words": 80
+        },
+        {
+          "start": 210.0,
+          "end": 240.0,
+          "wer": 0.9375,
+          "hyp": "i will send a few lines by your consent to miss mary whichever he chooses of the girls to fill",
+          "n_ref_words": 80
+        },
+        {
+          "start": 240.0,
+          "end": 270.0,
+          "wer": 1.1,
+          "hyp": "good word for my little lizzie but me desire you will do no such thing lizzie is not a bit better than the others and i am sure she is not half so handsome as jane nor half so good humored as lydia but you are always giving her the preference but me no more recommend them i do not think you do replied he they are all silly and ignorant like other girls but lizzie has something more of quickness than her sisters but mister dennett how can you abuse your own children",
+          "n_ref_words": 80
+        },
+        {
+          "start": 270.0,
+          "end": 300.0,
+          "wer": 0.975,
+          "hyp": "such a way you take delight in vexing me you have no compassion on my poor nerves you mistake me my dear i have a high respect for your nerves they are my old friends i have heard you mention them with consideration these 20 years at least you do not know what i suffer not in you but in them both my need of mister bonnet was so odd a mixture of quick parts",
+          "n_ref_words": 80
+        },
+        {
+          "start": 300.0,
+          "end": 330.0,
+          "wer": 0.45,
+          "hyp": "sarcastic humor reserve and caprice that the experience of 3 and 20 years had been insufficient to make his wife understand his character her mind was less difficult to develop she was a woman of mean understanding little information and uncertain temper when she was discontented she fancied herself nervous the business of her life was to get her daughters married its solace was visiting the news mister bennett was among the earliest of those who waited on mister bingham",
+          "n_ref_words": 80
+        },
+        {
+          "start": 330.0,
+          "end": 336.32,
+          "wer": 0.6842105263157895,
+          "hyp": "visit him though to the last always assuring his wife that he should not go until the evening after the visit was paid she had no knowledge of it",
+          "n_ref_words": 19
+        }
+      ],
+      "spksim_avg": 0.929598331451416,
+      "spksim_late": 0.8582227230072021,
+      "spksim_curve": [
+        0.9583873748779297,
+        0.9502264857292175,
+        0.9550738334655762,
+        0.8036496639251709,
+        0.9178557395935059,
+        0.9094220995903015,
+        0.8771795034408569,
+        0.830259382724762,
+        0.8188288807868958,
+        0.8593533039093018,
+        0.8581275939941406,
+        0.7764160633087158
+      ],
+      "sigmos": 4.21598760286967,
+      "prosody_drift": {
+        "logf0_mean_z": 2.131191425279869,
+        "logf0_std_z": 0.8838613987688015,
+        "speaking_rate": 0.13576264243286207,
+        "rms": 0.012509927153587341
+      }
+    },
+    {
+      "item_id": "long_0001",
+      "wer": 0.08117249154453213,
+      "wer_segments": [
+        {
+          "start": 0.0,
+          "end": 30.0,
+          "wer": 0.22727272727272727,
+          "hyp": "it was then disclosed in the following manner observing his 2nd daughter employed in trimming a hat he suddenly addressed her with i hope mister bingley will like it lizzie t walm we are not in a way to know what mister bingley likes said her mother resentfully since we are not to visit t walm but you forget mama said elizabeth that we shall meet him at the assemblies and that missus long has promised to introduce him t walm i do not believe missus long will do any such thing she has 2 nieces of her own",
+          "n_ref_words": 110
+        },
+        {
+          "start": 30.0,
+          "end": 60.0,
+          "wer": 0.5454545454545454,
+          "hyp": "she is a selfish hypocritical woman and i have no opinion of her twalm no more have i said mister bennet and i am glad to find that you do not depend on her serving you twalm missus bennet deigned not to make any reply but unable to contain herself began scolding one of her daughters do not keep coughing so kitty for heaven is sake have a little compassion on my nerves you tear them to pieces twalm kitty has no discretion in her coughs said her father she times them ill",
+          "n_ref_words": 110
+        },
+        {
+          "start": 60.0,
+          "end": 90.0,
+          "wer": 0.6454545454545455,
+          "hyp": "kitty fretfully when is your next ball to be lizzie twalm tomorrow fortnight twalm i so it is cried her mother and missus long does not come back till the day before so it will be impossible for her to introduce him for she will not know him herself twalm then my dear you may have the advantage of your friend and introduce mister bingley to her twalm impossible mister bennett impossible when i am not acquainted with him myself how can you be so teasing twalm i honor your circumspection a fortnight is acquaintance is certainly very little one cannot know what a man",
+          "n_ref_words": 110
+        },
+        {
+          "start": 90.0,
+          "end": 120.0,
+          "wer": 0.6454545454545455,
+          "hyp": "but if we do not venture somebody else will and after all missus long and her nieces must stand their chance and therefore as she will think it an act of kindness if you decline the office i will take it on myself twalm the girls stared at their father missus bennet said only nonsense nonsense twalm the what can be the meaning of that emphatic exclamation twalm cried he do you consider the forms of introduction and the stress that is laid on them as nonsense i cannot quite agree with you there what say you mary for you are a young lady and you are a young woman",
+          "n_ref_words": 110
+        },
+        {
+          "start": 120.0,
+          "end": 150.0,
+          "wer": 0.7818181818181819,
+          "hyp": "of deep reflection i know and read great books and make extracts twalm mary wished to say something very sensible but knew not how while mary is adjusting her ideas he continued let us return to mister bingley twalm i am sick of mister bingley cried his wife i am sorry to hear that but why did you not tell me so before if i had known as much this morning i certainly would not have called on him it is very unlucky but as i have actually paid the visit we cannot escape the acquaintance now twalm the astonishment of the ladies was just what he wished",
+          "n_ref_words": 110
+        },
+        {
+          "start": 150.0,
+          "end": 180.0,
+          "wer": 0.509090909090909,
+          "hyp": "though when the 1st tumult of joy was over she began to declare that it was what she had expected all the while how good it was in you my dear mister bennet but i knew i should persuade you at last i was sure you loved your girls too well to neglect such an acquaintance well how pleased i am and it is such a good joke too that you should have gone this morning and never said a word about it till now twelm now kitty you may cough as much as you choose said mister bennet and as he spoke he left the room fatigued with the raptures of his wife what an excellent father you have girls said she when the door was shut",
+          "n_ref_words": 110
+        },
+        {
+          "start": 180.0,
+          "end": 210.0,
+          "wer": 0.20909090909090908,
+          "hyp": "how you will ever make him amends for his kindness or me either for that matter at our time of life it is not so pleasant i can tell you to be making new acquaintances every day but for your sakes we would do anything lydia my love though you are the youngest i dare say mister bingley will dance with you at the next ball twalmed 0 said lydia stoutly i am not afraid for though i am the youngest i am the tallest twalmed the rest of the evening was spent in conjecturing how soon he would return mister bennet is visit and determining when they should ask him to dinner not all that missus bennet however with the assistance of her 5 daughters could ask on the subject",
+          "n_ref_words": 110
+        },
+        {
+          "start": 210.0,
+          "end": 240.0,
+          "wer": 0.045454545454545456,
+          "hyp": "was sufficient to draw from her husband any satisfactory description of mister bingley they attacked him in various ways with barefaced questions ingenious suppositions and distant surmises but he eluded the skill of them all and they were at last obliged to accept the 2nd hand intelligence of their neighbor lady lucas her report was highly favorable sir william had been delighted with him he was quite young wonderfully handsome extremely agreeable and to crown the whole he meant to be at the next assembly with a large party nothing could be more delightful to be fond of dancing was a certain step towards falling in love",
+          "n_ref_words": 110
+        },
+        {
+          "start": 240.0,
+          "end": 241.6,
+          "wer": 0.2857142857142857,
+          "hyp": "and very lively hopes of mister t",
+          "n_ref_words": 7
+        }
+      ],
+      "spksim_avg": 0.9217407703399658,
+      "spksim_late": 0.9079221487045288,
+      "spksim_curve": [
+        0.9632943868637085,
+        0.9409193396568298,
+        0.929539144039154,
+        0.9238133430480957,
+        0.9191144704818726,
+        0.9149798154830933,
+        0.9182093143463135,
+        0.9086735248565674,
+        0.8714786171913147
+      ],
+      "sigmos": 4.975304232703315,
+      "prosody_drift": {
+        "logf0_mean_z": 0.2703335612476342,
+        "logf0_std_z": 0.2823440193672585,
+        "speaking_rate": 0.15825433695356117,
+        "rms": 0.09392474591732025
+      }
+    }
+  ]
+}
