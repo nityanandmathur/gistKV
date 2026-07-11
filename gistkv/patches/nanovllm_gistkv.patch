@@ -1,0 +1,146 @@
+diff --git a/nanovllm_voxcpm/engine/block_manager.py b/nanovllm_voxcpm/engine/block_manager.py
+index 1a20352..82c5dc4 100644
+--- a/nanovllm_voxcpm/engine/block_manager.py
++++ b/nanovllm_voxcpm/engine/block_manager.py
+@@ -164,17 +164,42 @@ class BlockManager:
+     def may_append(self, seq: Sequence):
+         block_table = seq.block_table
+         last_block = self.blocks[block_table[-1]]
++        windowed = seq.window_blocks > 0
+         if len(seq) % self.block_size == 1:
+-            assert last_block.hash != -1
++            assert windowed or last_block.hash != -1
+             block_id = self.free_block_ids[0]
+             self._allocate_block(block_id)
+             block_table.append(block_id)
+         elif len(seq) % self.block_size == 0:
+-            if last_block.hash == -1:
++            # Windowed seqs skip decode-block hash registration: these blocks are
++            # unique generated latents that get evicted, and a compacted block_table
++            # would break the rolling-hash prefix chain. Sink (prompt) blocks are
++            # still hashed at prefill and shared normally.
++            if not windowed and last_block.hash == -1:
+                 token_ids = seq.block(seq.num_blocks - 1)
+                 prefix = self.blocks[block_table[-2]].hash if len(block_table) > 1 else -1
+                 h = self.compute_hash(token_ids, prefix)
+                 last_block.update(h, token_ids)
+                 self.hash_to_block_id[h] = last_block.block_id
+         else:
+-            assert last_block.hash == -1
++            assert windowed or last_block.hash == -1
++
++    def evict_middle(self, seq: Sequence):
++        """GistKV sink+window eviction. Keep the pinned sink (prompt) blocks + the
++        last `window_blocks` blocks; free the middle blocks back to the pool so
++        per-stream KV is O(sink+W) instead of O(t) -> the block pool packs far more
++        concurrent streams. Runs each decode step after may_append; never frees the
++        sink or the current (tail) block. Absolute RoPE stays correct because keys
++        are stored post-RoPE and flash-attn uses the compacted index only for causal
++        ordering (context_lens is shrunk to match in prepare_decode_context)."""
++        if seq.window_blocks <= 0:
++            return
++        keep = seq.sink_blocks + seq.window_blocks
++        while len(seq.block_table) > keep:
++            block_id = seq.block_table.pop(seq.sink_blocks)  # oldest non-sink block
++            block = self.blocks[block_id]
++            if block.hash != -1 and self.hash_to_block_id.get(block.hash) == block_id:
++                del self.hash_to_block_id[block.hash]
++            block.ref_count -= 1
++            if block.ref_count == 0:
++                self._deallocate_block(block_id)
+diff --git a/nanovllm_voxcpm/engine/model_runner.py b/nanovllm_voxcpm/engine/model_runner.py
+index 571e296..88065b9 100644
+--- a/nanovllm_voxcpm/engine/model_runner.py
++++ b/nanovllm_voxcpm/engine/model_runner.py
+@@ -645,8 +645,10 @@ class BaseModelRunner:
+         slot_mapping_list: list[int] = []
+         context_lens_list: list[int] = []
+         for seq in seqs:
+-            positions_list.append(seq.seq_length - 1)
+-            context_lens_list.append(seq.seq_length)
++            positions_list.append(seq.seq_length - 1)  # true absolute -> correct RoPE phase
++            # GistKV: live context = the compacted block_table (sink+window), not the
++            # full seq_length. For a non-evicted seq this equals seq_length exactly.
++            context_lens_list.append((len(seq.block_table) - 1) * self.block_size + seq.last_block_num_tokens)
+             slot_mapping_list.append(seq.block_table[-1] * self.block_size + seq.last_block_num_tokens - 1)
+         positions = torch.tensor(positions_list, dtype=torch.int64, pin_memory=True).cuda(non_blocking=True)
+         slot_mapping = torch.tensor(slot_mapping_list, dtype=torch.int32, pin_memory=True).cuda(non_blocking=True)
+diff --git a/nanovllm_voxcpm/engine/scheduler.py b/nanovllm_voxcpm/engine/scheduler.py
+index 43985b3..7fb7428 100644
+--- a/nanovllm_voxcpm/engine/scheduler.py
++++ b/nanovllm_voxcpm/engine/scheduler.py
+@@ -149,6 +149,7 @@ class Scheduler:
+             else:
+                 num_seqs += 1
+                 self.block_manager.may_append(seq)
++                self.block_manager.evict_middle(seq)  # GistKV sink+window KV eviction
+                 scheduled_seqs.append(seq)
+         self.running.extendleft(reversed(scheduled_seqs))
+         return scheduled_seqs, False
+diff --git a/nanovllm_voxcpm/engine/sequence.py b/nanovllm_voxcpm/engine/sequence.py
+index 0927681..92a9a87 100644
+--- a/nanovllm_voxcpm/engine/sequence.py
++++ b/nanovllm_voxcpm/engine/sequence.py
+@@ -93,6 +93,10 @@ class Sequence(Generic[PlayloadType]):
+         self.lora_name = lora_name
+         self.adapter_id = adapter_id
+         self.stoped = False
++        # GistKV sink+window KV eviction (0/0 => disabled, normal O(t) cache).
++        # sink_blocks: pinned prefix blocks; window_blocks: retained trailing blocks.
++        self.sink_blocks = 0
++        self.window_blocks = 0
+ 
+     def __len__(self):
+         return self.num_tokens
+diff --git a/nanovllm_voxcpm/models/voxcpm/engine.py b/nanovllm_voxcpm/models/voxcpm/engine.py
+index 038cf56..da8a4e7 100644
+--- a/nanovllm_voxcpm/models/voxcpm/engine.py
++++ b/nanovllm_voxcpm/models/voxcpm/engine.py
+@@ -194,6 +194,14 @@ class VoxCPMEngine(LLMEngineBase):
+             adapter_id=adapter_id,
+         )
+ 
++        # GistKV: enable sink+window KV eviction when GISTKV_WINDOW (in patches) is set.
++        # sink = the whole prompt prefix (block-aligned); window = last W patches.
++        import os as _os
++        _win = int(_os.environ.get("GISTKV_WINDOW", "0"))
++        if _win > 0:
++            seq.sink_blocks = (prompt_len + self.block_size - 1) // self.block_size
++            seq.window_blocks = (_win + self.block_size - 1) // self.block_size
++
+         self.add_sequence(seq)
+ 
+     def encode_latents(self, wav: torch.Tensor, align_size: int = -1) -> np.ndarray:
+diff --git a/nanovllm_voxcpm/models/voxcpm/runner.py b/nanovllm_voxcpm/models/voxcpm/runner.py
+index 7b95db7..1bd8c2d 100644
+--- a/nanovllm_voxcpm/models/voxcpm/runner.py
++++ b/nanovllm_voxcpm/models/voxcpm/runner.py
+@@ -64,6 +64,28 @@ class VoxCPMRunner(BaseModelRunner):
+         self.vae.load_state_dict(vae_state_dict)
+         torch.set_default_dtype(torch.bfloat16)
+ 
++        # GistKV: compile the decode hot path (local diffusion head + its estimator
++        # + audio VAE) with max-autotune. Decode is diffusion-head-bound, so this
++        # raises the compute ceiling toward the memory-bound regime (where bounded
++        # KV increases concurrency). Toggle with GISTKV_COMPILE=0.
++        if os.environ.get("GISTKV_COMPILE", "1") == "1":
++            _MODE = "max-autotune-no-cudagraphs"
++            for _name, _apply in [
++                ("feat_decoder.estimator",
++                 lambda: setattr(self.model.feat_decoder, "estimator",
++                                 torch.compile(self.model.feat_decoder.estimator, mode=_MODE, fullgraph=True, dynamic=True))),
++                ("feat_decoder",
++                 lambda: setattr(self.model, "feat_decoder",
++                                 torch.compile(self.model.feat_decoder, mode=_MODE, fullgraph=True, dynamic=True))),
++                ("vae.decode",
++                 lambda: setattr(self.vae, "decode",
++                                 torch.compile(self.vae.decode, mode=_MODE, fullgraph=True, dynamic=True))),
++            ]:
++                try:
++                    _apply()
++                except Exception as _e:  # noqa
++                    print(f"[GistKV] torch.compile({_name}) failed: {_e}", flush=True)
++
+     def make_dummy_inputs(self, batch_size: int, length: int) -> dict[str, torch.Tensor]:
+         return {
+             "text_tokens": torch.zeros(batch_size * length, dtype=torch.int64),
