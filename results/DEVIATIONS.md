@@ -28,3 +28,27 @@ One line + reason each.
   `StaticKVCache` preallocates `max_length`, so `cuda.memory_allocated` is flat and
   hides the O(t) growth. `bench_memory` reports logically-occupied KV bytes; the
   hybrid arm additionally uses a non-allocating `CounterCache` so its bound is real.
+
+- **2026-07-11 — Long-set items are ~6 min, not exactly 5 min.** Pilot long texts
+  are 900–943 words → ~6.0–6.3 min at 150 wpm. Applied identically to all arms;
+  drift is measured over whatever length is generated. (EVALS.md said ~5 min.)
+
+- **2026-07-11 — SIG-MOS proxy = torchaudio SQUIM_SUBJECTIVE.** EVALS names a
+  "pinned DNSMOS/SIGMOS"; no aligned DNSMOS available, so a pinned MOS-predictor
+  proxy is used (EVALS explicitly permits a proxy). Each segment scored with itself
+  as its non-matching reference (SQUIM API takes no external ref).
+
+- **2026-07-11 — Speaking rate is a voiced-onset-rate proxy.** EVALS wants
+  syllables/s from forced alignment; no aligner installed, so a documented proxy
+  (contiguous voiced runs per second) is used. Labeled a proxy in prosody.py.
+
+- **2026-07-11 — Per-segment WER is a duration-proportional slice.** No forced
+  aligner, so per-30s WER splits the normalized reference words proportionally to
+  chunk duration. `wer_pooled` (concat hyps vs full ref) is the exact headline
+  number; per-segment WER only surfaces catastrophic chunk failures.
+
+- **2026-07-11 — H1/H2 read within the hybrid arms; 'full' is the noise-floored
+  reference.** The hybrid cache path is provably equal to full attention in fp32
+  (max err 6.7e-6) but bf16 + a long AR loop makes stock-`full` and hybrid-`W=∞`
+  differ by a small waveform-level noise floor (~0.01 spksim). So the eviction
+  effect is read across hybrid W values, and full-vs-largest-W estimates the floor.
