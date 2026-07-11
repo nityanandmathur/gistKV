@@ -1,0 +1,251 @@
+{
+  "built_at": "2026-07-11T07:29:12Z",
+  "scale": "pilot",
+  "language": "en",
+  "seed_scheme": "seed_for(item_id) = int(sha256(item_id)[:8], 16)",
+  "geometry": {
+    "sample_rate": 16000,
+    "patches_per_second": 12.5,
+    "wpm": 150.0
+  },
+  "counts": {
+    "speakers": 20,
+    "short": 20,
+    "long": 4,
+    "mid": 4,
+    "reference_clips": 20
+  },
+  "gender_balance": {
+    "male": 10,
+    "female": 10
+  },
+  "provenance": {
+    "speaker_audio": {
+      "hf_dataset": "blabble-io/libritts_r",
+      "used_source": "libritts_r",
+      "hf_revision": "0d1718db351207d5a493135a62d5ed8cc4733830",
+      "config": "clean",
+      "split": "test.clean"
+    },
+    "gender_table": {
+      "url": "https://www.openslr.org/resources/12/raw-metadata.tar.gz",
+      "member": "LibriSpeech/SPEAKERS.TXT",
+      "tar_sha256": "0515c9b9eb7b25b5f102942cef65aa8b532b47cb17edf85dd90e255cb4fbe20d"
+    },
+    "long_text": {
+      "source": "project_gutenberg",
+      "gutenberg_ids": [
+        1342,
+        11,
+        1661
+      ],
+      "url_template": "https://www.gutenberg.org/files/{id}/{id}-0.txt"
+    }
+  },
+  "reference_clips": {
+    "121": {
+      "file": "reference_clips/spk_121_female.wav",
+      "gender": "female",
+      "dur_s": 6.08,
+      "sha256": "ec204debc86a00aeb1bd0a0acfb64f6d8729077c03cb13c27df584ea67048faf"
+    },
+    "260": {
+      "file": "reference_clips/spk_260_male.wav",
+      "gender": "male",
+      "dur_s": 7.52,
+      "sha256": "e8d8d3e77fa5fe9f892a47abaf03aa8b4e363ae0a6ab40de9a9b95ca3ebe5a83"
+    },
+    "237": {
+      "file": "reference_clips/spk_237_female.wav",
+      "gender": "female",
+      "dur_s": 6.72,
+      "sha256": "c0ea869119dbf61be152b121aecaf01f39acad8c0ce1dbf352429d8cef79a5b3"
+    },
+    "672": {
+      "file": "reference_clips/spk_672_male.wav",
+      "gender": "male",
+      "dur_s": 6.8,
+      "sha256": "153d74f85f4be0d49d5acc8a2bfa99c8abdfd4ed2992a95a84ad49e33e90de7a"
+    },
+    "1995": {
+      "file": "reference_clips/spk_1995_female.wav",
+      "gender": "female",
+      "dur_s": 10.0,
+      "sha256": "389ff429314f40cc175edd72b38ae91d54a402b68c51f09df64d0899b74f201d"
+    },
+    "1089": {
+      "file": "reference_clips/spk_1089_male.wav",
+      "gender": "male",
+      "dur_s": 7.28,
+      "sha256": "908181499147e68100f28bd837e186a1749178f1486b8763ada5b86557f5c669"
+    },
+    "2961": {
+      "file": "reference_clips/spk_2961_female.wav",
+      "gender": "female",
+      "dur_s": 10.0,
+      "sha256": "3c036529816a57fdd8d38c64abffd9ed00045968c8abf56f59583862aad16348"
+    },
+    "1188": {
+      "file": "reference_clips/spk_1188_male.wav",
+      "gender": "male",
+      "dur_s": 8.48,
+      "sha256": "79608b910485ba6ca4f0f046b94342861bed14b0e52f5dbe288b0e51bb36c4d7"
+    },
+    "3729": {
+      "file": "reference_clips/spk_3729_female.wav",
+      "gender": "female",
+      "dur_s": 6.4,
+      "sha256": "3c8780c4471c5241917f756f833c115b165829b2764497c8e7acaeec58759f94"
+    },
+    "6930": {
+      "file": "reference_clips/spk_6930_male.wav",
+      "gender": "male",
+      "dur_s": 9.4,
+      "sha256": "8efd58ee2ecef8eb371cd6cfa903e85998fed80ab03c46a017bfd3cace83c9a7"
+    },
+    "4446": {
+      "file": "reference_clips/spk_4446_female.wav",
+      "gender": "female",
+      "dur_s": 9.16,
+      "sha256": "780eaab6fcea67d3878495ef000ef4599917df5ab1147957bce5b8961ad75d26"
+    },
+    "7127": {
+      "file": "reference_clips/spk_7127_male.wav",
+      "gender": "male",
+      "dur_s": 10.0,
+      "sha256": "908642cbfba7305fe0038a0c31a05d06e7f01211f4d471fcb6685a0165964e34"
+    },
+    "4507": {
+      "file": "reference_clips/spk_4507_female.wav",
+      "gender": "female",
+      "dur_s": 10.0,
+      "sha256": "569d9982c1d6c3eed824eb2b0ae53cb694ade0142586de8de6eb8e189de3d2e6"
+    },
+    "7729": {
+      "file": "reference_clips/spk_7729_male.wav",
+      "gender": "male",
+      "dur_s": 8.08,
+      "sha256": "b97eedb6c8259278395c10e0fff11b5cbd41a6ba0ac11c69b6a90398352ee065"
+    },
+    "4992": {
+      "file": "reference_clips/spk_4992_female.wav",
+      "gender": "female",
+      "dur_s": 10.0,
+      "sha256": "372c40d1200bc5d9dd06cd60b1c7117972e4b19b3ae442eb8beb22b5896a6a21"
+    },
+    "8224": {
+      "file": "reference_clips/spk_8224_male.wav",
+      "gender": "male",
+      "dur_s": 10.0,
+      "sha256": "e10a1f37acd1390299ecfb27277b76ad3ba7157f5ca5cc6c76bf8bd242759171"
+    },
+    "5142": {
+      "file": "reference_clips/spk_5142_female.wav",
+      "gender": "female",
+      "dur_s": 7.52,
+      "sha256": "31700da5aa2c0d309cbe7fb5f25c70594858bbb0c610fbcdeb523c54909571f8"
+    },
+    "8230": {
+      "file": "reference_clips/spk_8230_male.wav",
+      "gender": "male",
+      "dur_s": 8.84,
+      "sha256": "db5f61f3aaebc9a3ef47a0702822bb634abb6ba735d3ec72073803a5fbe88eb8"
+    },
+    "5683": {
+      "file": "reference_clips/spk_5683_female.wav",
+      "gender": "female",
+      "dur_s": 10.0,
+      "sha256": "110150d0d1ccb524d82a327ec671a3d81c4221f97945db8c7d736f9a1ab7c8a8"
+    },
+    "8455": {
+      "file": "reference_clips/spk_8455_male.wav",
+      "gender": "male",
+      "dur_s": 8.04,
+      "sha256": "6f30645448a6b3ae4b22a595457df85578f616e3a3b3535e6aae3aa587bb1e65"
+    }
+  },
+  "speaker_order": [
+    "121",
+    "260",
+    "237",
+    "672",
+    "1995",
+    "1089",
+    "2961",
+    "1188",
+    "3729",
+    "6930",
+    "4446",
+    "7127",
+    "4507",
+    "7729",
+    "4992",
+    "8224",
+    "5142",
+    "8230",
+    "5683",
+    "8455"
+  ],
+  "long_provenance": [
+    {
+      "item_id": "long_0000",
+      "gutenberg_id": 1342,
+      "words": 923,
+      "mid_words": 153
+    },
+    {
+      "item_id": "long_0001",
+      "gutenberg_id": 1342,
+      "words": 900,
+      "mid_words": 152
+    },
+    {
+      "item_id": "long_0002",
+      "gutenberg_id": 1342,
+      "words": 943,
+      "mid_words": 167
+    },
+    {
+      "item_id": "long_0003",
+      "gutenberg_id": 1342,
+      "words": 901,
+      "mid_words": 164
+    }
+  ],
+  "text_sha256": {
+    "short": {
+      "short_0000": "ce678f7e29c9d3c55b4a00242acbd3d05ca20b7d974a2cbf1fecade5b37f7f69",
+      "short_0001": "221dc476f86044f86e08e33be8dc53692c262352bb7d271f1cba6bf2a5a61f3b",
+      "short_0002": "124085d047c6daf623916c89327075a1a52ad0813e0576699576de99af0a5e70",
+      "short_0003": "c9efd9f9374705e5d6475620b304438d73d74badfec85600a7d734238aa8471b",
+      "short_0004": "87ae4372063de77c23bb8c1ba64da690c2345d2e715fc758c186540d6d47e5f3",
+      "short_0005": "d99215bf4306547c7915cd55852e299008b4c483812ad2638e223b0e96a158a6",
+      "short_0006": "8f0c5c16539c1ee556673209b58ccf93371d9a33bb0581bf9412cdea4878c584",
+      "short_0007": "2c8bb9112f9eeba36e6f50a5adfde470f5bb288ababdc43e8f2ce9c7fff860e7",
+      "short_0008": "518d7387e918966914b7e58e9bb4582333982f4f2439ea7b9c80acaa1275536e",
+      "short_0009": "029fa46b7538a42ce339f55c77087a70059deff8b1d0def1cc892df875aff43e",
+      "short_0010": "da22b2b89349bebaca4e8463b6e1cc78d68c032dc41b5bb9e171bb9fe04e53d6",
+      "short_0011": "844c2eb900462be7e3fa0d94ca5a7d0a3af853be60f5acfef9ff1d3343036a80",
+      "short_0012": "e5a8efeb897c2c1f1b3e8e3e8cde3f790f45171a2bd9ef984bc2a7991de5a2af",
+      "short_0013": "bc3a73f0482fdc3b574fa6aa98ef3aaae5c695bdcf217e55fdb0dbab05a713ff",
+      "short_0014": "e4013ac8e1028a517fd9784b78566b6ff686f764de4026c23310c46080e0b537",
+      "short_0015": "eb50f5c4a95c8542c7a7f413c3f736662e6f076d52c454169e9535c90b373c86",
+      "short_0016": "61918a4cc153af14ccc0aa47225c98a3bc1a1754a2afb6deec2dd64ae1a2cff7",
+      "short_0017": "b932bd0101f84f97019068be21e2da0bb7d5827f577c674b82167f03a1802f6e",
+      "short_0018": "208638833497ed6c150f608faeb3891bb4310952bfc7a5a1bae409ee3627d1fc",
+      "short_0019": "74cf8672ec3b8ffdc8d017bf9a9dcb0256597173dba2c6a1739ee610a8a5fc8b"
+    },
+    "long": {
+      "long_0000": "3fbb36f890c1a9ab7e65057ea3087a12b33ebad0ad4fe160b898f69e0a24a370",
+      "long_0001": "260cc40d7c9ad35099cc2ee51c7c46b2a12b998082d8a4c93ef1e3011f920787",
+      "long_0002": "f43bef56c98e5bdf3c163c82101cc6b7664ee8a9bf8afc8004583b43f6490145",
+      "long_0003": "8c867e49c95ff81ff2c532ba00e3b169b8a10a75d469d51ff92ca3bd1392a88f"
+    },
+    "mid": {
+      "mid_0000": "849d1791d9284bc50254fbec66fb47e537b0ef6984c8f5f890c9d71325dec875",
+      "mid_0001": "fb7f9e9906036dcaed34d810773c7693f8eec1bf6d6a05506149c7bd030f6881",
+      "mid_0002": "ef4a4672a8992a82da281a96e2e4cff44f2f4cb17a5bfca3f7580b780d683d6f",
+      "mid_0003": "e1791197e8638bd4b8ec42f992946400d3d572e985258695f6d753133580cc18"
+    }
+  }
+}

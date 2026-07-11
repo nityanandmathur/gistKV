@@ -1,0 +1,28 @@
+{
+  "_note": "Pinned checkpoints for the GistKV quality-metric harness. Every metric traces to one of these. FAIL LOUD if a pin cannot load (EVALS Rule 12).",
+  "wer": {
+    "backend": "transformers",
+    "hf_id": "openai/whisper-large-v3",
+    "revision": "06f233fe06e710322aca913c1bc4249a0d71fce1",
+    "normalizer": "transformers.models.whisper.english_normalizer.EnglishTextNormalizer",
+    "normalizer_mapping": "whisper tokenizer english_spelling_normalizer (1740 entries, bundled with the checkpoint)",
+    "language": "en",
+    "task": "transcribe"
+  },
+  "spksim": {
+    "backend": "transformers.WavLMForXVector",
+    "hf_id": "microsoft/wavlm-base-plus-sv",
+    "revision": "feb593a6c23c1cc3d9510425c29b0a14d2b07b1e",
+    "sample_rate": 16000,
+    "note": "WavLM-base+ speaker-verification x-vector head; cosine of L2-normalized embeddings."
+  },
+  "sigmos": {
+    "backend": "torchaudio.pipelines.SQUIM_SUBJECTIVE",
+    "torch_version": "2.13.0+cu130",
+    "torchaudio_version": "2.11.0+cu130",
+    "sample_rate": 16000,
+    "kind": "MOS proxy (EVALS permits a pinned MOS-predictor proxy)",
+    "non_matching_reference": "self",
+    "note": "SQUIM_SUBJECTIVE predicts a subjective MOS from a signal + a non-matching clean reference (NMR). The harness API takes no reference argument, so each segment is scored with itself as its own NMR. Documented deviation: DNSMOS/SIGMOS not used; SQUIM_SUBJECTIVE self-NMR is the pinned proxy."
+  }
+}
