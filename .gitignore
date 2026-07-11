@@ -27,5 +27,3 @@ logs/
 
 # misc
 .DS_Store
-# vendored external repos (see scripts/setup_vendor.sh)
-vendor/
