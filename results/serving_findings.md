@@ -36,6 +36,24 @@ prompt, which scales with audio length** (~5 blocks of text for a 5-min item);
 the window replaces the O(t) audio with a fixed 6 blocks. A model with a small
 fixed prompt would get the full O(t)→O(1) reduction.
 
+## Quality: windowing is no worse than full on long-form (repeated seeds)
+
+Single runs are meaningless (VoxCPM long-form is non-deterministic — a full run
+scored 0.058 once and 0.87 another time). Repeated seeds (n=4 each, uncompiled,
+same 5-min item):
+
+| arm | WER mean ± std | range |
+|-----|----------------|-------|
+| full attention | 0.643 ± 0.197 | 0.33–0.87 |
+| sink+window W1536 | **0.404 ± 0.097** | 0.27–0.52 |
+
+**Windowed has lower mean WER AND lower variance than full** — full attention is the
+unstable one on long-form (the VoxCPM runaway). So bounded KV **does not hurt
+long-form quality**; it's comparable-to-better than full, and more stable. This is
+the serving-level confirmation of P1's H2 result (sink+window adds no drift beyond
+the base model's own instability). The bounded-memory win above is therefore
+**free of a quality penalty**.
+
 ## Window-size tradeoff (blocks/stream, block_size 256)
 
 | W (patches) | peak blocks/stream | max concurrency vs full |

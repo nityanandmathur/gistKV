@@ -38,6 +38,9 @@ continuous-batching + flash-attn stack; 5-edit patch, recon-validated).
 - **Concurrency (measured, same 2874-block pool): full 260 → windowed 478 = 1.84×
   at 5-min, 2.8× at 12-min**, growing with length (asymptote ~4× for VoxCPM, bounded
   because the pinned sink = the text prompt scales with audio).
+- **Quality-safe (repeated seeds, n=4)**: windowed WER 0.40±0.10 vs full 0.64±0.20 —
+  windowing is *lower* mean + variance (full is the unstable one on long-form). No
+  quality penalty for the concurrency win.
 - Compile is **net-negative in nanovllm** (conflicts with its cudagraphs; eager+compile
   0.490 vs uncompiled+cudagraph 0.307) — keep cudagraphs; KV bounding is orthogonal.
 
