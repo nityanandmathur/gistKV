@@ -1,0 +1,14 @@
+REFERENCE (head): it is a truth universally acknowledged that a single man in possession of a good fortune must be in want of a wife however little known the feelings or views of such a man may be on his 1st entering a neighborhood this t 
+
+=== full (289-336s)  dur=336s  WER(first289s vs full text)=0.656 ===
+  HEAD: it is a truth universally acknowledged that a single man in possession of a good fortune must be in want of a wife however little known the feelings or views of such a man may be on his 1st entering a neighborhood this t
+  TAIL: ister bennett was among the earliest of those who waited on mister bingham visit him though to the last always assuring his wife that he should not go until the evening after the visit was paid she had no knowledge of it 
+
+=== compact_W512  dur=416s  WER(first289s vs full text)=0.852 ===
+  HEAD: it is a truth universally acknowledged that a single man in possession of a good fortune must be in want of a wife however little known the feelings or views of such a man may be on his 1st entering a neighborhood this t
+  TAIL: s image of his image of his image of his image of his image of his image from artisan media is name that sentence is a confession to form a penis and some of his servants are to be in the house by the end of next week so 
+
+=== absolute_W512  dur=416s  WER(first289s vs full text)=0.435 ===
+  HEAD: it is a truth universally acknowledged that a single man in possession of a good fortune must be in want of a wife however little known the feelings or views of such a man may be on his 1st entering a neighborhood this t
+  TAIL: ill get over it and live to see many young men of 4000 a year come into the naifers them to theory the withceivers them to theory them to me no one to thank you but i left the bond now let us turn it to this thank you so 
+

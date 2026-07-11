@@ -1,0 +1,760 @@
+{
+  "run": "results/p1_pilot",
+  "arms": [
+    "full",
+    "sink_window_W1024",
+    "sink_window_W256",
+    "sink_window_W512"
+  ],
+  "reference_arm": "full",
+  "noise_floor_arm": "sink_window_W1024",
+  "note": "Compare hybrid arms to each other for the true eviction effect; 'full' is the pre-registered reference but the hybrid code path adds a bf16 noise floor (estimate it from full vs the largest-W hybrid on the short set, where W>>gen).",
+  "quality": {
+    "full": {
+      "short": {
+        "wer": 0.011091500553709856,
+        "spksim_avg": 0.9674763903021812,
+        "spksim_late": 0.9674763903021812,
+        "spksim_curve": [
+          0.9674763903021812
+        ],
+        "sigmos": 4.7956414222717285,
+        "prosody": {
+          "drift": {
+            "logf0_mean_z": 0.0,
+            "logf0_std_z": 0.0,
+            "speaking_rate": 0.0,
+            "rms": 0.0
+          }
+        }
+      },
+      "mid": {
+        "wer": 0.20576820972291354,
+        "spksim_avg": 0.9485517293214798,
+        "spksim_late": 0.9462346732616425,
+        "spksim_curve": [
+          0.9510848075151443,
+          0.942720428109169
+        ],
+        "sigmos": 4.994442164897919,
+        "prosody": {
+          "drift": {
+            "logf0_mean_z": 0.23980692714800367,
+            "logf0_std_z": 0.37769559849779266,
+            "speaking_rate": 0.13734886098397225,
+            "rms": 0.026155982166528702
+          }
+        }
+      },
+      "long": {
+        "wer": 0.3042124971626999,
+        "spksim_avg": 0.9256695508956909,
+        "spksim_late": 0.8830724358558655,
+        "spksim_curve": [
+          0.9608408808708191,
+          0.9455729126930237,
+          0.9423064887523651,
+          0.8637315034866333,
+          0.9184851050376892,
+          0.9122009575366974,
+          0.8976944088935852,
+          0.8694664537906647,
+          0.8451537489891052
+        ],
+        "sigmos": 4.595645917786492,
+        "prosody": {
+          "drift": {
+            "logf0_mean_z": 1.2007624932637515,
+            "logf0_std_z": 0.5831027090680301,
+            "speaking_rate": 0.14700848969321162,
+            "rms": 0.053217336535453796
+          }
+        }
+      }
+    },
+    "sink_window_W1024": {
+      "short": {
+        "wer": 0.011091500553709856,
+        "spksim_avg": 0.9611702859401703,
+        "spksim_late": 0.9611702859401703,
+        "spksim_curve": [
+          0.9611702859401703
+        ],
+        "sigmos": 4.757756412029266,
+        "prosody": {
+          "drift": {
+            "logf0_mean_z": 0.0,
+            "logf0_std_z": 0.0,
+            "speaking_rate": 0.0,
+            "rms": 0.0
+          }
+        }
+      },
+      "mid": {
+        "wer": 0.29076323212211713,
+        "spksim_avg": 0.9550830125808716,
+        "spksim_late": 0.9489486664533615,
+        "spksim_curve": [
+          0.9594409912824631,
+          0.9456895440816879
+        ],
+        "sigmos": 4.990780413150787,
+        "prosody": {
+          "drift": {
+            "logf0_mean_z": 0.1964109160234594,
+            "logf0_std_z": 0.42564484114035295,
+            "speaking_rate": 0.10555859789919542,
+            "rms": 0.03980722464621067
+          }
+        }
+      },
+      "long": {
+        "wer": 0.7584915219591353,
+        "spksim_avg": 0.9231239557266235,
+        "spksim_late": 0.7221370935440063,
+        "spksim_curve": [
+          0.9615834951400757,
+          0.9518551826477051,
+          0.9413407742977142,
+          0.9283381998538971,
+          0.8952115476131439,
+          0.6340302079916,
+          0.48226766288280487,
+          0.4887593388557434,
+          0.5085124671459198,
+          0.71800297498703,
+          0.7063942104578018,
+          0.702813446521759,
+          0.7166428864002228,
+          0.7217686772346497
+        ],
+        "sigmos": 4.520048797130585,
+        "prosody": {
+          "drift": {
+            "logf0_mean_z": 1.4039450345605677,
+            "logf0_std_z": 0.10930119487824574,
+            "speaking_rate": 0.20265010547650836,
+            "rms": 0.07376541802659631
+          }
+        }
+      }
+    },
+    "sink_window_W256": {
+      "short": {
+        "wer": 0.011091500553709856,
+        "spksim_avg": 0.9611662030220032,
+        "spksim_late": 0.9611662030220032,
+        "spksim_curve": [
+          0.9611662030220032
+        ],
+        "sigmos": 4.757756352424622,
+        "prosody": {
+          "drift": {
+            "logf0_mean_z": 0.0,
+            "logf0_std_z": 0.0,
+            "speaking_rate": 0.0,
+            "rms": 0.0
+          }
+        }
+      },
+      "mid": {
+        "wer": 0.8784444997511199,
+        "spksim_avg": 0.9390991479158401,
+        "spksim_late": 0.90537329018116,
+        "spksim_curve": [
+          0.9595638364553452,
+          0.9378268420696259,
+          0.9091169834136963,
+          0.8952704668045044
+        ],
+        "sigmos": 4.811506390571594,
+        "prosody": {
+          "drift": {
+            "logf0_mean_z": 0.5312444995690354,
+            "logf0_std_z": 0.15641468049517626,
+            "speaking_rate": 0.13757719280817726,
+            "rms": 0.06827083602547646
+          }
+        }
+      },
+      "long": {
+        "wer": 1.099599580142285,
+        "spksim_avg": 0.9386547207832336,
+        "spksim_late": 0.9266063272953033,
+        "spksim_curve": [
+          0.9613960087299347,
+          0.953954815864563,
+          0.9574912190437317,
+          0.9421271979808807,
+          0.9496361911296844,
+          0.9532356262207031,
+          0.938831090927124,
+          0.931919515132904,
+          0.8691087961196899,
+          0.8439720273017883,
+          0.951783150434494,
+          0.9408622682094574,
+          0.92350172996521,
+          0.9260962307453156
+        ],
+        "sigmos": 4.477632233074733,
+        "prosody": {
+          "drift": {
+            "logf0_mean_z": 0.9558699335892759,
+            "logf0_std_z": 0.41905606410856344,
+            "speaking_rate": 0.3063749620954056,
+            "rms": 0.04783081263303757
+          }
+        }
+      }
+    },
+    "sink_window_W512": {
+      "short": {
+        "wer": 0.011091500553709856,
+        "spksim_avg": 0.9611702859401703,
+        "spksim_late": 0.9611702859401703,
+        "spksim_curve": [
+          0.9611702859401703
+        ],
+        "sigmos": 4.757756412029266,
+        "prosody": {
+          "drift": {
+            "logf0_mean_z": 0.0,
+            "logf0_std_z": 0.0,
+            "speaking_rate": 0.0,
+            "rms": 0.0
+          }
+        }
+      },
+      "mid": {
+        "wer": 0.1899298987887838,
+        "spksim_avg": 0.956124484539032,
+        "spksim_late": 0.9495388865470886,
+        "spksim_curve": [
+          0.9594409912824631,
+          0.9463860988616943
+        ],
+        "sigmos": 4.990793228149414,
+        "prosody": {
+          "drift": {
+            "logf0_mean_z": 0.23312913281951683,
+            "logf0_std_z": 0.42359778967740835,
+            "speaking_rate": 0.10895412464972273,
+            "rms": 0.03838697262108326
+          }
+        }
+      },
+      "long": {
+        "wer": 1.0371946532098173,
+        "spksim_avg": 0.9265318810939789,
+        "spksim_late": 0.6959185302257538,
+        "spksim_curve": [
+          0.9615834951400757,
+          0.9486146569252014,
+          0.9444213211536407,
+          0.9427717328071594,
+          0.9387283325195312,
+          0.9246592223644257,
+          0.9205679893493652,
+          0.8741749823093414,
+          0.8121182918548584,
+          0.8062788844108582,
+          0.8845100998878479,
+          0.8800995349884033,
+          0.8680227100849152,
+          0.6738336980342865
+        ],
+        "sigmos": 4.50164110319955,
+        "prosody": {
+          "drift": {
+            "logf0_mean_z": 0.7739308184211464,
+            "logf0_std_z": 0.1263645205641944,
+            "speaking_rate": 0.45702931682465114,
+            "rms": 0.17698991298675537
+          }
+        }
+      }
+    }
+  },
+  "H1_short_form_neutrality": {
+    "sink_window_W256": {
+      "d_wer_pp": 0.0,
+      "d_spksim_avg": -0.0063,
+      "d_sigmos": -0.038,
+      "in_H1_band_vs_full": false
+    },
+    "sink_window_W512": {
+      "d_wer_pp": 0.0,
+      "d_spksim_avg": -0.0063,
+      "d_sigmos": -0.038,
+      "in_H1_band_vs_full": false
+    },
+    "sink_window_W1024": {
+      "d_wer_pp": 0.0,
+      "d_spksim_avg": -0.0063,
+      "d_sigmos": -0.038,
+      "in_H1_band_vs_full": false
+    }
+  },
+  "H2_long_form_drift": {
+    "sink_window_W256": {
+      "spksim_late_arm": 0.9266,
+      "spksim_late_full": 0.8831,
+      "d_spksim_late_vs_full": 0.0435,
+      "prosody_drift": {
+        "logf0_mean_z": 0.9559,
+        "logf0_std_z": 0.4191,
+        "speaking_rate": 0.3064,
+        "rms": 0.0478
+      }
+    },
+    "sink_window_W512": {
+      "spksim_late_arm": 0.6959,
+      "spksim_late_full": 0.8831,
+      "d_spksim_late_vs_full": -0.1872,
+      "prosody_drift": {
+        "logf0_mean_z": 0.7739,
+        "logf0_std_z": 0.1264,
+        "speaking_rate": 0.457,
+        "rms": 0.177
+      }
+    },
+    "sink_window_W1024": {
+      "spksim_late_arm": 0.7221,
+      "spksim_late_full": 0.8831,
+      "d_spksim_late_vs_full": -0.1609,
+      "prosody_drift": {
+        "logf0_mean_z": 1.4039,
+        "logf0_std_z": 0.1093,
+        "speaking_rate": 0.2027,
+        "rms": 0.0738
+      }
+    }
+  },
+  "occupancy": {
+    "full": {
+      "short": [
+        {
+          "item": "short_0000",
+          "occP": 442,
+          "occ_MB": 6.789,
+          "dur_s": 21.84,
+          "evict": 0
+        },
+        {
+          "item": "short_0001",
+          "occP": 378,
+          "occ_MB": 5.806,
+          "dur_s": 15.28,
+          "evict": 0
+        },
+        {
+          "item": "short_0002",
+          "occP": 343,
+          "occ_MB": 5.268,
+          "dur_s": 13.52,
+          "evict": 0
+        },
+        {
+          "item": "short_0003",
+          "occP": 393,
+          "occ_MB": 6.036,
+          "dur_s": 17.76,
+          "evict": 0
+        },
+        {
+          "item": "short_0004",
+          "occP": 439,
+          "occ_MB": 6.743,
+          "dur_s": 16.4,
+          "evict": 0
+        },
+        {
+          "item": "short_0005",
+          "occP": 373,
+          "occ_MB": 5.729,
+          "dur_s": 14.96,
+          "evict": 0
+        },
+        {
+          "item": "short_0006",
+          "occP": 422,
+          "occ_MB": 6.482,
+          "dur_s": 15.92,
+          "evict": 0
+        },
+        {
+          "item": "short_0007",
+          "occP": 446,
+          "occ_MB": 6.851,
+          "dur_s": 19.76,
+          "evict": 0
+        }
+      ],
+      "mid": [
+        {
+          "item": "mid_0000",
+          "occP": 948,
+          "occ_MB": 14.561,
+          "dur_s": 52.72,
+          "evict": 0
+        },
+        {
+          "item": "mid_0001",
+          "occP": 896,
+          "occ_MB": 13.763,
+          "dur_s": 45.12,
+          "evict": 0
+        },
+        {
+          "item": "mid_0002",
+          "occP": 928,
+          "occ_MB": 14.254,
+          "dur_s": 48.0,
+          "evict": 0
+        },
+        {
+          "item": "mid_0003",
+          "occP": 951,
+          "occ_MB": 14.607,
+          "dur_s": 50.88,
+          "evict": 0
+        }
+      ],
+      "long": [
+        {
+          "item": "long_0000",
+          "occP": 5470,
+          "occ_MB": 84.019,
+          "dur_s": 336.32,
+          "evict": 0
+        },
+        {
+          "item": "long_0001",
+          "occP": 4381,
+          "occ_MB": 67.292,
+          "dur_s": 241.6,
+          "evict": 0
+        }
+      ]
+    },
+    "sink_window_W1024": {
+      "short": [
+        {
+          "item": "short_0000",
+          "occP": 426,
+          "occ_MB": 6.543,
+          "dur_s": 20.56,
+          "evict": 0
+        },
+        {
+          "item": "short_0001",
+          "occP": 372,
+          "occ_MB": 5.714,
+          "dur_s": 14.8,
+          "evict": 0
+        },
+        {
+          "item": "short_0002",
+          "occP": 345,
+          "occ_MB": 5.299,
+          "dur_s": 13.68,
+          "evict": 0
+        },
+        {
+          "item": "short_0003",
+          "occP": 364,
+          "occ_MB": 5.591,
+          "dur_s": 15.44,
+          "evict": 0
+        },
+        {
+          "item": "short_0004",
+          "occP": 428,
+          "occ_MB": 6.574,
+          "dur_s": 15.52,
+          "evict": 0
+        },
+        {
+          "item": "short_0005",
+          "occP": 378,
+          "occ_MB": 5.806,
+          "dur_s": 15.36,
+          "evict": 0
+        },
+        {
+          "item": "short_0006",
+          "occP": 422,
+          "occ_MB": 6.482,
+          "dur_s": 15.92,
+          "evict": 0
+        },
+        {
+          "item": "short_0007",
+          "occP": 461,
+          "occ_MB": 7.081,
+          "dur_s": 20.96,
+          "evict": 0
+        }
+      ],
+      "mid": [
+        {
+          "item": "mid_0000",
+          "occP": 927,
+          "occ_MB": 14.239,
+          "dur_s": 51.04,
+          "evict": 0
+        },
+        {
+          "item": "mid_0001",
+          "occP": 896,
+          "occ_MB": 13.763,
+          "dur_s": 45.12,
+          "evict": 0
+        },
+        {
+          "item": "mid_0002",
+          "occP": 963,
+          "occ_MB": 14.792,
+          "dur_s": 50.8,
+          "evict": 0
+        },
+        {
+          "item": "mid_0003",
+          "occP": 978,
+          "occ_MB": 15.022,
+          "dur_s": 53.04,
+          "evict": 0
+        }
+      ],
+      "long": [
+        {
+          "item": "long_0000",
+          "occP": 2291,
+          "occ_MB": 35.19,
+          "dur_s": 416.0,
+          "evict": 4176
+        },
+        {
+          "item": "long_0001",
+          "occP": 2386,
+          "occ_MB": 36.649,
+          "dur_s": 416.0,
+          "evict": 4176
+        }
+      ]
+    },
+    "sink_window_W256": {
+      "short": [
+        {
+          "item": "short_0000",
+          "occP": 426,
+          "occ_MB": 6.543,
+          "dur_s": 20.56,
+          "evict": 0
+        },
+        {
+          "item": "short_0001",
+          "occP": 372,
+          "occ_MB": 5.714,
+          "dur_s": 14.8,
+          "evict": 0
+        },
+        {
+          "item": "short_0002",
+          "occP": 345,
+          "occ_MB": 5.299,
+          "dur_s": 13.68,
+          "evict": 0
+        },
+        {
+          "item": "short_0003",
+          "occP": 364,
+          "occ_MB": 5.591,
+          "dur_s": 15.44,
+          "evict": 0
+        },
+        {
+          "item": "short_0004",
+          "occP": 428,
+          "occ_MB": 6.574,
+          "dur_s": 15.52,
+          "evict": 0
+        },
+        {
+          "item": "short_0005",
+          "occP": 378,
+          "occ_MB": 5.806,
+          "dur_s": 15.36,
+          "evict": 0
+        },
+        {
+          "item": "short_0006",
+          "occP": 422,
+          "occ_MB": 6.482,
+          "dur_s": 15.92,
+          "evict": 0
+        },
+        {
+          "item": "short_0007",
+          "occP": 456,
+          "occ_MB": 7.004,
+          "dur_s": 20.96,
+          "evict": 5
+        }
+      ],
+      "mid": [
+        {
+          "item": "mid_0000",
+          "occP": 546,
+          "occ_MB": 8.387,
+          "dur_s": 93.92,
+          "evict": 918
+        },
+        {
+          "item": "mid_0001",
+          "occP": 589,
+          "occ_MB": 9.047,
+          "dur_s": 101.6,
+          "evict": 1014
+        },
+        {
+          "item": "mid_0002",
+          "occP": 585,
+          "occ_MB": 8.986,
+          "dur_s": 103.52,
+          "evict": 1038
+        },
+        {
+          "item": "mid_0003",
+          "occP": 572,
+          "occ_MB": 8.786,
+          "dur_s": 100.64,
+          "evict": 1002
+        }
+      ],
+      "long": [
+        {
+          "item": "long_0000",
+          "occP": 1523,
+          "occ_MB": 23.393,
+          "dur_s": 416.0,
+          "evict": 4944
+        },
+        {
+          "item": "long_0001",
+          "occP": 1618,
+          "occ_MB": 24.852,
+          "dur_s": 416.0,
+          "evict": 4944
+        }
+      ]
+    },
+    "sink_window_W512": {
+      "short": [
+        {
+          "item": "short_0000",
+          "occP": 426,
+          "occ_MB": 6.543,
+          "dur_s": 20.56,
+          "evict": 0
+        },
+        {
+          "item": "short_0001",
+          "occP": 372,
+          "occ_MB": 5.714,
+          "dur_s": 14.8,
+          "evict": 0
+        },
+        {
+          "item": "short_0002",
+          "occP": 345,
+          "occ_MB": 5.299,
+          "dur_s": 13.68,
+          "evict": 0
+        },
+        {
+          "item": "short_0003",
+          "occP": 364,
+          "occ_MB": 5.591,
+          "dur_s": 15.44,
+          "evict": 0
+        },
+        {
+          "item": "short_0004",
+          "occP": 428,
+          "occ_MB": 6.574,
+          "dur_s": 15.52,
+          "evict": 0
+        },
+        {
+          "item": "short_0005",
+          "occP": 378,
+          "occ_MB": 5.806,
+          "dur_s": 15.36,
+          "evict": 0
+        },
+        {
+          "item": "short_0006",
+          "occP": 422,
+          "occ_MB": 6.482,
+          "dur_s": 15.92,
+          "evict": 0
+        },
+        {
+          "item": "short_0007",
+          "occP": 461,
+          "occ_MB": 7.081,
+          "dur_s": 20.96,
+          "evict": 0
+        }
+      ],
+      "mid": [
+        {
+          "item": "mid_0000",
+          "occP": 802,
+          "occ_MB": 12.319,
+          "dur_s": 51.04,
+          "evict": 125
+        },
+        {
+          "item": "mid_0001",
+          "occP": 845,
+          "occ_MB": 12.979,
+          "dur_s": 45.36,
+          "evict": 54
+        },
+        {
+          "item": "mid_0002",
+          "occP": 841,
+          "occ_MB": 12.918,
+          "dur_s": 50.96,
+          "evict": 124
+        },
+        {
+          "item": "mid_0003",
+          "occP": 828,
+          "occ_MB": 12.718,
+          "dur_s": 53.04,
+          "evict": 150
+        }
+      ],
+      "long": [
+        {
+          "item": "long_0000",
+          "occP": 1779,
+          "occ_MB": 27.325,
+          "dur_s": 416.0,
+          "evict": 4688
+        },
+        {
+          "item": "long_0001",
+          "occP": 1874,
+          "occ_MB": 28.785,
+          "dur_s": 416.0,
+          "evict": 4688
+        }
+      ]
+    }
+  }
+}
