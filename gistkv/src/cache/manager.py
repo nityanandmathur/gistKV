@@ -50,6 +50,7 @@ class ThreeRegionCache:
         self.evict_callback = evict_callback  # P2: fold (k,v) into gist before dropping
         self.gist = None    # P2: GistState, attached externally
         self._sink_rope_k = None  # cached RoPE of the (fixed-position) sink keys
+        self.win_rope_k = None    # absolute mode: pre-rotated window keys (positions fixed)
 
     # -- introspection -------------------------------------------------------
     @property
@@ -71,6 +72,7 @@ class ThreeRegionCache:
         self.n_evicted = 0
         self.gist = None
         self._sink_rope_k = None
+        self.win_rope_k = None
 
     # -- population ----------------------------------------------------------
     def set_sink(self, k: torch.Tensor, v: torch.Tensor):
@@ -79,14 +81,20 @@ class ThreeRegionCache:
         self.sink_v = v.detach()
         self._sink_rope_k = None  # invalidate cached rotation
 
-    def append_window(self, k: torch.Tensor, v: torch.Tensor):
-        """Append one step's KV (pre-RoPE k, raw v; [B,Hkv,1,d]); evict if over W."""
+    def append_window(self, k: torch.Tensor, v: torch.Tensor, k_rot: torch.Tensor = None):
+        """Append one step's KV (pre-RoPE k, raw v; [B,Hkv,1,d]); evict if over W.
+
+        `k_rot` (absolute mode) is the key already rotated at its fixed absolute
+        position; it is kept in a parallel buffer so decode never re-rotates.
+        """
         if self.win_k is None:
-            self.win_k = k
-            self.win_v = v
+            self.win_k, self.win_v = k, v
+            self.win_rope_k = k_rot
         else:
             self.win_k = torch.cat([self.win_k, k], dim=2)
             self.win_v = torch.cat([self.win_v, v], dim=2)
+            if k_rot is not None:
+                self.win_rope_k = torch.cat([self.win_rope_k, k_rot], dim=2)
         if self.W is not None and self.win_len > self.W:
             ev_k = self.win_k[:, :, :1, :]
             ev_v = self.win_v[:, :, :1, :]
@@ -94,6 +102,8 @@ class ThreeRegionCache:
                 self.evict_callback(ev_k, ev_v)
             self.win_k = self.win_k[:, :, 1:, :].contiguous()
             self.win_v = self.win_v[:, :, 1:, :].contiguous()
+            if self.win_rope_k is not None:
+                self.win_rope_k = self.win_rope_k[:, :, 1:, :].contiguous()
             self.n_evicted += 1
 
 
@@ -114,24 +124,31 @@ def region_decode_step(
     Returns:
         [B, Hq, 1, d] attention output (pre-o_proj).
     """
-    cache.append_window(k, v)
-    S, n = cache.S, cache.win_len
-
-    # Sink positions (0..S-1) are fixed, so rotate the sink keys once and cache it;
-    # only the window (compacted positions S..S+n-1, which slide on eviction) is
-    # rotated per step. Mathematically identical to rotating everything each step.
+    S = cache.S
+    # Sink positions (0..S-1) are fixed -> rotate once and cache.
     if cache._sink_rope_k is None:
         cache._sink_rope_k = apply_rope_single(cache.sink_k, torch.arange(S, device=q.device), rope_emb)
-    # window positions: "compact" packs them right after the sink; "absolute" keeps
-    # their true positions (S + n_evicted .. ) so a gap stands where the evicted
-    # middle was. Both reduce to absolute (== full attention) when nothing evicts.
-    win_start = S if cache.position_mode == "compact" else S + cache.n_evicted
-    win_pos = torch.arange(win_start, win_start + n, device=q.device)
-    win_r = apply_rope_single(cache.win_k, win_pos, rope_emb)
+
+    if cache.position_mode == "absolute":
+        # Absolute positions never move, so a key's rotation is final: rotate the
+        # new key once at its true position and keep it (incremental, O(1)/step --
+        # no re-rotating the whole window). This makes the bounded cache as fast as
+        # the stock cache. "absolute" also preserves VoxCPM's text->audio RoPE phase.
+        pos = S + cache.n_evicted + cache.win_len            # new token's absolute position
+        pos_t = torch.tensor([pos], device=q.device)
+        cache.append_window(k, v, apply_rope_single(k, pos_t, rope_emb))
+        win_r = cache.win_rope_k
+        q_r = apply_rope_single(q, pos_t, rope_emb)
+    else:
+        # Compact: window positions shift on eviction -> re-rotate the window each step.
+        cache.append_window(k, v)
+        n = cache.win_len
+        win_pos = torch.arange(S, S + n, device=q.device)
+        win_r = apply_rope_single(cache.win_k, win_pos, rope_emb)
+        q_r = apply_rope_single(q, torch.tensor([S + n - 1], device=q.device), rope_emb)
+
     keys_r = torch.cat([cache._sink_rope_k, win_r], dim=2)   # [B,Hkv,S+n,d] rotated
     vals = torch.cat([cache.sink_v, cache.win_v], dim=2)      # [B,Hkv,S+n,d] raw
-
-    q_r = apply_rope_single(q, torch.tensor([win_start + n - 1], device=q.device), rope_emb)
 
     # All cached keys are past-or-self of the single query -> plain (non-masked)
     # attention is exactly causal here. GQA handled by SDPA.

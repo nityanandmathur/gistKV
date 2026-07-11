@@ -50,8 +50,8 @@ def _rand_seq():
     return q, k, v
 
 
-def _run_region(q, k, v, rope_emb, S, W, mode):
-    cache = ThreeRegionCache(window=W, mode=mode)
+def _run_region(q, k, v, rope_emb, S, W, mode, position_mode="compact"):
+    cache = ThreeRegionCache(window=W, mode=mode, position_mode=position_mode)
     cache.set_sink(k[:, :, :S, :], v[:, :, :S, :])
     outs = []
     q_positions, key_span = [], []
@@ -67,11 +67,12 @@ def test_equivalence_window_ge_len():
     rope = make_rope()
     q, k, v = _rand_seq()
     ref = full_attention_ref(q, k, v, rope)
-    for mode, W in [("sink_window", 1000), ("full", None)]:
-        out, _, _, _ = _run_region(q, k, v, rope, S=5, W=W, mode=mode)
+    for mode, W, pm in [("sink_window", 1000, "compact"), ("sink_window", 1000, "absolute"),
+                        ("full", None, "compact"), ("full", None, "absolute")]:
+        out, _, _, _ = _run_region(q, k, v, rope, S=5, W=W, mode=mode, position_mode=pm)
         assert torch.allclose(out, ref[:, :, 5:, :], atol=1e-4, rtol=1e-4), \
-            f"{mode}/W={W} max err {(out - ref[:, :, 5:, :]).abs().max().item():.2e}"
-    print("PASS test_equivalence_window_ge_len (sink+window W>=len == full attention)")
+            f"{mode}/W={W}/{pm} max err {(out - ref[:, :, 5:, :]).abs().max().item():.2e}"
+    print("PASS test_equivalence_window_ge_len (compact & absolute, W>=len == full attention)")
 
 
 def test_sink_always_present():
