@@ -16,10 +16,20 @@ One 5-min stream, VoxCPM-0.5B, block_size 256 (measured via GISTKV_LOG_BLOCKS):
 | full attention | **17** (at ~3160 patches) | grows O(t) with generation |
 | sink+window W1536 | **11** | bounded — stays 11 for ANY length |
 
-The full arm grows with length; the windowed arm is **capped at sink+W blocks
-forever** (it generated *longer* — 400 s vs 252 s — yet used fewer blocks). So the
-concurrency multiplier = full_blocks(len)/windowed_blocks, which **grows with
-session length**: ~1.5× at 5 min, ~2–3× at 15–20 min, unbounded as t→∞.
+The full arm grows with length; the windowed arm is **capped at sink+W blocks**
+(it generated *longer* — 400 s vs 252 s — yet used fewer blocks). The concurrency
+multiplier = full_blocks(len)/windowed_blocks **grows with session length**
+(measured directly):
+
+| session | full blocks | windowed blocks | concurrency win |
+|---------|-------------|-----------------|-----------------|
+| 5 min   | 17 | 11 (sink 5 + W 6)  | **1.55×** |
+| 12 min  | 45 | 16 (sink 10 + W 6) | **2.8×**  |
+
+Full grows O(t) (17→45); windowed grows only via the sink (the 2× text has a bigger
+prompt). It asymptotes near audio/text ratio + window (~4× for VoxCPM), because the
+pinned sink = the text prompt scales with audio. A model with a small fixed prompt
+would give the full O(t)→O(1) reduction (unbounded win).
 
 For VoxCPM the win is bounded at short lengths because the **sink = the text
 prompt, which scales with audio length** (~5 blocks of text for a 5-min item);
