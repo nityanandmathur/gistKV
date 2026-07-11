@@ -28,8 +28,18 @@ class GistKVModel:
         position_mode="compact",
         optimize=False,
         max_length=6144,   # preallocated stock cache size for long (5-min) baseline
+        lora_path=None,    # P2: load a trained windowed-adaptation LoRA on the backbones
+        lora_r=16,
+        lora_alpha=32,
     ):
-        self.vox = VoxCPM.from_pretrained(hf_id, load_denoiser=False, optimize=optimize, device=device)
+        lora_config = None
+        if lora_path is not None:
+            from voxcpm.model.voxcpm import LoRAConfig
+            lora_config = LoRAConfig(enable_lm=True, enable_dit=False, enable_proj=False,
+                                     target_modules_lm=["q_proj", "k_proj", "v_proj", "o_proj"],
+                                     r=lora_r, alpha=lora_alpha, dropout=0.0)
+        self.vox = VoxCPM.from_pretrained(hf_id, load_denoiser=False, optimize=optimize,
+                                          device=device, lora_config=lora_config)
         self.tts = self.vox.tts_model
         self.device = device
         self.arm = arm
@@ -47,6 +57,14 @@ class GistKVModel:
                              window_residual=window_residual)
         else:
             raise ValueError(f"unknown arm {arm}")
+
+        if lora_path is not None:
+            sd = torch.load(lora_path, map_location=device)
+            sd = {k: v.to(self._dtype) for k, v in sd.items()}
+            missing, unexpected = self.tts.load_state_dict(sd, strict=False)
+            assert not unexpected, f"unexpected LoRA keys: {unexpected[:3]}"
+            assert any("lora_" in k for k in sd), "no lora_ keys in checkpoint"
+            self.tts.set_lora_enabled(True)
 
     # -- generation ----------------------------------------------------------
     def _reset(self, seed=None):
