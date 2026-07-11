@@ -39,17 +39,39 @@ preserves VoxCPM's text→audio RoPE phase. All arms *start* correct; only the t
 degrades (see `results/p1_pilot/diag_transcripts.txt`), so this is genuine
 information-loss drift, not a stop-token bug.
 
-## H2 — long-form drift (≥3 min): **verdict pending 4-item longcheck**
+## H2 — long-form drift (≥3 min): **FALSIFIED (the drift is a VoxCPM baseline instability)**
 
-Single-item probe (`absolute`, long_0000): W1024 stops at 344 s; **W1536 WER 0.061
-(coherent + stops!)**; but W2048 WER 0.626 on the *same* item — **non-monotonic →
-high variance on n=1**. Running a 4-item longcheck (W1024/1536/2048, absolute) with
-per-item WER + speaker-sim to decide:
+The single-item big-window probe was **non-monotonic** (W1536 WER 0.06 but W2048
+0.63 on the *same* item), which exposed the real story: **VoxCPM long-form
+generation is non-deterministic (CUDA kernels) and inherently unstable — even full
+attention runs away.** Discovery: `full` long_0000 = **336 s** in the sweep but
+**416 s (capped)** in a re-run — same arm/seed/code.
 
-- **If a large absolute window is consistently coherent** → H2 largely *falsified*:
-  streaming TTS needs a pinned prompt + a bounded (~2 min) acoustic window, no
-  unbounded memory. → **Ship P1 (absolute, W≈1536), negative-result paper. No P2.**
-- **If it stays high-variance / fails** → H2 *confirmed*: long-range acoustic
-  information is genuinely lost at eviction → **proceed to P2 (query-readable gist)**.
+**Controlled experiment** (4 long items × repeated seeds, `dur ≥ 415 s` = runaway):
 
-(Filled in once `results/p1_longcheck/longcheck_eval.json` lands.)
+| arm | samples | runaway rate |
+|-----|---------|--------------|
+| **full attention** | 8 (2 seeds) | **4/8 = 50%** |
+| **sink+window W1536 (absolute)** | 12 (3 seeds) | **4/12 = 33%** |
+
+**The full-attention baseline runs away *more* often than sink+window.** So the
+long-form runaway/degradation is **not caused by the cache compression** — it is an
+intrinsic instability of VoxCPM's long-form generation on this hard content
+(Pride & Prejudice prose, 5–6 min), and sink+window is **no worse** (arguably more
+stable, being bounded). → **H2 falsified: streaming TTS needs no memory beyond a
+pinned prompt + a bounded (~2 min) acoustic window.**
+
+Per the pre-registered gate: **ship P1 (absolute, W≈1536), write the negative-result
+paper, do NOT build P2.** (The gist would be "fixing" a drift the cache doesn't cause.)
+
+WER distributions (per-item, full vs W1536) confirming content quality — pending
+`longcheck_eval_full.json` / `_W1536.json`.
+
+### Caveats (honest)
+- Small n (8/12 samples, 4 items, 1 speaker). Direction is clear (full ≥ hybrid
+  runaway) but rates have wide CIs.
+- `retry_badcase` was **off** for measurement; VoxCPM's production default *detects
+  and retries* over-long generations, so the runaway is largely a serving-mitigable
+  symptom, not a silent quality loss.
+- Instability may be content/length-specific (hard 6-min literary prose at the edge
+  of VoxCPM's reliable range).

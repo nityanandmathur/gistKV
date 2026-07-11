@@ -11,9 +11,13 @@ from gistkv.src.eval.spksim import compute_spksim
 SR = 16000
 run = sys.argv[1] if len(sys.argv) > 1 else "results/p1_longcheck"
 run = f"/root/gistKV/{run}"
+filters = sys.argv[2:]  # optional arm-name substrings; empty = all
+out_suffix = ("_" + "_".join(filters)) if filters else ""
 rows = []
 for d in sorted(glob.glob(f"{run}/*/gen_meta.jsonl")):
     arm = d.split("/")[-2]
+    if filters and not any(f in arm for f in filters):
+        continue
     for r in [json.loads(l) for l in open(d)]:
         wav, _ = sf.read(r["wav"]); ref, _ = sf.read(r["ref_wav"])
         wer = compute_wer(wav, SR, r["reference_text"])["wer_pooled"]
@@ -38,5 +42,5 @@ for arm in sorted(set(r["arm"] for r in rows)):
           f"(max {summ[arm]['wer_max']}) capped {caps}/{len(sub)} dur~{summ[arm]['dur_mean']}s "
           f"spk_late~{summ[arm]['spk_late_mean']}")
 
-json.dump({"rows": rows, "summary": summ}, open(f"{run}/longcheck_eval.json", "w"), indent=2)
-print(f"\nWROTE {run}/longcheck_eval.json")
+json.dump({"rows": rows, "summary": summ}, open(f"{run}/longcheck_eval{out_suffix}.json", "w"), indent=2)
+print(f"\nWROTE {run}/longcheck_eval{out_suffix}.json")
