@@ -30,12 +30,18 @@ class ThreeRegionCache:
         self,
         window: Optional[int],
         mode: str = "sink_window",
+        position_mode: str = "compact",
         evict_callback: Optional[Callable[[torch.Tensor, torch.Tensor], None]] = None,
     ):
         assert mode in ("full", "sink_window", "gist"), mode
+        assert position_mode in ("compact", "absolute"), position_mode
         # window=None means unbounded (full attention baseline through this path).
         self.W = None if mode == "full" else window
         self.mode = mode
+        # "compact": window re-indexed right after the sink (StreamingLLM). "absolute":
+        # retained keys keep their true positions (gap for the evicted middle), which
+        # preserves VoxCPM's text->audio RoPE alignment on long-form.
+        self.position_mode = position_mode
         self.sink_k = None  # [B, Hkv, S, d] pre-RoPE
         self.sink_v = None  # [B, Hkv, S, d] raw
         self.win_k = None   # [B, Hkv, n, d] pre-RoPE, n <= W
@@ -116,12 +122,16 @@ def region_decode_step(
     # rotated per step. Mathematically identical to rotating everything each step.
     if cache._sink_rope_k is None:
         cache._sink_rope_k = apply_rope_single(cache.sink_k, torch.arange(S, device=q.device), rope_emb)
-    win_pos = torch.arange(S, S + n, device=q.device)
+    # window positions: "compact" packs them right after the sink; "absolute" keeps
+    # their true positions (S + n_evicted .. ) so a gap stands where the evicted
+    # middle was. Both reduce to absolute (== full attention) when nothing evicts.
+    win_start = S if cache.position_mode == "compact" else S + cache.n_evicted
+    win_pos = torch.arange(win_start, win_start + n, device=q.device)
     win_r = apply_rope_single(cache.win_k, win_pos, rope_emb)
     keys_r = torch.cat([cache._sink_rope_k, win_r], dim=2)   # [B,Hkv,S+n,d] rotated
     vals = torch.cat([cache.sink_v, cache.win_v], dim=2)      # [B,Hkv,S+n,d] raw
 
-    q_r = apply_rope_single(q, torch.tensor([S + n - 1], device=q.device), rope_emb)
+    q_r = apply_rope_single(q, torch.tensor([win_start + n - 1], device=q.device), rope_emb)
 
     # All cached keys are past-or-self of the single query -> plain (non-masked)
     # attention is exactly causal here. GQA handled by SDPA.

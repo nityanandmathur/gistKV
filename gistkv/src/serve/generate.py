@@ -25,6 +25,7 @@ class GistKVModel:
         arm="full",
         window=512,
         window_residual=None,
+        position_mode="compact",
         optimize=False,
         max_length=6144,   # preallocated stock cache size for long (5-min) baseline
     ):
@@ -33,6 +34,7 @@ class GistKVModel:
         self.device = device
         self.arm = arm
         self.window = window
+        self.position_mode = position_mode
         self._dtype = next(self.tts.base_lm.parameters()).dtype
 
         if arm == "full":
@@ -41,7 +43,8 @@ class GistKVModel:
                 self.tts.base_lm.setup_cache(1, max_length, device, self._dtype)
                 self.tts.residual_lm.setup_cache(1, max_length, device, self._dtype)
         elif arm in ("sink_window", "gist"):
-            install_on_voxcpm(self.tts, window=window, mode=arm, window_residual=window_residual)
+            install_on_voxcpm(self.tts, window=window, mode=arm, position_mode=position_mode,
+                             window_residual=window_residual)
         else:
             raise ValueError(f"unknown arm {arm}")
 

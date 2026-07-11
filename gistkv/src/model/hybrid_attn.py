@@ -48,7 +48,7 @@ def _hybrid_step(self, hidden_states, position_emb, position_id, kv_cache):
     return self.o_proj(out)
 
 
-def install_hybrid_cache(minicpm_model, window, mode="sink_window", evict_factory=None):
+def install_hybrid_cache(minicpm_model, window, mode="sink_window", position_mode="compact", evict_factory=None):
     """Patch one MiniCPMModel in place. `evict_factory(attn) -> callback` lets P2
     attach a per-layer gist-fold hook to each layer's cache."""
     rope_emb = minicpm_model.rope_emb
@@ -56,7 +56,7 @@ def install_hybrid_cache(minicpm_model, window, mode="sink_window", evict_factor
     for layer in minicpm_model.layers:
         attn = layer.self_attn
         cb = evict_factory(attn) if evict_factory is not None else None
-        attn._region_cache = ThreeRegionCache(window=window, mode=mode, evict_callback=cb)
+        attn._region_cache = ThreeRegionCache(window=window, mode=mode, position_mode=position_mode, evict_callback=cb)
         attn._rope_emb = rope_emb
         attn.forward = types.MethodType(_hybrid_prefill, attn)
         attn.forward_step = types.MethodType(_hybrid_step, attn)
@@ -74,12 +74,14 @@ def reset_hybrid_caches(minicpm_model):
         minicpm_model.kv_cache.current_length = 0
 
 
-def install_on_voxcpm(tts_model, window, mode="sink_window", window_residual=None, evict_factory=None):
+def install_on_voxcpm(tts_model, window, mode="sink_window", position_mode="compact",
+                     window_residual=None, evict_factory=None):
     """Install the hybrid cache on both VoxCPM backbones."""
-    install_hybrid_cache(tts_model.base_lm, window, mode, evict_factory)
+    install_hybrid_cache(tts_model.base_lm, window, mode, position_mode, evict_factory)
     install_hybrid_cache(tts_model.residual_lm, window if window_residual is None else window_residual,
-                         mode, evict_factory)
-    tts_model._gistkv_installed = {"window": window, "mode": mode, "window_residual": window_residual}
+                         mode, position_mode, evict_factory)
+    tts_model._gistkv_installed = {"window": window, "mode": mode, "position_mode": position_mode,
+                                   "window_residual": window_residual}
     return tts_model
 
 
