@@ -1,0 +1,48 @@
+# GistKV — Phase 0 baseline (vanilla VoxCPM, full attention).
+# Every arm inherits these pins. Do not change without a DEVIATIONS.md entry.
+
+model:
+  hf_model_id: openbmb/VoxCPM-0.5B          # v1, arch="voxcpm", ~0.5B backbone (task.md pin)
+  snapshot_hash: f67d35a3848e0bec0fdb8c33e6fc92cf293ee72f
+  architecture: voxcpm
+  optimize: false                            # torch.compile OFF for science arms (hookable); ON only for serving bench
+  load_denoiser: false                       # denoiser off unless an arm explicitly enables it
+  dtype: bfloat16                            # backbone bf16; gist S/z fp32 (P2)
+
+# Backbone facts (audited from config.json + source, results/p0_audit/).
+backbone:
+  base_lm:   {n_layers: 24, hidden: 1024, n_heads: 16, n_kv_heads: 2, head_dim: 64, rope: longrope, use_mup: false}
+  residual_lm: {n_layers: 6, n_kv_heads: 2, head_dim: 64}
+  kv_bytes_per_patch_bf16: 15360             # (24+6)*2*(2 kv heads)*64*2 bytes  -> base 12288 + residual 3072
+  max_length_patches: 4096
+
+# Audio / patch geometry (audited from smoke test).
+audio:
+  sample_rate: 16000
+  patch_size: 2
+  samples_per_patch: 1280
+  seconds_per_patch: 0.08
+  patches_per_second: 12.5
+  max_seconds_at_maxlen: 327.68             # 4096 patches; 5-min needs max_length bump (text shares cache)
+
+# Generation defaults (identical across all arms — global engineering rule #1).
+generate:
+  cfg_value: 2.0
+  inference_timesteps: 10
+  min_len: 2
+  retry_badcase: false                       # OFF for measurement: retries confound RTF/quality
+  seed_scheme: hash(item_id)                 # EVALS.md §Data
+
+# Serving benchmark operating point (EVALS.md §Serving).
+serving:
+  rtf_target: 0.3
+  durations_s: [10, 60, 300]
+  batching: static                           # fixed in P0, identical forever after (custom stack; nanovllm in P3)
+  gpu: B200
+
+# Eval sets (EVALS.md §Data) — English-only (confirmed with Nityanand 2026-07-11).
+data:
+  language: en
+  short_set: {n_utts: 200, max_dur_s: 30, source: libritts_r_test_clean, n_speakers: 20}
+  long_set:  {n_items: 40, dur_s: 300, source: public_domain_audiobook_text}
+  mid_set:   {derived_from: long_set, prefix_s: 60}

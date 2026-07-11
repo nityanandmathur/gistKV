@@ -1,0 +1,853 @@
+{
+  "gen_time_s": 2.9373199939727783,
+  "structural": {
+    "base_lm": {
+      "n_layers": 24,
+      "hidden": 1024,
+      "n_heads": 16,
+      "n_kv_heads": 2,
+      "head_dim": 64,
+      "kv_bytes_per_patch_bf16": 12288
+    },
+    "residual_lm": {
+      "n_layers": 6,
+      "n_kv_heads": 2,
+      "head_dim": 64,
+      "kv_bytes_per_patch_bf16": 3072
+    },
+    "total_kv_bytes_per_patch_bf16": 15360,
+    "patch_size": 2,
+    "sample_rate": 16000,
+    "samples_per_patch": 1280,
+    "seconds_per_patch": 0.08,
+    "patches_per_second": 12.5,
+    "max_length_patches": 4096,
+    "max_seconds_at_maxlen": 327.68,
+    "kv_MB_per_5min_stream": 57.6
+  },
+  "verdict": {
+    "num_head_calls_recorded": 20,
+    "head_mu_shapes": [
+      [
+        1,
+        1024
+      ],
+      [
+        1,
+        1024
+      ],
+      [
+        1,
+        1024
+      ],
+      [
+        1,
+        1024
+      ],
+      [
+        1,
+        1024
+      ]
+    ],
+    "head_cond_shapes": [
+      [
+        1,
+        64,
+        2
+      ],
+      [
+        1,
+        64,
+        2
+      ],
+      [
+        1,
+        64,
+        2
+      ],
+      [
+        1,
+        64,
+        2
+      ],
+      [
+        1,
+        64,
+        2
+      ]
+    ],
+    "estimator_x_time_dims": [
+      64,
+      64,
+      64,
+      64,
+      64,
+      64,
+      64,
+      64
+    ],
+    "estimator_mu_shapes": [
+      [
+        2,
+        1024
+      ],
+      [
+        2,
+        1024
+      ],
+      [
+        2,
+        1024
+      ],
+      [
+        2,
+        1024
+      ],
+      [
+        2,
+        1024
+      ]
+    ],
+    "base_lm_positions": [
+      {
+        "shape": [
+          1
+        ],
+        "dtype": "torch.int64",
+        "norm": 27.0
+      },
+      {
+        "shape": [
+          1
+        ],
+        "dtype": "torch.int64",
+        "norm": 28.0
+      },
+      {
+        "shape": [
+          1
+        ],
+        "dtype": "torch.int64",
+        "norm": 29.0
+      },
+      {
+        "shape": [
+          1
+        ],
+        "dtype": "torch.int64",
+        "norm": 30.0
+      },
+      {
+        "shape": [
+          1
+        ],
+        "dtype": "torch.int64",
+        "norm": 31.0
+      },
+      {
+        "shape": [
+          1
+        ],
+        "dtype": "torch.int64",
+        "norm": 32.0
+      }
+    ],
+    "residual_lm_positions": [
+      {
+        "shape": [
+          1
+        ],
+        "dtype": "torch.int64",
+        "norm": 27.0
+      },
+      {
+        "shape": [
+          1
+        ],
+        "dtype": "torch.int64",
+        "norm": 28.0
+      },
+      {
+        "shape": [
+          1
+        ],
+        "dtype": "torch.int64",
+        "norm": 29.0
+      },
+      {
+        "shape": [
+          1
+        ],
+        "dtype": "torch.int64",
+        "norm": 30.0
+      },
+      {
+        "shape": [
+          1
+        ],
+        "dtype": "torch.int64",
+        "norm": 31.0
+      },
+      {
+        "shape": [
+          1
+        ],
+        "dtype": "torch.int64",
+        "norm": 32.0
+      }
+    ],
+    "CLAIM_head_inputs_bounded": "PASS if no head/estimator input time-dim grows with step index"
+  },
+  "trace_sample": {
+    "head_calls": [
+      {
+        "args": [],
+        "kwargs": {
+          "mu": {
+            "shape": [
+              1,
+              1024
+            ],
+            "dtype": "torch.bfloat16",
+            "norm": 16.020919799804688
+          },
+          "patch_size": {
+            "repr": "2"
+          },
+          "cond": {
+            "shape": [
+              1,
+              64,
+              2
+            ],
+            "dtype": "torch.bfloat16",
+            "norm": 0.0
+          },
+          "n_timesteps": {
+            "repr": "10"
+          },
+          "cfg_value": {
+            "repr": "2.0"
+          }
+        }
+      },
+      {
+        "args": [],
+        "kwargs": {
+          "mu": {
+            "shape": [
+              1,
+              1024
+            ],
+            "dtype": "torch.bfloat16",
+            "norm": 16.35421371459961
+          },
+          "patch_size": {
+            "repr": "2"
+          },
+          "cond": {
+            "shape": [
+              1,
+              64,
+              2
+            ],
+            "dtype": "torch.bfloat16",
+            "norm": 13.08741569519043
+          },
+          "n_timesteps": {
+            "repr": "10"
+          },
+          "cfg_value": {
+            "repr": "2.0"
+          }
+        }
+      },
+      {
+        "args": [],
+        "kwargs": {
+          "mu": {
+            "shape": [
+              1,
+              1024
+            ],
+            "dtype": "torch.bfloat16",
+            "norm": 17.457096099853516
+          },
+          "patch_size": {
+            "repr": "2"
+          },
+          "cond": {
+            "shape": [
+              1,
+              64,
+              2
+            ],
+            "dtype": "torch.bfloat16",
+            "norm": 11.680940628051758
+          },
+          "n_timesteps": {
+            "repr": "10"
+          },
+          "cfg_value": {
+            "repr": "2.0"
+          }
+        }
+      },
+      {
+        "args": [],
+        "kwargs": {
+          "mu": {
+            "shape": [
+              1,
+              1024
+            ],
+            "dtype": "torch.bfloat16",
+            "norm": 17.645647048950195
+          },
+          "patch_size": {
+            "repr": "2"
+          },
+          "cond": {
+            "shape": [
+              1,
+              64,
+              2
+            ],
+            "dtype": "torch.bfloat16",
+            "norm": 10.919307708740234
+          },
+          "n_timesteps": {
+            "repr": "10"
+          },
+          "cfg_value": {
+            "repr": "2.0"
+          }
+        }
+      },
+      {
+        "args": [],
+        "kwargs": {
+          "mu": {
+            "shape": [
+              1,
+              1024
+            ],
+            "dtype": "torch.bfloat16",
+            "norm": 17.446971893310547
+          },
+          "patch_size": {
+            "repr": "2"
+          },
+          "cond": {
+            "shape": [
+              1,
+              64,
+              2
+            ],
+            "dtype": "torch.bfloat16",
+            "norm": 12.3461332321167
+          },
+          "n_timesteps": {
+            "repr": "10"
+          },
+          "cfg_value": {
+            "repr": "2.0"
+          }
+        }
+      },
+      {
+        "args": [],
+        "kwargs": {
+          "mu": {
+            "shape": [
+              1,
+              1024
+            ],
+            "dtype": "torch.bfloat16",
+            "norm": 17.59174346923828
+          },
+          "patch_size": {
+            "repr": "2"
+          },
+          "cond": {
+            "shape": [
+              1,
+              64,
+              2
+            ],
+            "dtype": "torch.bfloat16",
+            "norm": 8.6588716506958
+          },
+          "n_timesteps": {
+            "repr": "10"
+          },
+          "cfg_value": {
+            "repr": "2.0"
+          }
+        }
+      }
+    ],
+    "estimator_calls": [
+      {
+        "x": {
+          "shape": [
+            2,
+            64,
+            2
+          ],
+          "dtype": "torch.bfloat16",
+          "norm": 15.555205345153809
+        },
+        "mu": {
+          "shape": [
+            2,
+            1024
+          ],
+          "dtype": "torch.bfloat16",
+          "norm": 16.020919799804688
+        },
+        "t": {
+          "shape": [
+            2
+          ],
+          "dtype": "torch.bfloat16",
+          "norm": 1.3479223251342773
+        },
+        "cond": {
+          "shape": [
+            2,
+            64,
+            2
+          ],
+          "dtype": "torch.bfloat16",
+          "norm": 0.0
+        },
+        "dt": {
+          "shape": [
+            2
+          ],
+          "dtype": "torch.bfloat16",
+          "norm": 0.0
+        }
+      },
+      {
+        "x": {
+          "shape": [
+            2,
+            64,
+            2
+          ],
+          "dtype": "torch.bfloat16",
+          "norm": 14.914965629577637
+        },
+        "mu": {
+          "shape": [
+            2,
+            1024
+          ],
+          "dtype": "torch.bfloat16",
+          "norm": 16.020919799804688
+        },
+        "t": {
+          "shape": [
+            2
+          ],
+          "dtype": "torch.bfloat16",
+          "norm": 1.287155270576477
+        },
+        "cond": {
+          "shape": [
+            2,
+            64,
+            2
+          ],
+          "dtype": "torch.bfloat16",
+          "norm": 0.0
+        },
+        "dt": {
+          "shape": [
+            2
+          ],
+          "dtype": "torch.bfloat16",
+          "norm": 0.0
+        }
+      },
+      {
+        "x": {
+          "shape": [
+            2,
+            64,
+            2
+          ],
+          "dtype": "torch.bfloat16",
+          "norm": 14.125066757202148
+        },
+        "mu": {
+          "shape": [
+            2,
+            1024
+          ],
+          "dtype": "torch.bfloat16",
+          "norm": 16.020919799804688
+        },
+        "t": {
+          "shape": [
+            2
+          ],
+          "dtype": "torch.bfloat16",
+          "norm": 1.2042912244796753
+        },
+        "cond": {
+          "shape": [
+            2,
+            64,
+            2
+          ],
+          "dtype": "torch.bfloat16",
+          "norm": 0.0
+        },
+        "dt": {
+          "shape": [
+            2
+          ],
+          "dtype": "torch.bfloat16",
+          "norm": 0.0
+        }
+      },
+      {
+        "x": {
+          "shape": [
+            2,
+            64,
+            2
+          ],
+          "dtype": "torch.bfloat16",
+          "norm": 13.427836418151855
+        },
+        "mu": {
+          "shape": [
+            2,
+            1024
+          ],
+          "dtype": "torch.bfloat16",
+          "norm": 16.020919799804688
+        },
+        "t": {
+          "shape": [
+            2
+          ],
+          "dtype": "torch.bfloat16",
+          "norm": 1.1159029006958008
+        },
+        "cond": {
+          "shape": [
+            2,
+            64,
+            2
+          ],
+          "dtype": "torch.bfloat16",
+          "norm": 0.0
+        },
+        "dt": {
+          "shape": [
+            2
+          ],
+          "dtype": "torch.bfloat16",
+          "norm": 0.0
+        }
+      },
+      {
+        "x": {
+          "shape": [
+            2,
+            64,
+            2
+          ],
+          "dtype": "torch.bfloat16",
+          "norm": 12.743704795837402
+        },
+        "mu": {
+          "shape": [
+            2,
+            1024
+          ],
+          "dtype": "torch.bfloat16",
+          "norm": 16.020919799804688
+        },
+        "t": {
+          "shape": [
+            2
+          ],
+          "dtype": "torch.bfloat16",
+          "norm": 0.9998931884765625
+        },
+        "cond": {
+          "shape": [
+            2,
+            64,
+            2
+          ],
+          "dtype": "torch.bfloat16",
+          "norm": 0.0
+        },
+        "dt": {
+          "shape": [
+            2
+          ],
+          "dtype": "torch.bfloat16",
+          "norm": 0.0
+        }
+      },
+      {
+        "x": {
+          "shape": [
+            2,
+            64,
+            2
+          ],
+          "dtype": "torch.bfloat16",
+          "norm": 12.32818603515625
+        },
+        "mu": {
+          "shape": [
+            2,
+            1024
+          ],
+          "dtype": "torch.bfloat16",
+          "norm": 16.020919799804688
+        },
+        "t": {
+          "shape": [
+            2
+          ],
+          "dtype": "torch.bfloat16",
+          "norm": 0.8617863655090332
+        },
+        "cond": {
+          "shape": [
+            2,
+            64,
+            2
+          ],
+          "dtype": "torch.bfloat16",
+          "norm": 0.0
+        },
+        "dt": {
+          "shape": [
+            2
+          ],
+          "dtype": "torch.bfloat16",
+          "norm": 0.0
+        }
+      }
+    ],
+    "base_lm_steps": [
+      {
+        "inputs_embeds": {
+          "shape": [
+            1,
+            1024
+          ],
+          "dtype": "torch.bfloat16",
+          "norm": 4.753603458404541
+        },
+        "position_id": {
+          "shape": [
+            1
+          ],
+          "dtype": "torch.int64",
+          "norm": 27.0
+        }
+      },
+      {
+        "inputs_embeds": {
+          "shape": [
+            1,
+            1024
+          ],
+          "dtype": "torch.bfloat16",
+          "norm": 4.4605865478515625
+        },
+        "position_id": {
+          "shape": [
+            1
+          ],
+          "dtype": "torch.int64",
+          "norm": 28.0
+        }
+      },
+      {
+        "inputs_embeds": {
+          "shape": [
+            1,
+            1024
+          ],
+          "dtype": "torch.bfloat16",
+          "norm": 4.504250526428223
+        },
+        "position_id": {
+          "shape": [
+            1
+          ],
+          "dtype": "torch.int64",
+          "norm": 29.0
+        }
+      },
+      {
+        "inputs_embeds": {
+          "shape": [
+            1,
+            1024
+          ],
+          "dtype": "torch.bfloat16",
+          "norm": 4.647809982299805
+        },
+        "position_id": {
+          "shape": [
+            1
+          ],
+          "dtype": "torch.int64",
+          "norm": 30.0
+        }
+      },
+      {
+        "inputs_embeds": {
+          "shape": [
+            1,
+            1024
+          ],
+          "dtype": "torch.bfloat16",
+          "norm": 4.137922286987305
+        },
+        "position_id": {
+          "shape": [
+            1
+          ],
+          "dtype": "torch.int64",
+          "norm": 31.0
+        }
+      },
+      {
+        "inputs_embeds": {
+          "shape": [
+            1,
+            1024
+          ],
+          "dtype": "torch.bfloat16",
+          "norm": 5.018329620361328
+        },
+        "position_id": {
+          "shape": [
+            1
+          ],
+          "dtype": "torch.int64",
+          "norm": 32.0
+        }
+      }
+    ],
+    "residual_lm_steps": [
+      {
+        "inputs_embeds": {
+          "shape": [
+            1,
+            1024
+          ],
+          "dtype": "torch.bfloat16",
+          "norm": 7.553278923034668
+        },
+        "position_id": {
+          "shape": [
+            1
+          ],
+          "dtype": "torch.int64",
+          "norm": 27.0
+        }
+      },
+      {
+        "inputs_embeds": {
+          "shape": [
+            1,
+            1024
+          ],
+          "dtype": "torch.bfloat16",
+          "norm": 7.296631813049316
+        },
+        "position_id": {
+          "shape": [
+            1
+          ],
+          "dtype": "torch.int64",
+          "norm": 28.0
+        }
+      },
+      {
+        "inputs_embeds": {
+          "shape": [
+            1,
+            1024
+          ],
+          "dtype": "torch.bfloat16",
+          "norm": 7.320909023284912
+        },
+        "position_id": {
+          "shape": [
+            1
+          ],
+          "dtype": "torch.int64",
+          "norm": 29.0
+        }
+      },
+      {
+        "inputs_embeds": {
+          "shape": [
+            1,
+            1024
+          ],
+          "dtype": "torch.bfloat16",
+          "norm": 7.262348651885986
+        },
+        "position_id": {
+          "shape": [
+            1
+          ],
+          "dtype": "torch.int64",
+          "norm": 30.0
+        }
+      },
+      {
+        "inputs_embeds": {
+          "shape": [
+            1,
+            1024
+          ],
+          "dtype": "torch.bfloat16",
+          "norm": 7.262277126312256
+        },
+        "position_id": {
+          "shape": [
+            1
+          ],
+          "dtype": "torch.int64",
+          "norm": 31.0
+        }
+      },
+      {
+        "inputs_embeds": {
+          "shape": [
+            1,
+            1024
+          ],
+          "dtype": "torch.bfloat16",
+          "norm": 7.516077041625977
+        },
+        "position_id": {
+          "shape": [
+            1
+          ],
+          "dtype": "torch.int64",
+          "norm": 32.0
+        }
+      }
+    ]
+  }
+}
