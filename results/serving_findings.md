@@ -36,23 +36,30 @@ prompt, which scales with audio length** (~5 blocks of text for a 5-min item);
 the window replaces the O(t) audio with a fixed 6 blocks. A model with a small
 fixed prompt would get the full O(t)→O(1) reduction.
 
-## Quality: windowing is no worse than full on long-form (repeated seeds)
+## Quality: there is a real quality/window-size frontier (window must be big enough)
 
 Single runs are meaningless (VoxCPM long-form is non-deterministic — a full run
-scored 0.058 once and 0.87 another time). Repeated seeds (n=4 each, uncompiled,
-same 5-min item):
+scored 0.058 once and 0.87 another time), so all rows are repeated seeds, uncompiled,
+same 5-min item.
 
-| arm | WER mean ± std | range |
-|-----|----------------|-------|
-| full attention | 0.643 ± 0.197 | 0.33–0.87 |
-| sink+window W1536 | **0.404 ± 0.097** | 0.27–0.52 |
+**Earlier W1536 comparison (n=4):** windowed 0.404 ± 0.097 vs full 0.643 ± 0.197 —
+W1536 looked no worse than full. But that was one large window. A wider sweep shows
+the quality depends strongly on window size:
 
-**Windowed has lower mean WER AND lower variance than full** — full attention is the
-unstable one on long-form (the VoxCPM runaway). So bounded KV **does not hurt
-long-form quality**; it's comparable-to-better than full, and more stable. This is
-the serving-level confirmation of P1's H2 result (sink+window adds no drift beyond
-the base model's own instability). The bounded-memory win above is therefore
-**free of a quality penalty**.
+| arm | window | WER mean ± std (n=6) | vals |
+|-----|--------|---------------------|------|
+| **W256** (the aggressive 6-block, 2.8× arm) | 20 s | **0.804 ± 0.046** | consistently 0.70–0.83 — **broken** |
+| full attention | ∞ | 0.408 ± 0.409 | 0.06,1.21,0.12,0.10,0.33,0.64 — usually coherent (~0.2 median), rare runaway |
+| W512 / W768 / W1024 / W1536 | 41 s–2 min | *frontier sweep in flight (n=6 each)* | mapping the threshold |
+
+**Key correction to the earlier "quality-safe" claim: bounded KV is quality-safe
+ONLY above a minimum window.** W256 (20 s of audio context) degrades *every* run to
+WER ~0.80 — the window is too small for VoxCPM to stay coherent. full, by contrast,
+is usually coherent (median WER ~0.2) with an occasional runaway (the intrinsic
+instability from P1's H2). So the aggressive 2.8× footprint is **not** free — it
+trades quality. The usable win is set by the **smallest window that stays coherent**,
+which the frontier sweep (W512→W1536) is pinning down now. The concurrency numbers
+above (1.55× at W1536) are on the safe side of that frontier; W256's 2.8× is not.
 
 ## Window-size tradeoff (blocks/stream, block_size 256)
 
@@ -133,19 +140,26 @@ backbone cudagraphs *do* run together — no need to disable cudagraphs. (Set
 `TORCHINDUCTOR_CACHE_DIR` to a persistent path so the ~11-min first compile is paid
 once.)
 
-Measured RTF (single stream, nanovllm-voxcpm, warm cache):
+**Definitive A/B** (single 4.3-min stream, nanovllm-voxcpm, warm cache, n=3 reps):
 
-| config | RTF | note |
-|--------|-----|------|
-| uncompiled + cudagraph (nanovllm default) | **0.307** | baseline |
-| compiled diffusion + cudagraph (`enforce_eager=False`, warm cache) | 0.354* | *A/B in progress (2-min single run) |
-| compiled diffusion + `enforce_eager` (cudagraphs OFF) | 0.490 | slower — loses backbone cudagraphs |
+| config | RTF (n=3) | note |
+|--------|-----------|------|
+| **uncompiled + cudagraph** (nanovllm default) | **0.096, 0.097, 0.096** | fastest |
+| compiled diffusion + cudagraph (`enforce_eager=False`, warm cache) | 0.199, 0.206, 0.205 | **2× slower** |
+| compiled diffusion + `enforce_eager` (cudagraphs OFF) | 0.490 | slowest |
 
-The `enforce_eager` config (0.490) is slower because it throws away the **backbone**
-cudagraphs, whose launch-overhead reduction dominates the diffusion-kernel win here.
-The correct config keeps cudagraphs AND compiles the diffusion head. Whether that
-beats plain uncompiled+cudagraph at 5-min is being measured now (n=3 A/B); the
-first single 2-min run showed 0.354 vs 0.307 — inconclusive, needs the warm-rep A/B.
+**Compiling the diffusion head is 2× *slower* in nanovllm** (0.20 vs 0.096), even
+with the compile and the cudagraphs coexisting. The mechanism is now clear: nanovllm's
+cudagraph already captures the **whole** decode step — backbone *and* diffusion head —
+in one graph at RTF 0.096 (10× realtime). A `torch.compile`d function carries guards
+and **cannot be captured inside a cudagraph**, so compiling the head *excludes it from
+the graph* (it runs eager while the rest stays captured) → the head loses its cudagraph
+speedup → 2× overall. The `enforce_eager` variant (0.49) is worse still because it drops
+the graph for the backbone too.
 
-Either way the KV-cache bounding — the GistKV contribution — is **orthogonal** to
-the compile question and delivers the concurrency win above.
+Takeaway: **in nanovllm, do NOT compile — the native cudagraph captures the diffusion
+head for free and is 2× faster than any compiled config.** (`torch.compile(max-autotune)`
+still gives 7.8× on the *plain* PyTorch stack, which has no cudagraph — the two stacks
+optimize the launch overhead differently; nanovllm's cudagraph wins.) Either way the
+KV-cache bounding — the GistKV contribution — is **orthogonal** to the compile question
+and delivers the concurrency win above.
