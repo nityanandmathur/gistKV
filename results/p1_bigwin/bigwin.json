@@ -1,0 +1,24 @@
+{
+  "item": "long_0000",
+  "full_ref_dur_s": 336.0,
+  "rows": [
+    {
+      "W": 1536,
+      "dur_s": 252.8,
+      "gen_s": 244.1,
+      "occ_patches": 2803,
+      "n_evicted": 1623,
+      "wer": 0.0612,
+      "capped": false
+    },
+    {
+      "W": 2048,
+      "dur_s": 310.3,
+      "gen_s": 238.8,
+      "occ_patches": 3315,
+      "n_evicted": 1830,
+      "wer": 0.6263,
+      "capped": false
+    }
+  ]
+}
