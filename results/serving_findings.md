@@ -63,11 +63,24 @@ sink = the text prompt scales with audio). On a memory-constrained GPU (24–48 
 to test on RunPod) the same effect gates concurrency at much lower stream counts,
 so the win shows even for short sessions.
 
-## Compile note (max-autotune + a cudagraph serving stack)
+## Compile note — max-autotune diffusion compile is net-negative *in nanovllm*
 
-`torch.compile(max-autotune-no-cudagraphs)` on the diffusion head conflicts with
-nanovllm's own cudagraph capture (`enforce_eager=False`) →
-`cudaErrorStreamCaptureInvalidated`. Fix: `enforce_eager=True` (disable nanovllm
-cudagraphs; the compiled diffusion head still carries the speedup). First-time
-max-autotune compile with the continuous-batching dynamic shapes is expensive
-(warming into a persistent inductor cache).
+Measured RTF (single 5-min stream, nanovllm-voxcpm):
+
+| config | RTF | note |
+|--------|-----|------|
+| uncompiled + cudagraph (nanovllm default) | **0.307** | fastest |
+| max-autotune diffusion compile + enforce_eager | 0.490 | slower |
+
+Two problems: (1) `torch.compile(max-autotune-no-cudagraphs)` on the diffusion head
+conflicts with nanovllm's own cudagraph capture (`enforce_eager=False`) →
+`cudaErrorStreamCaptureInvalidated`, so you must set `enforce_eager=True`; (2) doing
+so disables the **backbone** cudagraphs, whose launch-overhead reduction matters more
+here than the diffusion compile — so the compiled+eager config (0.490) is *slower*
+than plain uncompiled+cudagraph (0.307). Plus the first-time max-autotune compile
+with continuous-batching dynamic shapes is very expensive (~11 min).
+
+Takeaway: **in nanovllm, keep cudagraphs (uncompiled); the diffusion compile helps
+the plain PyTorch stack (7.8× there) but not this cudagraph serving stack.** Either
+way the KV-cache bounding — the GistKV contribution — is orthogonal and delivers the
+concurrency win above.
