@@ -1,0 +1,53 @@
+{
+  "arm": "nanovllm_full_v1",
+  "rtf_target": 0.3,
+  "pool_mem_GB": 160.4,
+  "max_concurrency": 64,
+  "rows": [
+    {
+      "N": 1,
+      "wall_s": 2.6,
+      "mean_dur_s": 29.8,
+      "rtf_p50": 0.088,
+      "rtf_p95": 0.088,
+      "mem_GB": 160.7,
+      "ok": true
+    },
+    {
+      "N": 16,
+      "wall_s": 5.0,
+      "mean_dur_s": 30.2,
+      "rtf_p50": 0.139,
+      "rtf_p95": 0.14,
+      "mem_GB": 160.8,
+      "ok": true
+    },
+    {
+      "N": 64,
+      "wall_s": 9.2,
+      "mean_dur_s": 31.8,
+      "rtf_p50": 0.238,
+      "rtf_p95": 0.239,
+      "mem_GB": 161.7,
+      "ok": true
+    },
+    {
+      "N": 128,
+      "wall_s": 12.5,
+      "mean_dur_s": 30.6,
+      "rtf_p50": 0.375,
+      "rtf_p95": 0.382,
+      "mem_GB": 163.3,
+      "ok": false
+    },
+    {
+      "N": 256,
+      "wall_s": 22.6,
+      "mean_dur_s": 30.7,
+      "rtf_p50": 0.661,
+      "rtf_p95": 0.676,
+      "mem_GB": 165.6,
+      "ok": false
+    }
+  ]
+}

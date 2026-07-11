@@ -1,0 +1,33 @@
+diff --git a/nanovllm_voxcpm/models/voxcpm/runner.py b/nanovllm_voxcpm/models/voxcpm/runner.py
+index 7b95db7..1797944 100644
+--- a/nanovllm_voxcpm/models/voxcpm/runner.py
++++ b/nanovllm_voxcpm/models/voxcpm/runner.py
+@@ -64,6 +64,28 @@ class VoxCPMRunner(BaseModelRunner):
+         self.vae.load_state_dict(vae_state_dict)
+         torch.set_default_dtype(torch.bfloat16)
+ 
++        # GistKV: compile the decode hot path (local diffusion head + its estimator
++        # + audio VAE) with max-autotune. Decode is diffusion-head-bound, so this
++        # raises the compute ceiling toward the memory-bound regime (where bounded
++        # KV increases concurrency). Toggle with GISTKV_COMPILE=0.
++        if os.environ.get("GISTKV_COMPILE", "1") == "1":
++            _MODE = "max-autotune-no-cudagraphs"
++            for _name, _apply in [
++                ("feat_decoder.estimator",
++                 lambda: setattr(self.model.feat_decoder, "estimator",
++                                 torch.compile(self.model.feat_decoder.estimator, mode=_MODE, fullgraph=True))),
++                ("feat_decoder",
++                 lambda: setattr(self.model, "feat_decoder",
++                                 torch.compile(self.model.feat_decoder, mode=_MODE, fullgraph=True))),
++                ("vae.decode",
++                 lambda: setattr(self.vae, "decode",
++                                 torch.compile(self.vae.decode, mode=_MODE, fullgraph=True))),
++            ]:
++                try:
++                    _apply()
++                except Exception as _e:  # noqa
++                    print(f"[GistKV] torch.compile({_name}) failed: {_e}", flush=True)
++
+     def make_dummy_inputs(self, batch_size: int, length: int) -> dict[str, torch.Tensor]:
+         return {
+             "text_tokens": torch.zeros(batch_size * length, dtype=torch.int64),
