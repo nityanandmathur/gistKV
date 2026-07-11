@@ -17,6 +17,7 @@ p.add_argument("--out", default="results/p1_pilot")
 p.add_argument("--n_short", type=int, default=8)
 p.add_argument("--n_mid", type=int, default=4)
 p.add_argument("--n_long", type=int, default=2)
+p.add_argument("--seed_offset", type=int, default=0, help="seed = seed_for(item)+offset (for repeats)")
 args = p.parse_args()
 
 os.environ["CUDA_VISIBLE_DEVICES"] = str(args.gpu)
@@ -33,7 +34,8 @@ SEC_PER_PATCH = 0.08
 SET_CFG = {"short": {"max_len": 400}, "mid": {"max_len": 1300}, "long": {"max_len": 5200}}
 
 _pm = "" if args.position_mode == "compact" else f"_{args.position_mode}"
-arm_tag = args.arm if args.arm == "full" else f"{args.arm}_W{args.window}{_pm}"
+_sd = "" if args.seed_offset == 0 else f"_s{args.seed_offset}"
+arm_tag = (args.arm if args.arm == "full" else f"{args.arm}_W{args.window}{_pm}") + _sd
 outdir = f"/root/gistKV/{args.out}/{arm_tag}"
 os.makedirs(f"{outdir}/samples", exist_ok=True)
 ref_texts = json.load(open(f"{DATA}/ref_texts.json"))
@@ -56,7 +58,7 @@ meta_path = f"{outdir}/gen_meta.jsonl"
 with open(meta_path, "w") as mf:
     for it in items:
         max_len = SET_CFG[it["_set"]]["max_len"]
-        seed = seed_for(it["item_id"])
+        seed = seed_for(it["item_id"]) + args.seed_offset
         t0 = time.time()
         wav = model.generate(text=it["text"], prompt_wav=f"{DATA}/{it['ref_clip']}",
                              prompt_text=ref_texts[it["speaker_id"]], seed=seed, max_len=max_len)
