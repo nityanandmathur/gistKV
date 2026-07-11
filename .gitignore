@@ -1,0 +1,29 @@
+.env
+.claude/
+__pycache__/
+*.py[cod]
+*.egg-info/
+.venv/
+.ipynb_checkpoints/
+task.md
+*.log
+uv.lock
+
+# data and checkpoints (live on /scratch)
+checkpoints/
+logs/
+*.ckpt
+*.pt
+*.pth
+*.wav
+*.flac
+*.mp3
+*.tar
+*.tar.gz
+*.zip
+# but allow the small demo set used by docs/explainer.html
+!docs/audio/*.wav
+!docs/audio/**/*.wav
+
+# misc
+.DS_Store
