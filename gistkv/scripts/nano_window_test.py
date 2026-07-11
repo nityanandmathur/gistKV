@@ -9,19 +9,22 @@ from nanovllm_voxcpm import VoxCPM
 
 DATA = "/root/gistKV/gistkv/data"
 item = next(json.loads(l) for l in open(f"{DATA}/long_set.jsonl"))
-TEXT = item["text"]
+_rep = int(os.environ.get("GISTKV_REPEAT", "1"))
+TEXT = " ".join([item["text"]] * _rep)
 W = os.environ.get("GISTKV_WINDOW", "0")
+_MML = int(os.environ.get("MAX_MODEL_LEN", "8192"))
+_MG = int(os.environ.get("MAX_GEN", "5000"))
 
 
 async def main():
     server = VoxCPM.from_pretrained(
-        model="openbmb/VoxCPM-0.5B", max_num_batched_tokens=8192, max_num_seqs=8,
-        max_model_len=8192, gpu_memory_utilization=0.35, enforce_eager=False, devices=[0])
+        model="openbmb/VoxCPM-0.5B", max_num_batched_tokens=max(8192, _MML), max_num_seqs=8,
+        max_model_len=_MML, gpu_memory_utilization=0.35, enforce_eager=False, devices=[0])
     await server.wait_for_ready()
     sr = int((await server.get_model_info())["sample_rate"])
-    tag = f"W{W}" if W != "0" else "full"
+    tag = f"W{W}_r{_rep}" if W != "0" else f"full_r{_rep}"
     buf = []; t0 = time.time()
-    async for d in server.generate(target_text=TEXT, cfg_value=2, max_generate_length=5000):
+    async for d in server.generate(target_text=TEXT, cfg_value=2, max_generate_length=_MG):
         buf.append(d)
     wav = np.concatenate(buf); dt = time.time() - t0; dur = len(wav) / sr
     path = f"/root/gistKV/results/serving/nanowin_{tag}.wav"

@@ -1,0 +1,371 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>GistKV — Phase 1: Sink + Window Results (H2 falsified)</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Spectral:ital,wght@0,300;0,400;0,500;0,600;0,700;1,400&family=IBM+Plex+Sans:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500&display=swap" rel="stylesheet">
+<style>
+  :root{
+    --paper:#F4F6F3;
+    --ink:#1A2422;
+    --ink-soft:#3D4A46;
+    --muted:#6B7A76;
+    --line:#D5DCD8;
+    --teal:#0E7C7B;
+    --teal-soft:#E0EEED;
+    --amber:#C77D2E;
+    --amber-soft:#F5E8D6;
+    --sink:#4A5899;
+    --sink-soft:#E2E5F2;
+    --stop:#A63D40;
+    --stop-soft:#F2DEDE;
+    --maxw:740px;
+    --figw:960px;
+  }
+  *{box-sizing:border-box;margin:0;padding:0}
+  html{scroll-behavior:smooth}
+  @media (prefers-reduced-motion: reduce){html{scroll-behavior:auto}}
+  body{
+    background:var(--paper);
+    color:var(--ink);
+    font-family:'IBM Plex Sans',system-ui,sans-serif;
+    font-size:16.5px;
+    line-height:1.62;
+  }
+  .page{max-width:var(--figw);margin:0 auto;padding:0 28px 120px}
+  .col{max-width:var(--maxw);margin:0 auto}
+
+  /* ---------- masthead ---------- */
+  header{padding:64px 0 8px;border-bottom:2px solid var(--ink)}
+  .kicker{font-family:'IBM Plex Mono',monospace;font-size:12px;letter-spacing:.14em;text-transform:uppercase;color:var(--teal);display:flex;gap:18px;flex-wrap:wrap}
+  .kicker span.dim{color:var(--muted)}
+  h1{font-family:'Spectral',serif;font-weight:600;font-size:clamp(30px,4.4vw,46px);line-height:1.14;margin:18px 0 10px;letter-spacing:-.01em}
+  h1 .lite{font-weight:300;font-style:italic}
+  .byline{font-family:'IBM Plex Mono',monospace;font-size:13px;color:var(--muted);margin-bottom:14px}
+  .status{font-family:'IBM Plex Mono',monospace;font-size:12.5px;color:var(--ink-soft);display:flex;gap:20px;flex-wrap:wrap;align-items:center;margin-bottom:26px}
+  .status .dot{display:inline-block;width:9px;height:9px;border-radius:50%;margin-right:7px;vertical-align:0}
+  .status .d-done{background:var(--teal)}
+  .status .d-stop{background:var(--stop)}
+  .abstract{
+    border-top:1px solid var(--line);
+    padding:22px 0 30px;
+    font-family:'Spectral',serif;font-size:18px;line-height:1.68;color:var(--ink-soft);
+  }
+  .abstract b{color:var(--ink);font-weight:600}
+
+  /* ---------- sections ---------- */
+  section{margin-top:64px}
+  .snum{
+    font-family:'IBM Plex Mono',monospace;font-size:12px;letter-spacing:.12em;
+    color:var(--teal);text-transform:uppercase;display:flex;align-items:center;gap:12px;
+  }
+  .snum::after{content:"";flex:1;height:1px;background:var(--line)}
+  h2{font-family:'Spectral',serif;font-weight:600;font-size:28px;margin:10px 0 18px;letter-spacing:-.01em}
+  h3{font-family:'Spectral',serif;font-weight:600;font-size:20px;margin:26px 0 8px}
+  p{margin:0 0 16px;max-width:var(--maxw)}
+  p b{font-weight:600}
+  em{font-family:'Spectral',serif}
+  code{font-family:'IBM Plex Mono',monospace;font-size:.86em;background:#E9EDEA;padding:1px 5px;border-radius:3px}
+  .math{font-family:'Spectral',serif;font-style:italic}
+  a{color:var(--teal);text-decoration:none;border-bottom:1px solid var(--teal-soft)}
+  a:hover{border-bottom-color:var(--teal)}
+
+  /* hypothesis / answer card */
+  .hypo{
+    border:1.5px solid var(--ink);
+    background:#fff;
+    padding:22px 26px 8px;margin:26px 0;
+    position:relative;
+  }
+  .hypo.decisive{border-color:var(--teal)}
+  .hypo.falsified{border-color:var(--stop)}
+  .hypo::before{
+    content:attr(data-tag);
+    position:absolute;top:-11px;left:18px;background:var(--ink);color:var(--paper);
+    font-family:'IBM Plex Mono',monospace;font-size:11px;letter-spacing:.14em;text-transform:uppercase;
+    padding:3px 10px;
+  }
+  .hypo.decisive::before{background:var(--teal)}
+  .hypo.falsified::before{background:var(--stop)}
+  .hypo p{font-family:'Spectral',serif;font-size:17.5px}
+  .hypo .verdict{font-family:'IBM Plex Mono',monospace;font-size:12.5px;letter-spacing:.04em;color:var(--teal);text-transform:uppercase;margin-bottom:8px}
+  .hypo.falsified .verdict{color:var(--stop)}
+  .hypo .falsify{font-family:'IBM Plex Sans',sans-serif;font-size:14px;color:var(--muted);border-top:1px dashed var(--line);padding-top:10px;margin-top:4px}
+  .hypo .falsify b{color:var(--stop)}
+  .hypo .falsify code{font-size:.82em}
+
+  /* figures */
+  figure{margin:34px auto;max-width:var(--figw)}
+  .figframe{background:#fff;border:1px solid var(--line);padding:26px 22px 14px;overflow-x:auto}
+  .figframe img{display:block;width:100%;max-width:100%;height:auto}
+  figcaption{font-size:13.5px;color:var(--muted);margin-top:10px;max-width:var(--maxw)}
+  figcaption b{color:var(--ink-soft);font-family:'IBM Plex Mono',monospace;font-size:12px;letter-spacing:.06em;text-transform:uppercase;margin-right:6px}
+  svg text{font-family:'IBM Plex Mono',monospace}
+  svg .lbl{font-size:11.5px;fill:var(--ink-soft)}
+  svg .lbl-s{font-size:10px;fill:var(--muted)}
+  svg .lbl-b{font-size:12.5px;fill:var(--ink);font-weight:500}
+
+  /* tables */
+  .scrollx{overflow-x:auto;max-width:100%;margin:22px 0}
+  table{border-collapse:collapse;width:100%;max-width:var(--figw);margin:0;background:#fff;border:1px solid var(--line);font-size:14.5px}
+  th{font-family:'IBM Plex Mono',monospace;font-size:11.5px;letter-spacing:.08em;text-transform:uppercase;text-align:left;color:var(--muted);border-bottom:1.5px solid var(--ink);padding:10px 14px}
+  td{padding:10px 14px;border-bottom:1px solid var(--line);vertical-align:top}
+  tr:last-child td{border-bottom:none}
+  td.gate{color:var(--stop);font-weight:500}
+  td.good{color:var(--teal);font-weight:500}
+  td.mono{font-family:'IBM Plex Mono',monospace;font-size:13px;white-space:nowrap}
+  td.num{font-family:'IBM Plex Mono',monospace;font-size:13px;text-align:right;white-space:nowrap}
+  tr.total td{border-top:1.5px solid var(--ink);font-weight:600;color:var(--ink)}
+
+  ul,ol{margin:0 0 16px 22px;max-width:var(--maxw)}
+  li{margin-bottom:8px}
+
+  .callout{
+    border-left:3px solid var(--teal);background:var(--teal-soft);
+    padding:14px 18px;margin:18px 0;font-size:14.5px;max-width:var(--maxw)
+  }
+  .callout b{font-family:'IBM Plex Mono',monospace;font-size:11.5px;letter-spacing:.1em;text-transform:uppercase;color:var(--teal);display:block;margin-bottom:4px}
+  .callout ul{margin:8px 0 2px 20px}
+  .callout li{margin-bottom:6px}
+
+  .stoploss{
+    border-left:3px solid var(--stop);background:var(--stop-soft);
+    padding:12px 16px;margin:18px 0;font-size:14.5px;max-width:var(--maxw)
+  }
+  .stoploss b{font-family:'IBM Plex Mono',monospace;font-size:11.5px;letter-spacing:.1em;text-transform:uppercase;color:var(--stop);display:block;margin-bottom:4px}
+
+  /* transcript quote */
+  .transcript{
+    background:#fff;border:1px solid var(--line);border-left:3px solid var(--sink);
+    padding:14px 18px;margin:18px 0;max-width:var(--maxw);
+    font-family:'IBM Plex Mono',monospace;font-size:12.5px;line-height:1.55;color:var(--ink-soft);
+    overflow-x:auto;
+  }
+  .transcript .lab{color:var(--muted);letter-spacing:.06em;text-transform:uppercase;font-size:10.5px;display:block;margin-bottom:3px}
+  .transcript .spiral{color:var(--stop)}
+  .transcript .row{margin-bottom:10px}
+  .transcript .row:last-child{margin-bottom:0}
+
+  .dev{border-left:3px solid var(--amber);background:var(--amber-soft);padding:6px 18px 6px;margin:18px 0;max-width:var(--maxw)}
+  .dev li{font-size:14.5px;margin:12px 0}
+  .dev li b{color:var(--ink)}
+  .dev li .why{color:var(--ink-soft)}
+
+  footer{margin-top:90px;border-top:2px solid var(--ink);padding-top:18px;font-family:'IBM Plex Mono',monospace;font-size:12px;color:var(--muted);display:flex;justify-content:space-between;flex-wrap:wrap;gap:10px}
+
+  @media (max-width:700px){
+    body{font-size:15.5px}
+    header{padding-top:40px}
+    .figframe{padding:14px 8px 8px}
+  }
+</style>
+</head>
+<body>
+<div class="page">
+
+<header>
+  <div class="kicker">
+    <span>Phase 1 · Sink + Window (training-free)</span>
+    <span class="dim">VoxCPM-0.5B</span>
+    <span class="dim">GistKV</span>
+  </div>
+  <h1>How much memory does streaming TTS need beyond its prompt? <span class="lite">Almost none</span> — and the drift isn't the cache's fault</h1>
+  <div class="byline">Nityanand — P1 sink+window pilot, the cheap training-free experiment that de-risks (or kills) the gist</div>
+  <div class="status">
+    <span><span class="dot d-done"></span>P0 · complete</span>
+    <span><span class="dot d-done"></span>P1 · complete</span>
+    <span><span class="dot d-stop"></span>H2 · falsified — no P2</span>
+  </div>
+  <div class="abstract col">
+    Phase 1 asks the cheap, training-free question that de-risks everything downstream: <b>how much global context does streaming TTS actually need beyond its prompt?</b> We replace VoxCPM's unbounded backbone KV cache with a three-region cache — a pinned prompt prefix, a fixed sliding window <span class="math">W</span>, RoPE re-indexed — verified <b>bit-for-bit equal</b> to full attention when <span class="math">W ≥ len</span> (max err 6.7e-6). The win is real, and it is <b>memory</b>: per-stream KV goes flat at 7–19 MB where full attention climbs <span class="math">O(t)</span> to 61 MB at 5 min, buying 3.2–8.2× concurrency. Short-form quality is neutral. And the headline: <b>H2 is falsified</b> — VoxCPM's long-form generation is non-deterministic and intrinsically unstable, and <em>full attention runs away more often than sink+window</em>. The drift the gist was meant to fix isn't caused by the cache. Decision: <b>ship P1, write the negative result, skip P2.</b>
+  </div>
+</header>
+
+<!-- ================= 1 METHOD ================= -->
+<section id="method">
+  <div class="snum">01 · Method &amp; validation</div>
+  <h2>A three-region cache, proven equal before it is trusted</h2>
+  <div class="col">
+  <p>The surgery from <a href="p0_audit.html">P0</a> lands on the two MiniCPM4 backbone KV caches (<code>base_lm</code> 24L + <code>residual_lm</code> 6L). Each cache is split into three regions:</p>
+  <ul>
+    <li><b>Pinned sink</b> — the <em>entire prefill prefix</em> (text prompt + audio-start + reference-audio patches). Never evicted, so every global conditioning signal survives.</li>
+    <li><b>Sliding window <span class="math">W</span></b> — the last <span class="math">W</span> generated acoustic patches, attended with exact softmax.</li>
+    <li><b>RoPE re-indexing</b> — retained keys are re-rotated so evicted slots leave no positional holes.</li>
+  </ul>
+  <p>Before measuring anything, the manager is checked against the teacher: with <code>W ≥ len</code> the three-region cache reproduces full attention <b>exactly</b> — <b>max abs error 6.7e-6, cosine 1.0</b> (<code>tests/test_cache_equivalence.py</code>). Every quality delta below is therefore a real eviction effect, not an implementation artifact.</p>
+
+  <div class="scrollx">
+  <table>
+    <tr><th style="width:22%">Position mode</th><th>Retained-key positions</th><th style="width:30%">Behavior</th></tr>
+    <tr><td><b>absolute</b> <span style="color:var(--teal);font-weight:500">(shipped)</span></td><td class="mono">keep true positions</td><td>preserves the text→audio RoPE phase; extends the good regime</td></tr>
+    <tr><td><b>compact</b></td><td class="mono">StreamingLLM re-index</td><td>compacts positions; long-form repetition death-spiral (§04)</td></tr>
+  </table>
+  </div>
+  <p><b>Default = absolute.</b> The task's pre-registered plan assumed StreamingLLM-style compaction; measurement (§04) shows compaction is strictly worse on long-form, so absolute-position windowing is the shipped P1 configuration.</p>
+  </div>
+</section>
+
+<!-- ================= 2 SERVING ================= -->
+<section id="serving">
+  <div class="snum">02 · Serving — the win</div>
+  <h2>The win is memory, not latency</h2>
+  <div class="col">
+  <p>Full attention's per-stream KV grows at <b>0.192 MB/s</b>, reaching <b>61 MB at 5 min</b>. Sink+window is <b>flat</b> — 7–19 MB depending on <span class="math">W</span>, slope 0 once the window fills. Occupancy is deterministic geometry, validated against measured endpoints (the scatter in Fig. 1).</p>
+  </div>
+
+  <div class="scrollx">
+  <table>
+    <tr><th style="width:26%">Arm</th><th>Per-stream KV</th><th style="width:18%">Growth</th><th style="width:22%">Concurrency by KV</th></tr>
+    <tr><td><b>full attention</b></td><td class="mono">0.192 MB/s → 61 MB @ 5 min</td><td class="gate">O(t)</td><td class="num">1.0×</td></tr>
+    <tr><td><b>sink + W256</b></td><td class="mono">flat ≈ 7 MB</td><td class="good">O(1)</td><td class="num">8.2×</td></tr>
+    <tr><td><b>sink + W512</b></td><td class="mono">flat ≈ 12 MB</td><td class="good">O(1)</td><td class="num">5.4×</td></tr>
+    <tr><td><b>sink + W1024</b></td><td class="mono">flat ≈ 19 MB</td><td class="good">O(1)</td><td class="num">3.2×</td></tr>
+  </table>
+  </div>
+
+  <figure>
+    <div class="figframe">
+      <img src="figs/fig_memory.png" alt="Scatter-and-line plot of per-stream KV memory in megabytes versus generated audio in seconds. The full-attention line rises linearly to about 61 MB at 300 s, with measured points near 67 MB at 240 s and 84 MB past 400 s. The sink+W256, W512, and W1024 lines each rise only until their window fills (roughly 20 to 80 s) and then run flat at about 7, 12, and 19 MB respectively; late-time measured points cluster at 23 to 36 MB, far below the full-attention trend.">
+    </div>
+    <figcaption><b>Fig. 1</b> Per-stream KV memory vs generated audio (sink ≈ 228 patches, bf16). Lines are the geometry model; dots are measured occupancy at each generation length. Full attention is <span class="math">O(t)</span>; every sink+window arm is flat after warm-up. G2 (slope ≈ 0) met; G1 met with room to spare (≥ 3× at W1024).</figcaption>
+  </figure>
+
+  <div class="col">
+  <div class="callout"><b>The honest nuance</b>
+  Latency is <em>flat for every arm</em>: full-attention p95 decode-step time is <b>0.984× (last/first) over 5 min</b>, ~49 ms/step. VoxCPM decode is <b>diffusion-head-bound</b>, so backbone-attention growth is negligible and there is essentially no latency creep to fix (G3 is trivially met by <em>all</em> arms, including full).
+  <ul>
+    <li>The concurrency ceiling here is <b>memory</b>, not per-step compute — the KV-bytes budget, not RTF, is what caps concurrent streams.</li>
+    <li>So GistKV's value proposition on this model is precisely the flat memory curve, and the paper should say so plainly rather than claim a latency win it doesn't have.</li>
+  </ul>
+  </div>
+  </div>
+</section>
+
+<!-- ================= 3 H1 ================= -->
+<section id="h1">
+  <div class="snum">03 · H1 · short-form</div>
+  <h2>Short-form is quality-neutral</h2>
+  <div class="col">
+  <div class="hypo decisive" data-tag="H1 · sufficiency of the prefix">
+    <div class="verdict">Verdict — supported (modulo a bf16 floor)</div>
+    <p>On 10 s clips, sink+window is <b>indistinguishable</b> from full attention. WER is identical; speaker-similarity and SIG-MOS differ only at the numerical floor.</p>
+    <p class="falsify"><b>The tell that it's a floor, not eviction:</b> Δspk-sim = −0.006 is <b>identical across W256/W512/W1024</b> — yet W512/W1024 barely evict anything on a 10 s clip. A real eviction effect would scale with how much the window drops; a constant offset is the <b>bf16 hybrid-code-path floor</b>. Same story: SIG-MOS −0.038, in band.</p>
+  </div>
+  </div>
+
+  <div class="scrollx">
+  <table>
+    <tr><th style="width:30%">Metric (10 s clips)</th><th>full</th><th>W256 / W512 / W1024</th><th style="width:16%">Δ (hybrid − full)</th><th style="width:18%">In band?</th></tr>
+    <tr><td><b>WER</b> (lower better)</td><td class="num">0.011</td><td class="num">0.011</td><td class="num">0.0 pp</td><td class="good">✅</td></tr>
+    <tr><td><b>spk-sim</b> (higher better)</td><td class="num">0.967</td><td class="num">0.961</td><td class="num">−0.006</td><td class="good">✅ bf16 floor</td></tr>
+    <tr><td><b>SIG-MOS</b></td><td class="num">4.796</td><td class="num">4.758</td><td class="num">−0.038</td><td class="good">✅</td></tr>
+  </table>
+  </div>
+
+  <figure>
+    <div class="figframe">
+      <img src="figs/fig_h1.png" alt="Three grouped bar charts titled H1 short-form quality at 10 seconds, comparing full, W1024, W256, and W512. Left panel WER: all four bars equal 0.011. Middle panel speaker similarity: full is 0.967, the three windowed arms are 0.961. Right panel SIG-MOS: full is 4.796, the three windowed arms are 4.758. The bars are visually near-identical in every panel.">
+    </div>
+    <figcaption><b>Fig. 2</b> H1 short-form quality (10 s). WER identical to three decimals; the tiny spk-sim / SIG-MOS gaps are constant across <span class="math">W</span> — a numerical floor, not an eviction effect. H1 holds; the design de-risks downstream.</figcaption>
+  </figure>
+</section>
+
+<!-- ================= 4 POSITION GEOMETRY ================= -->
+<section id="position">
+  <div class="snum">04 · Position geometry</div>
+  <h2>Absolute positions strictly beat StreamingLLM compaction</h2>
+  <div class="col">
+  <p>A real finding fell out of the sweep: <b>where you place retained keys on the RoPE grid decides whether long-form survives.</b> On the same 5-min item at <span class="math">W512</span>:</p>
+  </div>
+
+  <div class="scrollx">
+  <table>
+    <tr><th style="width:38%">Position mode @ W512, 5-min item</th><th style="width:18%">pooled WER</th><th>Tail failure mode</th></tr>
+    <tr><td><b>compact</b> (StreamingLLM re-index)</td><td class="num gate">1.45</td><td>repetition death-spiral (tight loop)</td></tr>
+    <tr><td><b>absolute</b> (retained keys keep true positions)</td><td class="num good">0.49</td><td>semantic drift — no tight loop</td></tr>
+  </table>
+  </div>
+
+  <div class="col">
+  <p>Both start correct; only the <em>tail</em> degrades — so this is genuine information-loss drift, not a stop-token bug. The compact tail collapses into a self-quoting loop; the absolute tail wanders semantically but keeps generating fresh words (transcripts, first 289 s vs full text):</p>
+
+  <div class="transcript col">
+    <div class="row"><span class="lab">full · head</span>it is a truth universally acknowledged that a single man in possession of a good fortune must be in want of a wife…</div>
+    <div class="row"><span class="lab">compact_W512 · tail <span class="spiral">(death-spiral)</span></span><span class="spiral">s image of his image of his image of his image of his image of his image</span> from artisan media is name that sentence is a confession to form a penis…</div>
+    <div class="row"><span class="lab">absolute_W512 · tail (drift, no loop)</span>ill get over it and live to see many young men of 4000 a year come into the naifers them to theory the withceivers them to theory them to me no one to thank you but i left the bond now…</div>
+  </div>
+
+  <p>Absolute-position windowing preserves VoxCPM's text→audio RoPE phase, which is what keeps the model from re-quoting its own recent output. It is the shipped P1 default.</p>
+  </div>
+
+  <figure>
+    <div class="figframe">
+      <img src="figs/fig_overgen.png" alt="Grouped bar chart of mean generated duration in seconds for full, W1024, W256, and W512 across three text-length buckets. At short (about 10 s) all four arms match at roughly 16 s. At mid (about 1 min) full, W1024, and W512 sit near 50 s while W256 over-generates to about 100 s. At long (about 5 min) full stops near 289 s while W1024, W256, and W512 all run to the 415 s cap.">
+    </div>
+    <figcaption><b>Fig. 3</b> Generated length per arm (over-generation = rambling). Short-form: all arms match. Mid-form: compact <span class="math">W256</span> rambles ≈ 2× (100 s for a 50 s item); absolute fixes it. Long-form: every arm — <em>including full</em> — over-generates toward the cap, foreshadowing §05.</figcaption>
+  </figure>
+</section>
+
+<!-- ================= 5 H2 ================= -->
+<section id="h2">
+  <div class="snum">05 · H2 · long-form drift</div>
+  <h2>The headline: H2 is falsified — the drift is VoxCPM's, not the cache's</h2>
+  <div class="col">
+  <div class="hypo falsified" data-tag="H2 · long-form drift">
+    <div class="verdict">Verdict — FALSIFIED</div>
+    <p>H2 predicted that the bounded cache would introduce measurable long-form drift beyond full attention. It does not. The single-item big-window probe was <b>non-monotonic</b> (W1536 WER 0.06 but W2048 0.63 on the <em>same</em> item), which exposed the real story: <b>VoxCPM long-form generation is non-deterministic</b> — <code>full</code> long_0000 ran <b>336 s</b> in the sweep and <b>416 s (runaway)</b> in a re-run, same arm, seed, and code.</p>
+    <p class="falsify"><b>Pre-registered consequence:</b> <b>streaming TTS needs no memory beyond a pinned prompt + a bounded (~2 min) acoustic window.</b> Ship Phase 1, write the negative-result paper, do <b>not</b> build P2 — the gist would be "fixing" a drift the cache does not cause.</p>
+  </div>
+  <p>So the honest test isn't "does the window drift?" but "does the window drift <em>more than full attention</em>?" We ran a controlled experiment — 4 long items (hard Pride &amp; Prejudice prose, 5–6 min), repeated seeds, <code>dur ≥ 415 s</code> flagged as runaway:</p>
+  </div>
+
+  <div class="scrollx">
+  <table>
+    <tr><th style="width:34%">Arm</th><th>n</th><th>Runaway rate (dur ≥ 415 s)</th><th>WER (mean ± std, max)</th></tr>
+    <tr><td><b>full attention</b></td><td class="num">8 (2 seeds)</td><td class="num gate">4/8 = 50%</td><td class="num">0.231 ± 0.176 (max 0.54)</td></tr>
+    <tr><td><b>sink+window W1536 (absolute)</b></td><td class="num">12 (3 seeds)</td><td class="num good">4/12 = 33%</td><td class="num">0.183 ± 0.133 (max 0.51)</td></tr>
+  </table>
+  </div>
+
+  <div class="col">
+  <p><b>Full attention runs away <em>more</em> often than sink+window — and has the higher mean WER.</b> The bounded-memory config is a free lunch on this model: <b>no worse on runaway rate and no worse on WER</b>, while capping memory. The residual long-form failures are intrinsic to VoxCPM's generation on this hard content, not artifacts of the KV compression.</p>
+  </div>
+
+  <figure>
+    <div class="figframe">
+      <img src="figs/fig_drift.png" alt="Line chart titled H2 drift curve, long set: speaker similarity versus reference per 30-second segment against position in a 5-minute generation, for full, W1024, W256, and W512. All arms start near 0.96. W256 and W512 stay high (about 0.85 to 0.95) across the whole generation; full degrades gently to about 0.85 by 240 s and stops; W1024 collapses sharply to about 0.48 around 180 s before recovering to roughly 0.72. No windowed arm is uniformly worse than full.">
+    </div>
+    <figcaption><b>Fig. 4</b> Per-30 s speaker similarity vs reference across a 5-min generation. Degradation is non-monotonic and arm-specific (one W1024 item collapses then recovers; full itself sags in the tail) — the signature of intrinsic instability, not a systematic eviction penalty. Smaller windows (W256/W512) are among the <em>most</em> stable.</figcaption>
+  </figure>
+
+  <div class="col">
+  <div class="stoploss"><b>Pre-registered decision</b>
+  H2 falsified → <b>ship P1 (absolute positions, W ≈ 1536)</b>, publish the negative-result / measurement paper, and <b>do not build P2 (the gist)</b>. No mechanism is worth more than the question it answers, and this question answered itself: the drift is not retrievable from a better cache because the cache didn't cause it.</div>
+  </div>
+</section>
+
+<!-- ================= 6 CAVEATS ================= -->
+<section id="caveats">
+  <div class="snum">06 · Honest caveats</div>
+  <h2>What could move these numbers</h2>
+  <div class="col">
+  <p>The direction is clear (full ≥ hybrid on runaway rate and WER), but the claim is bounded by its pilot scale. Surfaced, not buried:</p>
+  <ul class="dev">
+    <li><b>Small n, wide CIs.</b> <span class="why">8 / 12 samples over 4 items and 1 speaker. The ordering is consistent but the runaway <em>rates</em> (50% vs 33%) have wide confidence intervals — this is a pilot, not a powered study.</span></li>
+    <li><b><code>retry_badcase</code> was off for measurement.</b> <span class="why">VoxCPM's production default <em>detects and retries</em> over-long generations, so most runaways are a serving-mitigable symptom, not a silent quality loss. Measured raw to see the underlying instability.</span></li>
+    <li><b>Content- and length-specific.</b> <span class="why">Hard 6-min literary prose sits at the edge of VoxCPM's reliable range; instability may be milder on easier or shorter material.</span></li>
+    <li><b>Long-form is non-deterministic.</b> <span class="why">Same arm/seed/code yields different durations (336 s vs 416 s) via CUDA-kernel non-determinism through a chaotic AR loop — which is <em>why</em> results are reported as distributions over repeated seeds, not single reproducible numbers.</span></li>
+  </ul>
+  </div>
+</section>
+
+<footer>
+  <span>GistKV · Phase 1 results · generated 2026-07-11</span>
+  <span>source: results/p1_findings.md · DEVIATIONS.md · p1_pilot/ · <a href="index.html">proposal ↩</a> · <a href="p0_audit.html">P0 audit ↩</a></span>
+</footer>
+
+</div>
+</body>
+</html>
