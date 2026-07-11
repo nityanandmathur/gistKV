@@ -1,0 +1,22 @@
+{
+  "arm": "full",
+  "rtf_target": 0.3,
+  "audio_s": 4.96,
+  "max_concurrency": 0,
+  "rows": [
+    {
+      "B": 1,
+      "wall_s": 2.81,
+      "rtf_per_stream": 0.567,
+      "ok": false,
+      "peak_mem_GB": 1.7
+    },
+    {
+      "B": 4,
+      "wall_s": 2.8,
+      "rtf_per_stream": 0.564,
+      "ok": false,
+      "peak_mem_GB": 1.7
+    }
+  ]
+}

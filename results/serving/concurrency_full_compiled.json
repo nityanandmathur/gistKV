@@ -1,0 +1,29 @@
+{
+  "arm": "full_compiled",
+  "rtf_target": 0.3,
+  "audio_s": 10.0,
+  "max_concurrency": 192,
+  "rows": [
+    {
+      "B": 192,
+      "wall_s": 2.77,
+      "rtf_per_stream": 0.277,
+      "ok": true,
+      "peak_mem_GB": 4.2
+    },
+    {
+      "B": 256,
+      "wall_s": 3.92,
+      "rtf_per_stream": 0.392,
+      "ok": false,
+      "peak_mem_GB": 4.8
+    },
+    {
+      "B": 384,
+      "wall_s": 5.94,
+      "rtf_per_stream": 0.594,
+      "ok": false,
+      "peak_mem_GB": 6.4
+    }
+  ]
+}

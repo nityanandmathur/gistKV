@@ -1,0 +1,22 @@
+{
+  "arm": "sink_window_W1024_compiled",
+  "rtf_target": 0.3,
+  "audio_s": 10.0,
+  "max_concurrency": 0,
+  "rows": [
+    {
+      "B": 1,
+      "wall_s": 6.78,
+      "rtf_per_stream": 0.678,
+      "ok": false,
+      "peak_mem_GB": 1.7
+    },
+    {
+      "B": 16,
+      "wall_s": 7.25,
+      "rtf_per_stream": 0.725,
+      "ok": false,
+      "peak_mem_GB": 1.8
+    }
+  ]
+}
