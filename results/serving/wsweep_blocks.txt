@@ -1,0 +1,4 @@
+W=512 peak_blocks=7 WER=0.491
+W=1024 peak_blocks=9 WER=0.763
+W=2048 peak_blocks=13 WER=0.574
+DONE

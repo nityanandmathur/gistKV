@@ -26,6 +26,19 @@ prompt, which scales with audio length** (~5 blocks of text for a 5-min item);
 the window replaces the O(t) audio with a fixed 6 blocks. A model with a small
 fixed prompt would get the full O(t)→O(1) reduction.
 
+## Window-size tradeoff (blocks/stream, block_size 256)
+
+| W (patches) | peak blocks/stream | max concurrency vs full |
+|-------------|--------------------|-------------------------|
+| 512  | 7  | 17/7  = 2.4× |
+| 1024 | 9  | 17/9  = 1.9× |
+| 1536 | 11 | 17/11 = 1.5× |
+| 2048 | 13 | 17/13 = 1.3× |
+
+Smaller W → fewer blocks → more concurrency, at some quality cost. (Per-run WER is
+too noisy to rank W — VoxCPM long-form generation is non-deterministic, per P1; the
+block counts are exact.) blocks/stream = ⌈sink/256⌉ + ⌈W/256⌉ (sink ≈ 5 here).
+
 ## Max concurrency = pool_blocks / blocks_per_stream
 
 nanovllm pre-allocates a fixed block pool (`gpu_memory_utilization`). Concurrency
