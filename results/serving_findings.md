@@ -33,8 +33,22 @@ is `min(compute_ceiling, pool_blocks / blocks_per_stream)`. Bounded KV shrinks t
 denominator → more streams fit whenever the pool binds (long sessions, or
 memory-constrained GPUs — the latter to be confirmed on RunPod).
 
-Direct peak-concurrent-streams measurement (pool-limited): _pending
-`peakconc_*.log`._
+**Direct measurement** (memory-bound pool = 2874 blocks ≈ `gpu_memory_utilization`
+0.08; N=400 long streams; steady-state concurrent running count):
+
+| arm | concurrent streams | pool used | bound by |
+|-----|--------------------|-----------|----------|
+| full attention | **260** | 2864/2874 (FULL) | KV memory |
+| sink+window W1536 | **≥397** | 2783/2874 (not full) | N=400 cap, not memory |
+
+Bounded KV admits **≥1.53× more concurrent 5-min streams** in the same pool (full
+is memory-bound at 260; windowed had headroom at 397). Uncompiled here, so this is
+the pure *memory-admission* win (compute affects RTF, not admission). The multiple
+**grows with session length** (windowed stays 11 blocks; full grows O(t)); it
+asymptotes near audio/text ratio + window (~2–4× for VoxCPM, since the pinned
+sink = the text prompt scales with audio). On a memory-constrained GPU (24–48 GB,
+to test on RunPod) the same effect gates concurrency at much lower stream counts,
+so the win shows even for short sessions.
 
 ## Compile note (max-autotune + a cudagraph serving stack)
 
