@@ -42,24 +42,42 @@ Single runs are meaningless (VoxCPM long-form is non-deterministic — a full ru
 scored 0.058 once and 0.87 another time), so all rows are repeated seeds, uncompiled,
 same 5-min item.
 
-**Earlier W1536 comparison (n=4):** windowed 0.404 ± 0.097 vs full 0.643 ± 0.197 —
-W1536 looked no worse than full. But that was one large window. A wider sweep shows
-the quality depends strongly on window size:
+**The quality/concurrency frontier** (n=6 each, uncompiled, same 4.3-min item,
+WER lower = better; concurrency = 17/blocks vs full at 5-min):
 
-| arm | window | WER mean ± std (n=6) | vals |
-|-----|--------|---------------------|------|
-| **W256** (the aggressive 6-block, 2.8× arm) | 20 s | **0.804 ± 0.046** | consistently 0.70–0.83 — **broken** |
-| full attention | ∞ | 0.408 ± 0.409 | 0.06,1.21,0.12,0.10,0.33,0.64 — usually coherent (~0.2 median), rare runaway |
-| W512 / W768 / W1024 / W1536 | 41 s–2 min | *frontier sweep in flight (n=6 each)* | mapping the threshold |
+| window | blocks | conc. win | WER mean ± std | WER median | vals |
+|--------|--------|-----------|----------------|------------|------|
+| W256   | 6  | 2.8× | 0.804 ± 0.046 | 0.82 | 0.70–0.83 — **broken** |
+| W512   | 7  | 2.4× | 0.687 ± 0.030 | 0.71 | 0.65–0.72 |
+| W768   | 8  | 2.1× | 0.625 ± 0.075 | 0.65 | 0.51–0.73 |
+| **W1024** | **9** | **1.9×** | **0.519 ± 0.112** | **0.51** | 0.38–0.74 |
+| W1536  | 11 | 1.5× | 0.530 ± 0.110 | 0.57 | 0.36–0.69 |
+| full   | ∞  | 1×   | 0.408 ± 0.409 | 0.33 | 0.06,1.21,0.12,0.10,0.33,0.64 |
 
-**Key correction to the earlier "quality-safe" claim: bounded KV is quality-safe
-ONLY above a minimum window.** W256 (20 s of audio context) degrades *every* run to
-WER ~0.80 — the window is too small for VoxCPM to stay coherent. full, by contrast,
-is usually coherent (median WER ~0.2) with an occasional runaway (the intrinsic
-instability from P1's H2). So the aggressive 2.8× footprint is **not** free — it
-trades quality. The usable win is set by the **smallest window that stays coherent**,
-which the frontier sweep (W512→W1536) is pinning down now. The concurrency numbers
-above (1.55× at W1536) are on the safe side of that frontier; W256's 2.8× is not.
+Three findings, all correcting the earlier over-optimistic "windowing is free":
+
+1. **Quality degrades monotonically as the window shrinks** — 0.53 → 0.62 → 0.69 →
+   0.80 from W1024 down to W256. There is **no free quality-safe window**; smaller W
+   buys concurrency with WER. The earlier n=4 snapshot (W1536 0.40 < full 0.64) was
+   sampling noise on full's huge variance, not a real "windowed beats full."
+2. **W1024 Pareto-dominates W1536**: equal quality (0.519 vs 0.530, within noise) at
+   a *smaller* footprint (9 vs 11 blocks) → **1.9× vs 1.5×**. So the recommended
+   operating point is **W1024, not W1536** — the knee of the frontier, before quality
+   falls off a cliff below W1024.
+3. **Windowing trades median for worst-case.** full has the best median (0.33) but is
+   bimodal — 1 of 6 runs ran away to WER 1.21 (std 0.41, the intrinsic VoxCPM
+   long-form instability from P1's H2). Every windowed arm has **much lower variance
+   (std ~0.11) and never runs away** — bounded KV also *bounds the failure mode*. So
+   the serving tradeoff is "full: usually-best, occasionally-catastrophic" vs
+   "windowed: consistently-mediocre, never-catastrophic + 1.9× throughput."
+
+**Structural caveat (the honest limit of the moat).** Eviction only fires in the
+long-form regime (generation > sink + window), and that is exactly the regime where
+VoxCPM is intrinsically degraded (even full is median 0.33 here). The quality-*neutral*
+regime is short-form (P1 H1: ΔWER ≈ 0), but short-form doesn't generate enough to
+evict → no memory win. So in VoxCPM the memory win and the quality-neutral regime do
+not overlap; the usable operating point (W1024, 1.9×) accepts a real long-form quality
+cost in exchange for throughput + a bounded worst case.
 
 ## Window-size tradeoff (blocks/stream, block_size 256)
 

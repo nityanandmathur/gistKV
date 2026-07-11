@@ -35,21 +35,37 @@ GistKV sink+window **KV eviction implemented in nanovllm-voxcpm** (real paged-KV
 continuous-batching + flash-attn stack; 5-edit patch, recon-validated).
 - **Per-stream KV bounded**: full 17 blocks (5-min) / 45 (12-min) grows O(t);
   windowed stays 11 / 16 (only the text sink grows).
-- **Concurrency (measured, same 2874-block pool): full 260 → windowed 478 = 1.84×
-  at 5-min, 2.8× at 12-min**, growing with length (asymptote ~4× for VoxCPM, bounded
-  because the pinned sink = the text prompt scales with audio).
-- **Quality-safe (repeated seeds, n=4)**: windowed WER 0.40±0.10 vs full 0.64±0.20 —
-  windowing is *lower* mean + variance (full is the unstable one on long-form). No
-  quality penalty for the concurrency win.
-- Compile is **net-negative in nanovllm** (conflicts with its cudagraphs; eager+compile
-  0.490 vs uncompiled+cudagraph 0.307) — keep cudagraphs; KV bounding is orthogonal.
+- **Concurrency (measured): full 260 → windowed(W1536) 478 = 1.84×** at 5-min on a
+  2874-block pool; **full 524 → windowed 896 = 1.71×** on a larger 6283-block pool
+  (windowed nears 1000 streams). Grows with session length (12-min → 2.8×).
+- **Quality/concurrency frontier (n=6 each), NOT a free win** — WER degrades
+  monotonically as the window shrinks: W1024 0.52, W768 0.63, W512 0.69, W256 0.80
+  (broken); full median 0.33 but bimodal (1/6 ran away to 1.21). Two real findings:
+  **W1024 Pareto-dominates W1536** (equal WER, 9 vs 11 blocks → 1.9× vs 1.5×, the
+  recommended operating point), and **windowing bounds the worst case** (std ~0.11,
+  never runs away) at a worse median. Structural limit: eviction only fires in the
+  long-form regime where VoxCPM is intrinsically degraded; the quality-neutral regime
+  (short-form, H1) doesn't evict — so in VoxCPM the memory win and the quality-neutral
+  regime don't overlap.
+- Compile is **net-negative in nanovllm** — definitive A/B (n=3, warm cache):
+  uncompiled+cudagraph **0.096** vs compiled-diffusion+cudagraph **0.203** (2× slower).
+  nanovllm's cudagraph already captures the diffusion head; a compiled fn can't be
+  captured so it's forced out of the graph → runs eager. (`enforce_eager=False` DOES
+  work with a warm inductor cache — it's just slower.) Keep cudagraphs, don't compile;
+  KV bounding is orthogonal.
 
 ## Headline
 
-Bounded, **quality-safe** KV (H1 neutral, H2: no added drift) multiplies concurrent
-long-form TTS streams **1.8–2.8×** on one B200 (growing with session length), in a
-production serving stack. Positive systems result; the P1 study is the safety
-argument.
+Bounded KV multiplies concurrent long-form TTS streams **1.7–2.8×** on one B200
+(measured up to 896 concurrent streams, growing with session length) in a production
+serving stack, **at a quality cost that is a smooth frontier, not free**: the
+recommended **W1024** operating point (1.9×) holds median WER ≈ 0.52 and — unlike
+full attention — never runs away, trading full's better-but-bimodal median (0.33,
+1/6 catastrophic) for consistent, bounded behavior + throughput. The honest limit:
+eviction only fires in the long-form regime, which is exactly where VoxCPM is
+intrinsically unstable, so the memory win and the quality-neutral short-form regime
+(H1) do not overlap. A systems win with a clearly-drawn quality tradeoff — the P1
+study (H2: no *added* drift) is the safety argument.
 
 ## Open / next (for RunPod smaller GPUs)
 
