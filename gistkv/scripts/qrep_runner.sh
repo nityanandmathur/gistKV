@@ -4,7 +4,9 @@
 GPU=$1; WIN=$2; COMP=$3; N=$4; OUT=$5
 cd /root/gistKV; source .venv/bin/activate
 : > "$OUT"
-export HF_HOME=/workspace/.hf_home MAX_GEN=3200 MAX_MODEL_LEN=6144 GISTKV_REPEAT=1
+export HF_HOME=/workspace/.hf_home
+export MAX_GEN=${MAX_GEN:-3200} MAX_MODEL_LEN=${MAX_MODEL_LEN:-6144}
+export GISTKV_REPEAT=${GISTKV_REPEAT:-1} GISTKV_SET=${GISTKV_SET:-long_set}
 [ "$COMP" = "1" ] && export TORCHINDUCTOR_CACHE_DIR=/workspace/.inductor_eager
 for i in $(seq 1 "$N"); do
   CUDA_VISIBLE_DEVICES=$GPU GISTKV_COMPILE=$COMP GISTKV_WINDOW=$WIN \

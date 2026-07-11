@@ -8,7 +8,8 @@ import numpy as np, soundfile as sf
 from nanovllm_voxcpm import VoxCPM
 
 DATA = "/root/gistKV/gistkv/data"
-item = next(json.loads(l) for l in open(f"{DATA}/long_set.jsonl"))
+_SET = os.environ.get("GISTKV_SET", "long_set")
+item = next(json.loads(l) for l in open(f"{DATA}/{_SET}.jsonl"))
 _rep = int(os.environ.get("GISTKV_REPEAT", "1"))
 TEXT = " ".join([item["text"]] * _rep)
 W = os.environ.get("GISTKV_WINDOW", "0")

@@ -1,0 +1,4 @@
+RTF=0.096 WER=0.420   rep1
+RTF=0.097 WER=0.727   rep2
+RTF=0.096 WER=0.283   rep3
+DONE

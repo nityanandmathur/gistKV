@@ -79,6 +79,17 @@ evict → no memory win. So in VoxCPM the memory win and the quality-neutral reg
 not overlap; the usable operating point (W1024, 1.9×) accepts a real long-form quality
 cost in exchange for throughput + a bounded worst case.
 
+**Empirical check that "medium length rescues the moat" — it does not.** A tempting
+escape is that a *medium* (~1 min) session might both evict *and* stay coherent. It
+doesn't, and the block counts show why. On a 153-word text (`mid_set`, ~40 s / 505
+patches ≈ 3 total blocks, sink ≈ 1 block), measured peak blocks: **full = 3, W768 = 3
+(identical) → W768 never evicts** (keep = sink 1 + window 3 = 4 > 3). Its quality match
+with full (WER 0.05 vs 0.06) is therefore *trivial* — the same computation. The windows
+that *do* evict at that length degrade exactly as the frontier predicts: W512 (keep 3,
+evicts ~1) WER ≈ 0.38, W256 (keep 2, evicts ~2) WER ≈ 0.48. Quality loss tracks *amount
+evicted*, at every session length — there is no length where eviction is both
+meaningful and free.
+
 ## Window-size tradeoff (blocks/stream, block_size 256)
 
 | W (patches) | window blocks | peak blocks/stream | max concurrency vs full |

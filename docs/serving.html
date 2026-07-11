@@ -161,7 +161,7 @@
     <span class="dim">VoxCPM-0.5B</span>
     <span class="dim">nanovllm-voxcpm</span>
   </div>
-  <h1>How many long-form streams fit on one B200? <span class="lite">1.8–2.8× more</span> once the KV cache stops growing</h1>
+  <h1>How many long-form streams fit on one B200? <span class="lite">1.7–2.8× more</span> once the KV cache stops growing</h1>
   <div class="byline">Nityanand — P3 serving in the real nanovllm-voxcpm stack: bounded KV as a concurrency multiplier</div>
   <div class="status">
     <span><span class="dot d-done"></span>P0 · complete</span>
@@ -170,7 +170,7 @@
     <span><span class="dot d-done"></span>P3 · complete</span>
   </div>
   <div class="abstract col">
-    Phase 1 proved the sink+window cache is <b>quality-safe</b> and <b>flat in memory</b>. Phase 3 takes it into the production stack — <b>nanovllm-voxcpm</b> (real paged-KV + continuous batching + flash-attn) — and asks the serving question: <b>how many concurrent long-form streams fit on one GPU?</b> A five-edit patch pins the sink and window blocks and frees the middle back to nanovllm's block pool. In the <b>same fixed 2874-block pool</b>, bounded KV admits <b>478 vs 260</b> concurrent 5-min streams — <b>1.84×</b> — and because full attention's cache grows <span class="math">O(t)</span> while the window is bounded, <b>the multiplier grows with session length</b>: 1.55× peak-block at 5 min, 2.8× at 12 min, asymptoting near 4× for VoxCPM. It also carries an honest engineering finding: the 7.8× diffusion compile that wins on the plain PyTorch stack is <b>net-negative inside nanovllm</b> because it forces off the more valuable backbone cudagraphs. GistKV is a <b>serving recipe</b> — bounded, quality-safe KV riding the existing cudagraph stack.
+    Phase 1 showed the sink+window cache is memory-flat and short-form-neutral. Phase 3 takes it into the production stack — <b>nanovllm-voxcpm</b> (real paged-KV + continuous batching + flash-attn) — and asks the serving question: <b>how many concurrent long-form streams fit on one GPU?</b> A five-edit patch pins the sink and window blocks and frees the middle back to nanovllm's block pool. In the <b>same fixed 2874-block pool</b>, bounded KV admits <b>478 vs 260</b> concurrent 5-min streams — <b>1.84×</b> — confirmed at scale on a larger pool (<b>896 vs 524</b>, windowed nearing 1000 streams) — and because full attention's cache grows <span class="math">O(t)</span> while the window is bounded, <b>the multiplier grows with session length</b> (2.8× at 12 min). But the quality is a <b>smooth frontier, not free</b>: repeated-seed WER degrades monotonically as the window shrinks, so the operating point is <b>W1024 (1.9×, median WER ≈ 0.52, and — unlike full — never runs away)</b>, not the aggressive W256 (2.8× but broken). Two honest engineering findings ride along: the 7.8× diffusion compile is <b>2× slower inside nanovllm</b> (its cudagraph already captures the diffusion head, and a compiled fn can't be captured), and the memory win only fires in the long-form regime where VoxCPM is intrinsically unstable — so it does <b>not</b> overlap the quality-neutral short-form regime. GistKV is a <b>serving recipe</b> with a clearly-drawn quality/throughput trade.
   </div>
 </header>
 
@@ -318,24 +318,29 @@
 <!-- ================= 3 WINDOW TRADEOFF ================= -->
 <section id="tradeoff">
   <div class="snum">03 · Window vs memory</div>
-  <h2>Smaller window, more streams — the dial you actually turn</h2>
+  <h2>The quality/concurrency frontier — a smooth trade, not a free win</h2>
   <div class="col">
-  <p>Per-stream footprint is exact geometry: <span class="math">blocks = ⌈sink/256⌉ + ⌈W/256⌉</span> (sink ≈ 5 blocks here). Shrinking <span class="math">W</span> frees blocks directly, so it is the concurrency dial — bounded above only by the quality floor P1 characterized.</p>
+  <p>Per-stream footprint is exact geometry: <span class="math">blocks = ⌈sink/256⌉ + ⌈W/256⌉</span> (sink ≈ 5 blocks at 5 min). Shrinking <span class="math">W</span> frees blocks directly — but with <b>n=6 repeated-seed WER distributions</b> per window (same 4.3-min item), the quality cost is now measured, not hand-waved. It degrades <b>monotonically</b> as the window shrinks:</p>
   </div>
 
   <div class="scrollx">
   <table>
-    <tr><th style="width:28%">Window <span class="math">W</span> (patches)</th><th>peak blocks / stream</th><th>max concurrency vs full</th></tr>
-    <tr><td><b>W512</b></td><td class="num">7</td><td class="num good">17/7 = 2.4×</td></tr>
-    <tr><td><b>W1024</b></td><td class="num">9</td><td class="num good">17/9 = 1.9×</td></tr>
-    <tr><td><b>W1536</b> <span style="color:var(--teal);font-weight:500">(shipped)</span></td><td class="num">11</td><td class="num good">17/11 = 1.5×</td></tr>
-    <tr><td><b>W2048</b></td><td class="num">13</td><td class="num">17/13 = 1.3×</td></tr>
+    <tr><th style="width:24%">Window <span class="math">W</span></th><th>blocks</th><th>concurrency vs full</th><th>WER median (n=6)</th></tr>
+    <tr><td><b>W256</b> (= W64 = W128)</td><td class="num">6</td><td class="num">2.8×</td><td class="num gate">0.82 — broken</td></tr>
+    <tr><td><b>W512</b></td><td class="num">7</td><td class="num">2.4×</td><td class="num">0.71</td></tr>
+    <tr><td><b>W768</b></td><td class="num">8</td><td class="num">2.1×</td><td class="num">0.65</td></tr>
+    <tr><td><b>W1024</b> <span style="color:var(--teal);font-weight:500">(recommended)</span></td><td class="num">9</td><td class="num good">1.9×</td><td class="num good">0.51</td></tr>
+    <tr><td><b>W1536</b></td><td class="num">11</td><td class="num">1.5×</td><td class="num">0.57</td></tr>
+    <tr><td><b>full</b></td><td class="num">17</td><td class="num">1×</td><td class="num">0.33 <span style="color:var(--gate)">(bimodal: 1/6 → 1.21)</span></td></tr>
   </table>
   </div>
 
   <div class="col">
-  <div class="callout"><b>Why W isn't ranked by WER here</b>
-  Smaller <span class="math">W</span> means fewer blocks and more concurrency at some quality cost — but <b>per-run WER is too noisy to rank the windows</b>. VoxCPM long-form generation is non-deterministic (P1: same arm, seed, and code produce different durations), so a single WER number per <span class="math">W</span> is within run-to-run scatter. The <b>block counts are exact</b>; the quality envelope is the P1 result, not a per-W leaderboard.
+  <div class="callout"><b>Three findings that reset the earlier "quality-safe" claim</b>
+  <b>(1)</b> There is <b>no free window</b> — WER climbs 0.51 → 0.65 → 0.71 → 0.82 from W1024 down to W256. The aggressive 2.8× (W256, 20 s of context) is <b>broken every run</b>. <b>(2)</b> <b>W1024 Pareto-dominates W1536</b>: equal WER (0.51 vs 0.57, within noise) at a smaller footprint → <b>1.9× vs 1.5×</b>, so W1024 is the operating point, not W1536. <b>(3)</b> Windowing trades <em>median</em> for <em>worst case</em>: full has the best median (0.33) but is bimodal — 1 of 6 runs ran away to WER 1.21 (P1's intrinsic long-form instability); every windowed arm has far lower variance and <b>never runs away</b>. So the real choice is "full: usually-best, occasionally-catastrophic" vs "W1024: consistently-mediocre, never-catastrophic, +1.9× throughput."
+  </div>
+  <div class="stoploss"><b>Structural limit (the honest edge of the moat)</b>
+  Eviction fires only when <span class="math">gen &gt; sink + window</span> — the long-form regime, which is exactly where VoxCPM is intrinsically degraded (even full is median 0.33 there). The quality-<em>neutral</em> regime is short-form (P1 H1: ΔWER ≈ 0), but short-form doesn't generate enough to evict. <b>In VoxCPM the memory win and the quality-neutral regime do not overlap.</b> Also: flash-attn forces <code>block_size % 256</code>, so the window can't be finer than one 256-patch (~20 s) block — W64/W128/W256 are identical.
   </div>
   </div>
 </section>
@@ -351,14 +356,15 @@
 
   <div class="scrollx">
   <table>
-    <tr><th style="width:52%">Config (single 5-min stream, nanovllm-voxcpm)</th><th>RTF</th><th style="width:16%">verdict</th></tr>
-    <tr><td><b>uncompiled + cudagraph</b> (nanovllm default)</td><td class="num good">0.307</td><td class="good">fastest</td></tr>
-    <tr><td><b>max-autotune diffusion compile + enforce_eager</b></td><td class="num gate">0.490</td><td class="gate">slower</td></tr>
+    <tr><th style="width:52%">Config (single stream, nanovllm-voxcpm, warm cache, n=3)</th><th>RTF</th><th style="width:16%">verdict</th></tr>
+    <tr><td><b>uncompiled + cudagraph</b> (nanovllm default)</td><td class="num good">0.096</td><td class="good">fastest</td></tr>
+    <tr><td><b>compiled diffusion + cudagraph</b> (<code>enforce_eager=False</code>, warm cache)</td><td class="num gate">0.203</td><td class="gate">2× slower</td></tr>
+    <tr><td><b>compiled diffusion + <code>enforce_eager</code></b> (cudagraphs off)</td><td class="num gate">0.490</td><td class="gate">slowest</td></tr>
   </table>
   </div>
 
   <div class="col">
-  <p>Two problems compound. First, <code>max-autotune-no-cudagraphs</code> on the diffusion head <b>conflicts with nanovllm's own cudagraph capture</b> (<code>cudaErrorStreamCaptureInvalidated</code>), forcing <code>enforce_eager=True</code>. Second — and this is the real cost — that flag <b>disables the backbone cudagraphs</b>, whose launch-overhead reduction matters more on this stack than the diffusion compile does. So the compiled+eager config (<b>0.490</b>) is <em>slower</em> than plain uncompiled+cudagraph (<b>0.307</b>). The first-time max-autotune build under continuous-batching dynamic shapes also costs ~11 min.</p>
+  <p><b>Correction to an earlier claim.</b> The <code>cudaErrorStreamCaptureInvalidated</code> failure was a <b>cold-cache artifact</b>: with an empty inductor cache the head's first-call max-autotune runs <em>during</em> nanovllm's cudagraph capture. With a <b>warm inductor cache</b> (populated by <code>warmup_model()</code> before capture), <code>enforce_eager=False</code> <b>works</b> — compile and cudagraphs coexist. But it is still <b>2× slower</b> (0.203 vs 0.096), and the mechanism is the real lesson: nanovllm's cudagraph already captures the <em>whole</em> decode step — backbone <b>and</b> diffusion head — at 0.096. A <code>torch.compile</code>d function carries guards and <b>cannot be captured inside a cudagraph</b>, so compiling the head <b>excludes it from the graph</b> (it runs eager) → it loses the cudagraph speedup → 2× overall. The <code>enforce_eager</code> variant (0.490) is worse still because it drops the backbone graph too.</p>
 
   <div class="stoploss"><b>Takeaway</b>
   In nanovllm, <b>keep the cudagraphs (uncompiled)</b>; the diffusion compile is a win on the plain PyTorch stack, not this one. Crucially, the two levers are <b>orthogonal</b> — GistKV's KV bounding is a memory-admission change, so it composes with whichever compute path wins, and delivers the concurrency multiple regardless.</div>
@@ -367,7 +373,7 @@
   <p>The §02 measurement used a <em>deliberately</em> memory-bound 2874-block pool to isolate the admission effect. On a full <b>183 GB B200</b>, per-stream full-attention KV is only ~61 MB at 5 min, so ~200 streams need ~12 GB — <b>compute binds first</b>, not memory (the plain-stack ceiling is ≈ 200 concurrent 10-s streams @ RTF ≤ 0.3 on ~4 GB). Bounded KV is not free concurrency on an oversized GPU for short sessions; it is the lever that matters exactly where memory <em>does</em> bind:</p>
   <ul class="dev">
     <li><b>Long sessions.</b> <span class="why">Full-attention KV grows <span class="math">O(t)</span> (17→45 blocks, 5→12 min; 30-min audiobook ≈ 366 MB/stream, 60-min ≈ 732 MB), so the pool starts binding at high batch — precisely where the 2.8×-and-rising multiple pays off.</span></li>
-    <li><b>Memory-constrained GPUs.</b> <span class="why">On 24–48 GB consumer/edge cards the same pool gates concurrency at far lower stream counts, so the win shows even for short sessions. To be confirmed on RunPod.</span></li>
+    <li><b>Memory-constrained GPUs.</b> <span class="why">On 24–48 GB consumer/edge cards the same pool gates concurrency at far lower stream counts, so the 1.7–2.8× becomes the <em>operative</em> limit (you can't just add HBM). Note: this does <b>not</b> extend the win to <em>truly short</em> sessions — eviction fires only when <code>gen &gt; sink + window</code>, a length threshold; truly-short sessions never evict and are compute-bound. To be confirmed on RunPod.</span></li>
     <li><b>Paged-KV efficiency.</b> <span class="why">Bounded, uniform per-stream footprints reduce fragmentation in continuous batching exactly when load is highest.</span></li>
   </ul>
   </div>
@@ -376,19 +382,20 @@
 <!-- ================= 5 POSITIVE PAPER ================= -->
 <section id="paper">
   <div class="snum">05 · The positive paper</div>
-  <h2>GistKV is a serving recipe, and it is quality-safe</h2>
+  <h2>GistKV is a serving recipe with a measured quality/throughput trade</h2>
   <div class="col">
   <p>Pulling the three phases together, the result is a clean systems contribution — a <b>serving recipe</b>, not a new mechanism:</p>
 
   <div class="callout"><b>GistKV · high-concurrency streaming TTS serving</b>
   <ul>
-    <li><b>The recipe.</b> Bounded, quality-safe KV (sink + window) riding nanovllm's <b>existing cudagraph stack</b> — no new kernels, a five-edit patch validated by paged-KV reconstruction.</li>
-    <li><b>The win.</b> <b>1.8–2.8× more concurrent long-form streams on one B200</b>, growing with session length (1.84× at 5 min, 2.8× at 12 min, ~4× asymptote), in the same fixed block pool.</li>
-    <li><b>The safety argument.</b> The controlled <a href="p1_results.html">P1 study</a> shows the KV bounding is <b>quality-neutral short-form</b> and adds <b>no long-form drift beyond the base model</b> — which is itself unstable, a diagnostic contribution in its own right.</li>
+    <li><b>The recipe.</b> Bounded KV (sink + window) riding nanovllm's <b>existing cudagraph stack</b> — no new kernels, a five-edit patch validated by paged-KV reconstruction. Operating point <b>W1024</b> (the knee of the quality frontier; Pareto-dominates the larger W1536).</li>
+    <li><b>The win.</b> <b>1.7–2.8× more concurrent long-form streams on one B200</b> (measured up to 896 concurrent), growing with session length (1.9× at W1024/5 min, 2.8× at 12 min), in the same fixed block pool.</li>
+    <li><b>The cost, stated plainly.</b> Not free: WER degrades monotonically as the window shrinks (W1024 ≈ 0.52 median, W256 ≈ 0.82 broken). What windowing buys back is a <b>bounded worst case</b> — full attention ran away 1/6 runs (WER 1.21); windowed never does. So the trade is throughput + predictability for a worse median.</li>
+    <li><b>The structural limit.</b> Eviction only fires in the long-form regime, which is exactly where VoxCPM is intrinsically unstable; the quality-neutral short-form regime (P1 H1) never evicts. The memory win and the quality-neutral regime <b>do not overlap</b> in this model — confirmed at short/medium length (windows big enough to stay coherent don't evict; windows small enough to evict degrade).</li>
   </ul>
   </div>
 
-  <p>The honest framing is the strong one: GistKV does not claim a latency win it doesn't have, and it does not claim to <em>fix</em> long-form drift — P1 falsified that the cache causes drift. It claims exactly what it delivers: a memory-admission multiplier that lets one GPU serve more concurrent long-form sessions, with a pre-registered quality guarantee behind it. That is efficiency/systems in shape (ICASSP / NeurIPS-WS).</p>
+  <p>The honest framing is the strong one: GistKV does not claim a latency win it doesn't have, does not claim to <em>fix</em> long-form drift (P1 falsified that the cache causes it), and does not claim the quality is free. It claims exactly what it delivers: a memory-admission multiplier that lets one GPU serve <b>1.7–2.8× more concurrent long-form sessions</b> with a bounded worst case, at a measured and characterized quality cost. That is efficiency/systems in shape (ICASSP / NeurIPS-WS), with the quality frontier as the headline honesty.</p>
 
   <p>Read the ladder end to end: the <a href="p0_audit.html">P0 architecture audit</a> that localized the surgery to the two backbone KV caches, the <a href="p1_results.html">P1 sink+window study</a> that established quality-safety and falsified H2, and the <a href="index.html">original proposal</a> for the full hypothesis ladder.</p>
   </div>
