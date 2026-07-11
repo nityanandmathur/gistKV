@@ -125,9 +125,17 @@ sessions this rises to 2.8×. Uncompiled here, so this is
 the pure *memory-admission* win (compute affects RTF, not admission). The multiple
 **grows with session length** (windowed stays 11 blocks; full grows O(t)); it
 asymptotes near audio/text ratio + window (~2–4× for VoxCPM, since the pinned
-sink = the text prompt scales with audio). On a memory-constrained GPU (24–48 GB,
-to test on RunPod) the same effect gates concurrency at much lower stream counts,
-so the win shows even for short sessions.
+sink = the text prompt scales with audio).
+
+**Precise statement of where the win applies (correcting an earlier overclaim).**
+Eviction fires only once `generation > sink + window` — a **length** threshold, not a
+pool-size one. So a memory-constrained GPU (24–48 GB, to test on RunPod) does **not**
+extend the win to *truly short* sessions (those never evict → windowed = full). What a
+small GPU changes is that memory *binds at far fewer concurrent streams*, so the same
+1.7–2.8× ratio becomes the **operative** limit at much lower stream counts (you can't
+just add HBM). The win still requires medium/long sessions; it simply matters more on
+small GPUs. Truly-short-session concurrency is compute-bound and is helped by faster
+decode (cudagraphs), not by KV bounding.
 
 **Scale-up confirmation** (larger memory-bound pool ≈ 6283 blocks,
 `gpu_memory_utilization` 0.15; N=1000 long streams; both pools saturated):

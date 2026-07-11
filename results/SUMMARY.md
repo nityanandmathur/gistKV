@@ -69,15 +69,21 @@ study (H2: no *added* drift) is the safety argument.
 
 ## Open / next (for RunPod smaller GPUs)
 
-On a 183 GB B200 the block pool rarely binds for short sessions (compute binds first),
-so the memory win shows for long sessions / constrained memory. **On a 24–48 GB GPU
-the pool binds far sooner → the 1.8–2.8× (and higher) should apply even to short
-sessions.** That's the clean next measurement once the RunPod key is available.
+On a 183 GB B200 the block pool rarely binds for short sessions (compute binds first).
+The memory win applies to **medium/long sessions that actually evict** (`gen > sink +
+window`) — a length threshold, not a pool-size one. **On a 24–48 GB GPU the pool binds
+at far fewer concurrent streams, so the same 1.7–2.8× becomes the operative limit at
+much lower stream counts** (you can't just add HBM) — that's the clean RunPod
+measurement. It does NOT extend the win to *truly short* sessions, which never evict
+(those are compute-bound and helped by cudagraphs, not KV bounding). A further open
+item: test the quality/window frontier at *medium* (1–2 min) lengths — the frontier
+above is at 4.3 min (the intrinsically-degraded regime); the tradeoff may be gentler
+at medium length, though eviction also fires less there.
 
-Caveats: windowed long-form quality vs full needs repeated-run distributions (VoxCPM
-is non-deterministic — single-run WER is noisy); preemption + windowed re-prefill is
-an unhandled edge case (rare with bounded KV); the ~2–4× ceiling is VoxCPM-specific
-(text-heavy sink).
+Caveats: long-form WER is noisy and high for *all* arms (VoxCPM long-form is
+intrinsically unstable — even full is median 0.33 at 4.3 min); preemption + windowed
+re-prefill is an unhandled edge case (rare with bounded KV); the ~2–4× ceiling is
+VoxCPM-specific (text-heavy sink).
 
 ## Reproduce
 
