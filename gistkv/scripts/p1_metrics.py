@@ -7,7 +7,7 @@ stock in bf16 even with no eviction (see results/p1_smoke).
 
   CUDA_VISIBLE_DEVICES=4 python gistkv/scripts/p1_metrics.py --run results/p1_pilot
 """
-import os, sys, json, glob, argparse
+import os, sys, json, glob, argparse, re
 os.environ.setdefault("HF_HOME", "/workspace/.hf_home")
 sys.path.insert(0, "/root/gistKV")
 from gistkv.src.eval.quality_grid import run_quality_grid
@@ -48,11 +48,18 @@ def main():
             if not sub:
                 continue
             out = f"{run}/{arm}/metrics_{s}.json"
-            print(f"  grid {arm}/{s} ({len(sub)} items)...", flush=True)
-            grids[arm][s] = grid_for(sub, SR, arm, out)
+            if os.path.exists(out):  # reuse the expensive WER/spksim pass
+                grids[arm][s] = json.load(open(out))
+                print(f"  grid {arm}/{s} cached", flush=True)
+            else:
+                print(f"  grid {arm}/{s} ({len(sub)} items)...", flush=True)
+                grids[arm][s] = grid_for(sub, SR, arm, out)
 
     ref = "full"
-    hyb_arms = sorted([a for a in arms if a != ref], key=lambda a: int(a.split("W")[-1]) if "W" in a else 0)
+    def _wnum(a):
+        m = re.search(r"W(\d+)", a)
+        return int(m.group(1)) if m else 0
+    hyb_arms = sorted([a for a in arms if a != ref], key=_wnum)
     noise_ref = hyb_arms[-1] if hyb_arms else None  # largest-W hybrid = noise floor
 
     def get(arm, s, key):
