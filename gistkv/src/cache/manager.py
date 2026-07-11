@@ -43,6 +43,7 @@ class ThreeRegionCache:
         self.n_evicted = 0
         self.evict_callback = evict_callback  # P2: fold (k,v) into gist before dropping
         self.gist = None    # P2: GistState, attached externally
+        self._sink_rope_k = None  # cached RoPE of the (fixed-position) sink keys
 
     # -- introspection -------------------------------------------------------
     @property
@@ -63,12 +64,14 @@ class ThreeRegionCache:
         self.win_k = self.win_v = None
         self.n_evicted = 0
         self.gist = None
+        self._sink_rope_k = None
 
     # -- population ----------------------------------------------------------
     def set_sink(self, k: torch.Tensor, v: torch.Tensor):
         """Store the prefill KVs (pre-RoPE k, raw v) as the pinned sink."""
         self.sink_k = k.detach()
         self.sink_v = v.detach()
+        self._sink_rope_k = None  # invalidate cached rotation
 
     def append_window(self, k: torch.Tensor, v: torch.Tensor):
         """Append one step's KV (pre-RoPE k, raw v; [B,Hkv,1,d]); evict if over W."""
@@ -107,14 +110,18 @@ def region_decode_step(
     """
     cache.append_window(k, v)
     S, n = cache.S, cache.win_len
-    keys = torch.cat([cache.sink_k, cache.win_k], dim=2)  # [B,Hkv,S+n,d] pre-RoPE
-    vals = torch.cat([cache.sink_v, cache.win_v], dim=2)  # [B,Hkv,S+n,d] raw
 
-    key_pos = torch.arange(S + n, device=q.device)         # compacted positions
-    q_pos = torch.tensor([S + n - 1], device=q.device)     # query at its own slot
+    # Sink positions (0..S-1) are fixed, so rotate the sink keys once and cache it;
+    # only the window (compacted positions S..S+n-1, which slide on eviction) is
+    # rotated per step. Mathematically identical to rotating everything each step.
+    if cache._sink_rope_k is None:
+        cache._sink_rope_k = apply_rope_single(cache.sink_k, torch.arange(S, device=q.device), rope_emb)
+    win_pos = torch.arange(S, S + n, device=q.device)
+    win_r = apply_rope_single(cache.win_k, win_pos, rope_emb)
+    keys_r = torch.cat([cache._sink_rope_k, win_r], dim=2)   # [B,Hkv,S+n,d] rotated
+    vals = torch.cat([cache.sink_v, cache.win_v], dim=2)      # [B,Hkv,S+n,d] raw
 
-    keys_r = apply_rope_single(keys, key_pos, rope_emb)
-    q_r = apply_rope_single(q, q_pos, rope_emb)
+    q_r = apply_rope_single(q, torch.tensor([S + n - 1], device=q.device), rope_emb)
 
     # All cached keys are past-or-self of the single query -> plain (non-masked)
     # attention is exactly causal here. GQA handled by SDPA.
