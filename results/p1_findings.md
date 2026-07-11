@@ -64,8 +64,16 @@ pinned prompt + a bounded (~2 min) acoustic window.**
 Per the pre-registered gate: **ship P1 (absolute, W≈1536), write the negative-result
 paper, do NOT build P2.** (The gist would be "fixing" a drift the cache doesn't cause.)
 
-WER distributions (per-item, full vs W1536) confirming content quality — pending
-`longcheck_eval_full.json` / `_W1536.json`.
+**WER distributions confirm it** (controlled, same 4 items, repeated seeds):
+
+| arm | n | runaway | WER (mean ± std, max) |
+|-----|---|---------|-----------------------|
+| full attention | 8 | 50% | **0.231 ± 0.176** (max 0.54) |
+| sink+window W1536 (abs) | 12 | 33% | **0.183 ± 0.133** (max 0.51) |
+
+sink+window is **no worse than full on runaway rate *and* WER**. The bounded-memory
+config is a free lunch on this model; the residual long-form failures are VoxCPM's,
+not the cache's.
 
 ### Caveats (honest)
 - Small n (8/12 samples, 4 items, 1 speaker). Direction is clear (full ≥ hybrid

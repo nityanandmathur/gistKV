@@ -52,3 +52,21 @@ One line + reason each.
   (max err 6.7e-6) but bf16 + a long AR loop makes stock-`full` and hybrid-`W=∞`
   differ by a small waveform-level noise floor (~0.01 spksim). So the eviction
   effect is read across hybrid W values, and full-vs-largest-W estimates the floor.
+
+- **2026-07-11 — Seed-based reproducibility (EVALS/global rule #1) is not
+  achievable: VoxCPM long-form generation is non-deterministic.** Same
+  arm/seed/code gave `full` long_0000 = 336 s once and 416 s (runaway) another run
+  (CUDA-kernel non-determinism through a chaotic AR loop). Consequence: long-form
+  results are reported as **distributions over repeated seeds** (runaway rate + WER
+  mean/std), not single reproducible numbers. This is also *why* H2 needs a
+  controlled full-vs-hybrid comparison rather than one run each.
+
+- **2026-07-11 — Position mode default = `absolute`, not `compact`.** task.md
+  §positions.py suggested StreamingLLM-style compaction; measurement shows
+  compaction causes a repetition death-spiral on long-form (WER 1.45 vs 0.49).
+  Absolute-position windowing (retained keys keep true positions) is strictly
+  better and is the shipped P1 config.
+
+- **2026-07-11 — spksim (WavLM x-vector) needs a minimum segment length.** It
+  crashes on very short audio ("kernel size 5 > input 3"); longcheck_eval guards it
+  (→ NaN). The shared `spksim.py` should apply the same guard for the final grid.
