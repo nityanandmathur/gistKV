@@ -1,0 +1,46 @@
+# GistKV in nanovllm-voxcpm — bounded-KV serving results (B200)
+
+Real serving stack: nanovllm-voxcpm (paged KV blocks + continuous batching +
+flash-attn), VoxCPM-0.5B (v1), block_size 256. GistKV = sink (pinned prompt
+blocks) + sliding window (last W patches), middle blocks freed to the pool.
+Compile of the diffusion head + VAE (max-autotune) is the user's setup to remove
+the compute bottleneck; `inference_timesteps` fixed at 10; the LLM/KV cache is the
+only thing GistKV touches.
+
+## Per-stream KV footprint (the core win)
+
+One 5-min stream, VoxCPM-0.5B, block_size 256 (measured via GISTKV_LOG_BLOCKS):
+
+| arm | peak KV blocks / stream | note |
+|-----|-------------------------|------|
+| full attention | **17** (at ~3160 patches) | grows O(t) with generation |
+| sink+window W1536 | **11** | bounded — stays 11 for ANY length |
+
+The full arm grows with length; the windowed arm is **capped at sink+W blocks
+forever** (it generated *longer* — 400 s vs 252 s — yet used fewer blocks). So the
+concurrency multiplier = full_blocks(len)/windowed_blocks, which **grows with
+session length**: ~1.5× at 5 min, ~2–3× at 15–20 min, unbounded as t→∞.
+
+For VoxCPM the win is bounded at short lengths because the **sink = the text
+prompt, which scales with audio length** (~5 blocks of text for a 5-min item);
+the window replaces the O(t) audio with a fixed 6 blocks. A model with a small
+fixed prompt would get the full O(t)→O(1) reduction.
+
+## Max concurrency = pool_blocks / blocks_per_stream
+
+nanovllm pre-allocates a fixed block pool (`gpu_memory_utilization`). Concurrency
+is `min(compute_ceiling, pool_blocks / blocks_per_stream)`. Bounded KV shrinks the
+denominator → more streams fit whenever the pool binds (long sessions, or
+memory-constrained GPUs — the latter to be confirmed on RunPod).
+
+Direct peak-concurrent-streams measurement (pool-limited): _pending
+`peakconc_*.log`._
+
+## Compile note (max-autotune + a cudagraph serving stack)
+
+`torch.compile(max-autotune-no-cudagraphs)` on the diffusion head conflicts with
+nanovllm's own cudagraph capture (`enforce_eager=False`) →
+`cudaErrorStreamCaptureInvalidated`. Fix: `enforce_eager=True` (disable nanovllm
+cudagraphs; the compiled diffusion head still carries the speedup). First-time
+max-autotune compile with the continuous-batching dynamic shapes is expensive
+(warming into a persistent inductor cache).
