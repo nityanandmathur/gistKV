@@ -1,0 +1,76 @@
+diff --git a/src/voxcpm/model/voxcpm.py b/src/voxcpm/model/voxcpm.py
+index 20fc15b..7f01ac7 100644
+--- a/src/voxcpm/model/voxcpm.py
++++ b/src/voxcpm/model/voxcpm.py
+@@ -226,27 +226,55 @@ class VoxCPMModel(nn.Module):
+                 if isinstance(module, nn.Linear):
+                     setattr(self, attr_name, LoRALinear(base=module, **lora_kwargs))
+ 
+-    def optimize(self, disable: bool = False):
++    def optimize(self, disable: bool = False, compile_lm: bool = True):
++        """torch.compile the hot paths.
++
++        The decode step is diffusion-head-bound, so the big lever is the local DiT
++        (``feat_decoder`` / its ``estimator``) and the audio VAE. Those get
++        ``max-autotune-no-cudagraphs`` (fullgraph). The backbone LMs + local
++        encoder keep ``reduce-overhead`` and can be skipped (``compile_lm=False``)
++        when a custom decode-step (e.g. GistKV's three-region cache) is patched in.
++        """
+         if disable:
+             return self
++        if self.device != "cuda":
++            print("Warning: torch.compile disabled - not on CUDA", file=sys.stderr)
++            return self
+         try:
+-            if self.device != "cuda":
+-                raise ValueError("VoxCPMModel can only be optimized on CUDA device")
++            import triton  # noqa: F401
++        except ImportError:
++            print("Warning: torch.compile disabled - triton not installed", file=sys.stderr)
++            return self
++
++        def _try(name, fn):
+             try:
+-                import triton  # noqa: F401
+-            except ImportError:
+-                raise ValueError("triton is not installed")
+-            self.base_lm.forward_step = torch.compile(self.base_lm.forward_step, mode="reduce-overhead", fullgraph=True)
+-            self.residual_lm.forward_step = torch.compile(
+-                self.residual_lm.forward_step, mode="reduce-overhead", fullgraph=True
+-            )
++                fn()
++            except Exception as e:
++                print(f"Warning: torch.compile({name}) failed - {e}", file=sys.stderr)
++
++        if compile_lm:
++            _try("base_lm.forward_step", lambda: setattr(
++                self.base_lm, "forward_step",
++                torch.compile(self.base_lm.forward_step, mode="reduce-overhead", fullgraph=True)))
++            _try("residual_lm.forward_step", lambda: setattr(
++                self.residual_lm, "forward_step",
++                torch.compile(self.residual_lm.forward_step, mode="reduce-overhead", fullgraph=True)))
+             self._feat_encoder_raw = self.feat_encoder
+-            self.feat_encoder = torch.compile(self.feat_encoder, mode="reduce-overhead", fullgraph=True)
+-            self.feat_decoder.estimator = torch.compile(
+-                self.feat_decoder.estimator, mode="reduce-overhead", fullgraph=True
+-            )
+-        except Exception as e:
+-            print(f"Warning: torch.compile disabled - {e}", file=sys.stderr)
++            _try("feat_encoder", lambda: setattr(
++                self, "feat_encoder",
++                torch.compile(self.feat_encoder, mode="reduce-overhead", fullgraph=True)))
++
++        # Decode hot path: local diffusion head + VAE (max-autotune).
++        MODE = "max-autotune-no-cudagraphs"
++        _try("feat_decoder.estimator", lambda: setattr(
++            self.feat_decoder, "estimator",
++            torch.compile(self.feat_decoder.estimator, mode=MODE, fullgraph=True)))
++        _try("feat_decoder", lambda: setattr(
++            self, "feat_decoder",
++            torch.compile(self.feat_decoder, mode=MODE, fullgraph=True)))
++        _try("audio_vae", lambda: setattr(
++            self, "audio_vae",
++            torch.compile(self.audio_vae, mode=MODE, fullgraph=True)))
+         return self
+ 
+     def forward(
