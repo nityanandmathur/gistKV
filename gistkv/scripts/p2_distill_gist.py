@@ -60,6 +60,9 @@ def main():
     ap.add_argument("--accum", type=int, default=4)
     ap.add_argument("--noise", type=float, default=0.0)
     ap.add_argument("--gate_only", type=int, default=0)
+    ap.add_argument("--train_manifest", default="ltrain")
+    ap.add_argument("--val_manifest", default="lval")
+    ap.add_argument("--init", default="")
     ap.add_argument("--out", default=f"{DATA}/gist_W256.pt")
     args = ap.parse_args()
 
@@ -71,16 +74,21 @@ def main():
     if args.gate_only:
         for n, p in m.named_parameters():
             if "lora" in n: p.requires_grad_(False)        # freeze LoRA only (stays 0); keep gate trainable
+    gate = gist_gate_params(m.base_lm, m.residual_lm)
+    if args.init and os.path.exists(args.init):
+        ck = torch.load(args.init, map_location="cuda")
+        m.load_state_dict({k: v.to(next(m.parameters()).dtype) for k, v in ck["lora"].items()}, strict=False)
+        for g, sv in zip(gate, ck["gate"]): g.data.copy_(sv.to(g.device, g.dtype))
+        print(f"[gist] warm-started from {args.init}", flush=True)
     sr = m.audio_vae.sample_rate
 
-    train_ds = prep(f"{DATA}/ltrain.jsonl", m.text_tokenizer, sr)
-    val_ds = prep(f"{DATA}/lval.jsonl", m.text_tokenizer, sr)
+    train_ds = prep(f"{DATA}/{args.train_manifest}.jsonl", m.text_tokenizer, sr)
+    val_ds = prep(f"{DATA}/{args.val_manifest}.jsonl", m.text_tokenizer, sr)
     bp = BatchProcessor(config=m.config, audio_vae=m.audio_vae, dataset_cnt=1, device="cuda")
     col = HFVoxCPMDataset.collate_fn
     tl = DataLoader(HFVoxCPMDataset(train_ds), batch_size=1, shuffle=True, collate_fn=col, drop_last=True)
     vl = DataLoader(HFVoxCPMDataset(val_ds), batch_size=1, shuffle=False, collate_fn=col)
 
-    gate = gist_gate_params(m.base_lm, m.residual_lm)
     params = gate + [p for p in m.parameters() if p.requires_grad]
     print(f"[gist] noise={args.noise}", flush=True)
     print(f"[gist] gate params={sum(p.numel() for p in gate)/1e3:.0f}K + LoRA={sum(p.numel() for p in m.parameters() if p.requires_grad)/1e6:.2f}M", flush=True)
