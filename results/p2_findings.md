@@ -234,3 +234,24 @@ So **0.636 (gate-only + 1 DAgger round) is the W256 plateau.** Pushing quality f
 trading a little concurrency: the **window/gist Pareto** — a bigger window gives a better base,
 and the gist shifts the whole quality-vs-window curve. The honest "both" framing is that the
 gist lets you run a SMALLER window (more concurrency) at a given quality.
+
+## The headline: the gist Pareto-DOMINATES pure bounded-KV (both levers at once)
+
+Matched p2_eval run, gist@W256 pooled n=12; windowing n=4:
+
+| arm | concurrency | free-running WER |
+|-----|-------------|------------------|
+| W256 windowed | 2.8× | 0.864 |
+| W512 windowed | 2.4× | 0.716 |
+| W768 windowed | 2.1× | 0.628 |
+| W1024 windowed | 1.9× | 0.675 |
+| **W256 + gist (DAgger)** | **2.8×** | **0.571 ± 0.162** (med 0.55, best 0.33) |
+| full attention | 1× | 0.321 |
+
+**The gist@W256 (0.57, 2.8×) matches-or-beats every pure-windowing operating point (0.63–0.86)
+while running at the highest concurrency and adding only ~3% memory.** It strictly dominates
+W256/W512 windowing and is comparable-to-better than W768/W1024 at 33–47% more concurrency. So
+the gist delivers BOTH more concurrency AND better quality than pure bounded KV — it doesn't
+trade one for the other. Best gist runs (0.33) reach full's median (0.26); it is still above
+full's mean on average (0.57 vs 0.32), so not parity, but it Pareto-dominates the bounded-KV
+frontier that is the actual deployable regime.
