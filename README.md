@@ -28,14 +28,17 @@ Higher-rank LoRA can't (the info isn't in the window at any rank); the **gist** 
 evicted KV into a fixed-size query-readable state `S = Σ γᵗ·kvᵀ`, read via `qᵀS` — can.
 The chain, all validated: the gist recovers the evicted conditioning near-perfectly and
 **generalizes** to held-out long-form (relMSE 0.0001); the **O(1) decode is exact**
-(equivalence 1e-4); free-running failure was **over-reliance** (co-adaptation → drift
-amplification, WER 0.99), fixed by reading the gist as a **bounded correction** (gate-only)
-and **DAgger-training on the model's own generations**. Result (n≥4, W256 = 2.8×
-concurrency): free-running WER **0.86 (pure windowing) → 0.64 (gist)**, closing **~42%** of
-the gap to full attention (0.32), stably, with best runs reaching full's range. **O(1)-KV
-streaming TTS** — constant per-stream memory at any duration — with the gist buying back
-most of the quality pure bounded-KV loses. Not yet at parity (0.64 vs 0.32); more DAgger
-rounds + data are the path. Full arc in `results/p2_findings.md`, `docs/p2_gist.html`.
+(equivalence 1e-4; the gist state is only **0.80 MB/stream, +3% memory**); free-running
+failure was **over-reliance** (co-adaptation → drift amplification, WER 0.99), fixed by
+reading the gist as a **bounded correction** (gate-only) + **DAgger** on the model's own
+generations. **Headline (matched, gist pooled n=12): the gist Pareto-DOMINATES pure
+bounded-KV.** At W256 (2.8× concurrency) the gist scores **WER 0.57**, matching-or-beating
+every pure-windowing operating point — W256 0.86, W512 0.72, W768 0.63, W1024 0.68 — while
+running at the *highest* concurrency and adding only 3% memory. So the gist delivers **both
+more concurrency and better quality** than pure bounded KV (≈1.3× more concurrency at equal
+quality, or strictly better quality at the same footprint); best runs (0.33) reach full's
+median. Not yet at full's mean (0.57 vs 0.32) — parity is future work — but it dominates the
+deployable bounded-KV regime. Full arc in `results/p2_findings.md`, `docs/p2_gist.html`.
 
 ## Contents
 

@@ -60,10 +60,13 @@ proved the evicted KV holds *recoverable* information (grows with eviction depth
 closure generalizes to held-out long-form (relMSE 0.0001) and the **O(1) decode is exact**
 (equivalence 1e-4). Free-running failure was **over-reliance** (co-adaptation amplifies drift,
 WER 0.99); fixed by a **bounded-correction** read (gate-only) + **DAgger** on the model's own
-generations. Confirmed (n≥4, W256 = 2.8×): free-running WER **0.86 (windowed) → 0.64 (gist)**,
-closing **~42%** of the gap to full (0.32), stably. Partial — not parity (0.64 vs 0.32) — but a
-real end-to-end demonstration that **bounded O(1)-KV recovers global context and improves
-quality** over pure windowing. Path to parity: more DAgger rounds (trend is monotonic) + data.
+generations. **Headline (matched, gist pooled n=12): the gist Pareto-DOMINATES pure bounded-KV.**
+At W256 (2.8× concurrency, +3% memory) the gist scores **WER 0.57**, matching-or-beating every
+pure-windowing point (W256 0.86 / W512 0.72 / W768 0.63 / W1024 0.68) at the *highest* concurrency
+— so **both more concurrency and better quality** than pure bounded KV (≈1.3× more concurrency at
+equal quality). Best runs (0.33) reach full's median; not yet full's mean (0.57 vs 0.32) — parity
+is future work — but it dominates the deployable bounded-KV regime. Checkpoints on private HF
+`nityanandmathur/gistkv-checkpoints`.
 
 ## Headline
 
