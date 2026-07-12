@@ -1,13 +1,15 @@
 """P2 rung2 — the gist: fold evicted KV into a compact, query-readable state so the
-deep-eviction conditioning gap (relMSE 0.14 at the tail, results/p2_findings.md) closes.
+deep-eviction conditioning gap closes. Two read mechanisms (GISTKV_MODE):
 
-Student attention at audio position i = exact softmax over [sink + last-W window]
-  PLUS a MULTI-TIMESCALE linear-attention readout over the EVICTED audio: for each decay
-  rate γ_k in GAMMAS, gist_k = φ(q_i)ᵀ S_k / (φ(q_i)ᵀ z_k), S_k = Σ γ_k^(i-j) φ(k_j) v_jᵀ.
-  combined:  out_i = window_out_i + Σ_k gate_k ⊙ gist_k
-Multiple γ (e.g. 1.0, 0.98, 0.9) let the fixed-size state capture history at several depths
-— more capacity, still O(1) and still a BOUNDED CORRECTION (gates init 0, no over-reliance).
-GAMMAS defaults to [1.0] (the single-timescale design); set GISTKV_GAMMAS="1.0,0.98,0.9".
+- "linear" (default): multi-timescale linear-attention state S_k = Σ γ_k^(i-j) φ(k)vᵀ,
+  read via φ(q)ᵀS_k. Cheap and O(1) but φ=elu+1 is a lossy softmax approximation → plateaus.
+- "landmark": N learned per-head pooling queries P softmax-pool the evicted KV into N
+  landmark (key,value) pairs (actual content, softmax-pooled — faithful); the current query
+  reads the N landmarks via EXACT softmax. Fixed N → O(1); more faithful than linear.
+
+Both combine with the exact window via a per-head gate initialized to 0 → the student starts
+identical to the windowed baseline and learns the gist as a BOUNDED CORRECTION (no over-reliance).
+Env: GISTKV_MODE=linear|landmark, GISTKV_GAMMAS="1.0,0.98,0.9" (linear), GISTKV_NLAND=8 (landmark).
 """
 import os
 import types
@@ -17,15 +19,16 @@ import torch.nn.functional as F
 
 from voxcpm.modules.minicpm4.model import apply_rotary_pos_emb
 
+MODE = os.environ.get("GISTKV_MODE", "linear")
 GAMMAS = [float(g) for g in os.environ.get("GISTKV_GAMMAS", "1.0").split(",")]
+NLAND = int(os.environ.get("GISTKV_NLAND", "8"))
 
 
 def _phi(x):
-    return F.elu(x) + 1.0                      # positive feature map for linear attention
+    return F.elu(x) + 1.0
 
 
 def _gist_attn_forward(self, hidden_states, position_emb, is_causal):
-    """Attention with an optional multi-timescale evicted-KV gist."""
     bsz, q_len, _ = hidden_states.size()
     H, Hkv, d = self.num_heads, self.num_key_value_heads, self.head_dim
     q = self.q_proj(hidden_states).view(bsz, q_len, H, d).transpose(1, 2)
@@ -45,52 +48,79 @@ def _gist_attn_forward(self, hidden_states, position_emb, is_causal):
         out = out.transpose(1, 2).contiguous().reshape(bsz, q_len, H * d)
         return self.o_proj(out), (k, v)
 
-    # ---- gist student: exact window softmax + multi-timescale linear gist over evicted ----
     rep = H // Hkv
     kx = k.repeat_interleave(rep, dim=1)       # [B,H,T,d]
     vx = v.repeat_interleave(rep, dim=1)
     out_win = F.scaled_dot_product_attention(q, kx, vx, attn_mask=self._gist_win_mask)  # [B,H,T,d]
+    T = q_len
 
-    qf, kf = _phi(q), _phi(kx)                                # [B,H,T,d]
-    A = torch.einsum("bhid,bhjd->bhij", qf, kf)               # affinity [B,H,T,T]
-    decays = self._gist_decay_mask                            # [K,1,T,T] (γ_k^(i-j) over evicted)
-    gate = self.gist_gate                                     # [K,H,d]
-    out = out_win
-    for kk in range(decays.size(0)):
-        Ak = A * decays[kk]                                   # [B,H,T,T]
-        num = torch.einsum("bhij,bhjd->bhid", Ak, vx)         # [B,H,T,d]
-        den = Ak.sum(-1, keepdim=True).clamp(min=1e-6)
-        out = out + gate[kk].view(1, H, 1, d) * (num / den)
+    if MODE == "landmark":
+        # N learned pooling queries softmax-pool the evicted KV into N landmark (k,v) pairs
+        # PER POSITION, computed as N causal attentions via memory-efficient SDPA (no [T,T]).
+        ev = self._gist_decay_mask.bool()                        # [1,1,T,T] key j evicted for query i
+        P = self.land_P                                          # [H,N,d]
+        # landmark queries tiled over positions -> [B, H*N, T, d]; keys/values repeated per landmark
+        Ql = P.reshape(1, H * NLAND, 1, d).expand(bsz, H * NLAND, T, d)
+        Kr = kx.repeat_interleave(NLAND, dim=1)                  # [B,H*N,T,d]
+        Vr = vx.repeat_interleave(NLAND, dim=1)
+        # broadcastable [1,1,T,T] mask -> SDPA mem-efficient backend (no O(T^2) materialization)
+        Lv = F.scaled_dot_product_attention(Ql, Kr, Vr, attn_mask=ev)   # [B,H*N,T,d] pooled values
+        Lk = F.scaled_dot_product_attention(Ql, Kr, Kr, attn_mask=ev)   # pooled keys
+        Lv = torch.nan_to_num(Lv, 0.0).view(bsz, H, NLAND, T, d)       # early rows (no evicted) -> 0
+        Lk = torch.nan_to_num(Lk, 0.0).view(bsz, H, NLAND, T, d)
+        ql = torch.einsum("bhid,bhnid->bhin", q, Lk) / (d ** 0.5)      # [B,H,T,N] query reads landmarks
+        w = ql.softmax(-1)
+        gout = torch.einsum("bhin,bhnid->bhid", w, Lv)                # [B,H,T,d]
+        gout = gout * ev.any(-1).view(1, 1, T, 1).float()             # zero where nothing evicted yet
+        out = out_win + self.gist_gate.view(1, H, 1, d) * gout
+    else:
+        qf, kf = _phi(q), _phi(kx)
+        A = torch.einsum("bhid,bhjd->bhij", qf, kf)
+        decays = self._gist_decay_mask                           # [K,1,T,T]
+        gate = self.gist_gate                                    # [K,H,d]
+        out = out_win
+        for kk in range(decays.size(0)):
+            Ak = A * decays[kk]
+            num = torch.einsum("bhij,bhjd->bhid", Ak, vx)
+            den = Ak.sum(-1, keepdim=True).clamp(min=1e-6)
+            out = out + gate[kk].view(1, H, 1, d) * (num / den)
     out = out.transpose(1, 2).contiguous().reshape(bsz, q_len, H * d)
     return self.o_proj(out), (k, v)
 
 
 def build_gist_masks(text_mask, window, gamma=None):
-    """Returns (win_mask [B,1,L,L] bool, decays [K,1,L,L] with γ_k^(i-j) over evicted audio
-    keys for each γ_k in GAMMAS). `gamma` is ignored (kept for signature compat)."""
+    """win_mask [B,1,L,L]; and either (linear) decays [K,1,L,L] = γ_k^(i-j) over evicted,
+    or (landmark) the evicted bool mask [1,1,L,L]."""
     B, L = text_mask.shape
     dev = text_mask.device
     idx = torch.arange(L, device=dev)
     causal = idx.view(L, 1) >= idx.view(1, L)
     recent = idx.view(1, L) > (idx.view(L, 1) - window)
     sink = text_mask.bool().view(B, 1, L)
-    win = (causal.view(1, L, L) & (recent.view(1, L, L) | sink)).unsqueeze(1)      # [B,1,L,L]
+    win = (causal.view(1, L, L) & (recent.view(1, L, L) | sink)).unsqueeze(1)
     audio = (~text_mask.bool())[0].view(1, L)
-    evicted = (causal & (idx.view(1, L) <= (idx.view(L, 1) - window)) & audio).float()
+    ev = (causal & (idx.view(1, L) <= (idx.view(L, 1) - window)) & audio)          # [L,L] bool
+    if MODE == "landmark":
+        return win, ev.view(1, 1, L, L)
     dist = (idx.view(L, 1) - idx.view(1, L)).clamp(min=0).float()
-    decays = torch.stack([(g ** dist) * evicted for g in GAMMAS])                  # [K,L,L]
+    decays = torch.stack([(g ** dist) * ev.float() for g in GAMMAS])
     return win, decays.view(len(GAMMAS), 1, L, L)
 
 
 def install_gist_attn(*backbones, head_dim=None):
-    """Patch attention + attach a [K,H,d] gate (init 0, K=len(GAMMAS))."""
     K = len(GAMMAS)
     for lm in backbones:
         for layer in lm.layers:
             attn = layer.self_attn
             hd = head_dim or attn.head_dim
-            if not hasattr(attn, "gist_gate") or attn.gist_gate.shape[0] != K:
-                attn.gist_gate = nn.Parameter(torch.zeros(K, attn.num_heads, hd, device=next(attn.parameters()).device))
+            dev = next(attn.parameters()).device
+            if MODE == "landmark":
+                if not hasattr(attn, "land_P"):
+                    attn.land_P = nn.Parameter(0.02 * torch.randn(attn.num_heads, NLAND, hd, device=dev))
+                    attn.gist_gate = nn.Parameter(torch.zeros(attn.num_heads, hd, device=dev))
+            else:
+                if not hasattr(attn, "gist_gate") or attn.gist_gate.dim() != 3 or attn.gist_gate.shape[0] != K:
+                    attn.gist_gate = nn.Parameter(torch.zeros(K, attn.num_heads, hd, device=dev))
             attn._gist_enabled = False
             attn._train_mask = None
             attn.forward = types.MethodType(_gist_attn_forward, attn)
@@ -109,4 +139,11 @@ def set_gist(enabled, win_mask=None, decay_mask=None, *backbones):
 
 
 def gist_gate_params(*backbones):
-    return [layer.self_attn.gist_gate for lm in backbones for layer in lm.layers]
+    ps = []
+    for lm in backbones:
+        for layer in lm.layers:
+            attn = layer.self_attn
+            ps.append(attn.gist_gate)
+            if MODE == "landmark":
+                ps.append(attn.land_P)
+    return ps
