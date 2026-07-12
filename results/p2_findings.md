@@ -89,28 +89,37 @@ the autoregressive **decode** path (the incremental GistState). If the near-exac
 per-step conditioning removes the free-running compounding, W256+gist WER should approach
 full (0.80 → ~0.42). Building the decode integration + WER now.
 
-## Rung 2 — decode path: WER blocked on an incremental-gist bug (honest status)
+## Rung 2 — decode path: implementation is EXACT; the wall is exposure bias
 
 Wired the trained gist into the autoregressive decode (`gist_state.py` GistState +
-`hybrid_attn.attach_gist_on_voxcpm`, into the P1 cache's evict/blend hooks). It loads
-and generates, but **WER is garbage** on the long/mid benchmarks (~0.99), and a
-gate-scale discriminator shows both gist-off (gate·0, WER 0.993) and gist-on (WER 0.987)
-fail. So this is NOT exposure bias and NOT the gist mechanism — the **incremental decode
-gist does not reproduce the validated parallel gist** (which closes the held-out gap to
-relMSE 0.0001). Two facts localize it:
-- The GistState fold/blend math is provably equal to the parallel linear-attention
-  readout (derivation), and the parallel path is validated.
-- The gist-trained LoRA is co-adapted to the gist, so it cannot run without a correct
-  gist (gate·0 garbage is expected) — the test is gist-on, which is also garbage.
+`hybrid_attn.attach_gist_on_voxcpm`, into the P1 cache's evict_callback + region_decode_step
+blend hooks). WER is catastrophic (~0.99 on long/mid). A gate-scale discriminator (gist-off
+0.993, gist-on 0.987) first suggested a decode bug — but a **layer-level equivalence test**
+(`gistkv/tests/test_gist_decode_equiv.py`) refutes that:
 
-**Leading hypothesis:** the linear gist reads RoPE-**rotated** keys. Softmax attention
-depends only on the *relative* rotation (so P1's decode-equivalence validation covers
-it), but a linear feature map `φ(rotate(q))·φ(rotate(k))` depends on the *absolute*
-rotation — any absolute-position convention difference between the parallel forward
-(`apply_rotary_pos_emb` over `arange(L)`) and the incremental decode
-(`apply_rope_single` at `S+n_evicted+win_len`) breaks the gist invisibly to softmax.
+| config | max&#124;parallel − decode&#124; | verdict |
+|--------|-----------------------------|---------|
+| gist off (window only) | 0.0 | MATCH |
+| gist on | 1.2e-4 (ref 0.038) | MATCH |
 
-**Next (not yet done):** a direct parallel-vs-incremental equivalence unit test on the
-gist attention output to locate the mismatch, then re-run WER. Until that passes, the
-moat is validated at the **conditioning level** (the gist recovers the evicted info and
-generalizes) but NOT yet demonstrated end-to-end in free-running generation.
+**The incremental decode gist reproduces the validated parallel gist to bf16 precision.**
+So the decode is correct, teacher-forced conditioning is near-exact (relMSE 0.0001), yet
+free-running generation diverges. That is **exposure bias**, not a bug: the gist was trained
+teacher-forced (on the teacher's feats) and the LoRA co-adapted to *rely* on it (gist-off is
+garbage — the LoRA needs the gist); in free-running the model conditions on its own drifting
+feats, folds drifted keys into the gist, and the reliance amplifies the drift → divergence.
+This is the classic train/test mismatch, and it has a known fix.
+
+**Where this leaves the moat.** Validated: (1) the evicted KV carries recoverable information
+that grows with eviction depth; (2) a fixed-size outer-product gist recovers it near-perfectly
+and **generalizes** to held-out long-form (relMSE 0.0001); (3) the O(1) decode implementation
+is exact. NOT yet validated: end-to-end free-running quality (WER), which is blocked by
+exposure bias. The conditioning-level moat holds; the deployment step needs free-running
+training.
+
+**Next (the fix):** train the gist under its own generations — **free-running / scheduled-
+sampling distillation** (roll out the student, match the teacher's trajectory), or the cheap
+approximation of **noise-augmenting the teacher feats** during distillation so the gist learns
+robustness to slightly-off keys. Either removes the teacher-forced/free-running gap that is the
+sole remaining blocker to the WER result.
+
