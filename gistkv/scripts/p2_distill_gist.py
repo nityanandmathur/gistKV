@@ -59,6 +59,7 @@ def main():
     ap.add_argument("--lr", type=float, default=5e-4)
     ap.add_argument("--accum", type=int, default=4)
     ap.add_argument("--noise", type=float, default=0.0)
+    ap.add_argument("--gate_only", type=int, default=0)
     ap.add_argument("--out", default=f"{DATA}/gist_W256.pt")
     args = ap.parse_args()
 
@@ -67,6 +68,9 @@ def main():
                       target_modules_lm=["q_proj", "k_proj", "v_proj", "o_proj"], r=16, alpha=32, dropout=0.0)
     m = VoxCPMModel.from_local(path, optimize=False, training=True, lora_config=lora, device="cuda").to("cuda")
     m.train(); install_gist_attn(m.base_lm, m.residual_lm)
+    if args.gate_only:
+        for n, p in m.named_parameters():
+            if "lora" in n: p.requires_grad_(False)        # freeze LoRA only (stays 0); keep gate trainable
     sr = m.audio_vae.sample_rate
 
     train_ds = prep(f"{DATA}/ltrain.jsonl", m.text_tokenizer, sr)

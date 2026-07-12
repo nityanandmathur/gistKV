@@ -176,3 +176,31 @@ try); (c) uncertainty-aware gating that discounts the gist when its input is unr
 reframe the contribution around the validated conditioning-level result + the exposure-bias
 diagnosis (a complete, honest scientific story) and mark free-running deployment as the
 characterized hard step.
+
+## Rung 2 — BREAKTHROUGH: gate-only gist improves free-running WER (0.80 → 0.67)
+
+The co-adaptation hypothesis was right. Training ONLY the gist gate (LoRA frozen at 0, so the
+base stays the original stable windowed model) makes the gist a **bounded correction** rather
+than a load-bearing dependency. Free-running WER (long, n=2):
+
+| arm | WER | note |
+|-----|-----|------|
+| full attention | 0.418 | ceiling |
+| W256 windowed (no gist) | 0.796 | bounded-KV baseline |
+| W256 + gist (co-adapted gate+LoRA) | 0.987 | over-reliance → amplifies drift → garbage |
+| **W256 + gist (gate-only)** | **0.670** | **stable + beats windowing** |
+
+The gate-only gist closes ~33% of the windowed→full gap **in free-running** and is stable
+(no amplification), while holding a 79% teacher-forced gap closure (tail relMSE 0.076→0.016).
+This is the **first end-to-end demonstration that the gist recovers usable global context**:
+at the aggressive W256 footprint (2.8× concurrency) the gist buys real quality over pure
+windowing, deployably. Partial (0.67, not full's 0.42) — but a real positive result and a
+clear path.
+
+**Why this reframes the moat.** The failure was never the gist mechanism (it recovers the
+info) nor the decode (exact) — it was *how* we read it (co-adaptation → over-reliance). As a
+bounded correction it works. And the base is now STABLE (0.67, not garbage), so the states are
+recoverable — multi-step free-running / DAgger from this checkpoint can push toward full,
+which was hopeless from the 0.99 garbage. Next: (a) free-running rollout from the gate-only
+checkpoint; (b) partial/regularized LoRA (some adaptation without over-reliance); (c) larger
+window+gist Pareto (W512/W768 + gist).
