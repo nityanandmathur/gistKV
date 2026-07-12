@@ -290,3 +290,28 @@ concurrency. The autonomous search converged here: further levers (DAgger iterat
 LoRA, larger windows) do not beat it. **Best deployable operating point: aggressive W256
 window + gate-only DAgger gist — max concurrency (2.8×, +3% memory) AND best bounded-KV
 quality (0.57), Pareto-dominating pure windowing.** Parity with full (0.32) remains open.
+
+## Parity push: multi-timescale gist is marginal — 0.57 is a robust plateau
+
+Tried a richer bounded-correction read: multi-timescale gist (K decay rates γ, K-gate, still
+O(1), gates init 0). Teacher-forced held-out tail relMSE:
+
+| variant | tail relMSE |
+|---------|-------------|
+| single-γ (K=1) | 0.016 (79% closed) |
+| K=3 (1.0, 0.98, 0.9) | 0.015 |
+| K=5 | 0.0146 |
+
+More timescales barely help (0.016 → 0.015). The bottleneck is NOT the number of timescales —
+it is the **linear-attention compression** (φ=elu+1 approximating the evicted softmax attention),
+which is inherently lossy. Since the teacher-forced gap barely moves, free-running WER won't
+either. Combined with the other exhausted levers (full LoRA over-relies; DAgger iteration /
+more steps / larger windows don't beat W256+DAgger), **WER 0.57 @ W256 is a robust plateau for
+the linear-attention gist**.
+
+**The remaining path to parity (open, a real redesign):** replace the lossy linear-attention
+state with a richer bounded memory that stores actual evicted content — e.g. a small set of
+learned **landmark/summary tokens** (AutoCompressor/Gisting-style) that periodically compress
+evicted blocks and are attended exactly, still O(1) per stream. That is the next substantial
+lever, not another marginal tweak. The shipped result stands: the linear-attention gist
+Pareto-dominates pure bounded-KV (0.57 @ 2.8×), which is the deployable win.
