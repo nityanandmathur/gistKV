@@ -17,14 +17,18 @@ def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--shard", type=int, default=0)
     ap.add_argument("--nshards", type=int, default=1)
+    ap.add_argument("--texts", default="train_texts")
+    ap.add_argument("--max_len", type=int, default=4096)
     args = ap.parse_args()
 
     from voxcpm import VoxCPM
     vox = VoxCPM.from_pretrained("openbmb/VoxCPM-0.5B", load_denoiser=False, optimize=False, device="cuda")
     sr = vox.tts_model.audio_vae.sample_rate
+    _dt = next(vox.tts_model.base_lm.parameters()).dtype
+    vox.tts_model.base_lm.setup_cache(1, 4300, "cuda", _dt); vox.tts_model.residual_lm.setup_cache(1, 4300, "cuda", _dt)
 
     os.makedirs(f"{DATA}/wavs", exist_ok=True)
-    texts = [json.loads(l) for l in open(f"{DATA}/train_texts.jsonl")]
+    texts = [json.loads(l) for l in open(f"{DATA}/{args.texts}.jsonl")]
     mine = [t for i, t in enumerate(texts) if i % args.nshards == args.shard]
     out = open(f"{DATA}/manifest_shard{args.shard}.jsonl", "w")
     ok = 0
@@ -33,7 +37,7 @@ def main():
         try:
             if not os.path.exists(wpath):
                 wav = vox.generate(text=item["text"], cfg_value=2.0, inference_timesteps=10,
-                                   normalize=True, retry_badcase=True, seed=1234 + j)
+                                   normalize=True, retry_badcase=True, max_len=args.max_len, seed=1234 + j)
                 wav = np.asarray(wav, dtype=np.float32)
                 if wav.size < sr:            # <1s => generation failed; skip
                     print(f"[shard{args.shard}] SKIP short {item['id']}", flush=True); continue

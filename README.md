@@ -7,19 +7,29 @@ query-readable gist state, retrofit onto VoxCPM for high-concurrency serving.
 
 - **[results/SUMMARY.md](results/SUMMARY.md)** — the full project arc + headline in one page.
 - Findings: `results/p0_audit.md`, `results/p1_findings.md`, `results/serving_findings.md`,
-  `results/concurrency_analysis.md`, `results/DEVIATIONS.md`.
-- Docs (GitHub-Pages ready): `docs/p0_audit.html`, `docs/p1_results.html`, `docs/serving.html`.
-- Code: `gistkv/` (cache surgery, eval harness, serving benchmarks); vendored
-  VoxCPM + nanovllm-voxcpm with GistKV changes in `vendor/`. Artifacts on private
-  HF dataset `nityanandmathur/gistkv-artifacts`.
+  **`results/p2_findings.md`** (the gist), `results/concurrency_analysis.md`, `results/DEVIATIONS.md`.
+- Docs (GitHub-Pages ready): `docs/p0_audit.html`, `docs/p1_results.html`, `docs/serving.html`,
+  **`docs/p2_gist.html`**.
+- Code: `gistkv/` (cache surgery, eval harness, serving benchmarks, **`gistkv/src/train/`
+  windowed self-distillation + gist**); vendored VoxCPM + nanovllm-voxcpm with GistKV
+  changes in `vendor/`. Artifacts on private HF dataset `nityanandmathur/gistkv-artifacts`.
 
 **Headline.** P0: the diffusion head reads no KV history → surgery is backbone-only.
-P1: sink+window is short-form-neutral (H1 ✓); **H2 falsified** — long-form drift is
-an intrinsic VoxCPM instability (full attention runs away *more* than sink+window),
-not the cache, so the P2 gist was not built. Compile of the diffusion head = 7.8× on
-the plain stack (not compute-bound). P3: sink+window **KV eviction in nanovllm-voxcpm
-→ 1.84× more concurrent 5-min streams (2.8× at 12-min)** on one B200, growing with
-session length. Quality-safe bounded KV for high-concurrency serving.
+P1/P3: sink+window **KV eviction in nanovllm-voxcpm → 1.7–2.8× more concurrent long-form
+streams** on one B200 (measured up to 896 concurrent), growing with session length — but
+the quality is a **smooth frontier, not free**: WER degrades monotonically as the window
+shrinks (W1024 ≈ 0.52, the aggressive W256 = 0.82, broken). The frontier proved *why*:
+the evicted KV carries information the model uses, and it grows with eviction depth
+(relMSE 0.01→0.14 tail).
+
+**P2 — the moat (in progress).** That frontier is a well-posed ML target: make the
+aggressive window quality-safe by **supplying the evicted information** instead of adapting
+to its absence. Higher-rank LoRA can't (the info isn't in the window at any rank); the
+**gist** — fold evicted KV into a compact query-readable state `S = Σ γᵗ·kvᵀ`, read via
+`qᵀS` — can. **Capacity check PASSED: training the gist read closes the deep-eviction
+conditioning gap 98% (tail relMSE 0.139 → 0.003).** If generalization + WER hold (in
+flight), this is **O(1)-KV streaming TTS** — constant per-stream memory at any duration →
+the concurrency win at *every* length.
 
 ## Contents
 
