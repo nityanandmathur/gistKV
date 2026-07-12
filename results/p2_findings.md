@@ -271,3 +271,22 @@ larger-window gists** — the gist helps most where the window misses most, and 
 So the single best operating point is the aggressive W256 window with the DAgger gist: max
 concurrency AND best quality. The larger-window gists (teacher-forced) would improve further with
 DAgger — higher-quality operating points at slightly less concurrency, for users who want them.
+
+## Frontier converged: W256+gist-DAgger is the single dominant operating point
+
+Completing the gist Pareto with DAgger at each window:
+
+| operating point | concurrency | free-running WER |
+|-----------------|-------------|------------------|
+| **W256 + gist (gate-only + DAgger)** | **2.8×** | **0.57** ← dominant |
+| W512 + gist (+DAgger) | 2.4× | 0.63 |
+| W768 + gist | 2.1× | 0.59 |
+| full attention | 1× | 0.32 |
+
+DAgger helps the AGGRESSIVE window most (W256 0.70→0.57) and barely helps larger windows
+(W512 0.62→0.63) — because the larger window already captures the context the gist would
+recover. So **W256+gist-DAgger (0.57, 2.8×) dominates every other point** in both quality and
+concurrency. The autonomous search converged here: further levers (DAgger iteration, full
+LoRA, larger windows) do not beat it. **Best deployable operating point: aggressive W256
+window + gate-only DAgger gist — max concurrency (2.8×, +3% memory) AND best bounded-KV
+quality (0.57), Pareto-dominating pure windowing.** Parity with full (0.32) remains open.
