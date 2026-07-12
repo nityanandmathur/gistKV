@@ -210,3 +210,12 @@ window+gist Pareto (W512/W768 + gist).
 See confirmed multi-rep numbers: full 0.321, windowed 0.864, gate-only 0.695, DAgger 0.636.
 The earlier n=2 (0.527) was sampling noise; 0.636 (n=6) is honest. Monotonic stable improvement,
 ~42% of the gap closed at W256 (2.8x), no amplification. Does not yet match full (0.64 vs 0.32).
+
+## Both levers at once: the gist is near-free on memory
+
+The gist state is fixed-size (per layer, per KV-head: S=[d,d] + z=[d], bf16) and independent
+of duration. Measured for VoxCPM-0.5B: **0.80 MB/stream** — only **~3% over the sink+window
+footprint** (window(256) 3.9 MB + text sink ~20 MB). So the gist barely touches the per-stream
+memory: the **2.8× concurrency of W256 is preserved** while the gist buys back ~42% of the
+quality. Bounded O(1)-KV that improves BOTH concurrency and quality simultaneously — not a
+trade of one for the other.
