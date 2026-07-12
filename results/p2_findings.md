@@ -142,3 +142,37 @@ and content-dependent, not i.i.d. Gaussian.
 **The real fix: scheduled-sampling / free-running distillation** — feed the student its
 OWN diffusion-head predictions as input history and train it to still reproduce the
 teacher conditioning. This trains on the actual test-time drift distribution. Building next.
+
+## Rung 2 — one-step scheduled sampling ALSO insufficient; the drift is multi-step
+
+Built free-running/scheduled-sampling distillation: feed the student its own diffusion-head
+predictions back as input history (SS prob ramped 0→ss_max), train to still match the teacher
+conditioning. **The training loss stayed ~0 even as p_ss ramped** — because the student's
+*one-step* prediction, given the (gist-recovered, near-correct) teacher conditioning, is
+nearly identical to the teacher feats. There is no drift in a single step; the exposure-bias
+drift is an *accumulated, multi-step* phenomenon. One-step SS therefore has no signal.
+
+## Where P2 actually stands (the honest summary)
+
+**Validated (strong):** (1) the evicted KV holds recoverable information that grows with
+eviction depth (relMSE 0.01→0.14 tail); (2) a fixed-size outer-product gist recovers it
+near-perfectly under teacher forcing and **generalizes** to held-out long-form (relMSE
+0.0001); (3) the O(1) incremental decode is provably exact (equivalence 1e-4).
+
+**The wall (real):** in free-running the gist *amplifies* the model's own drift — W256+gist
+WER ≈ 0.99, WORSE than the pure-window baseline (0.80) — because the LoRA co-adapted to
+*rely* on the gist, so drifted generated keys corrupt the conditioning it depends on. Cheap
+fixes fail for principled reasons: Gaussian noise-aug is trivially denoisable (0.99);
+one-step scheduled sampling has no drift to learn from (loss 0). The only faithful fix is
+**multi-step free-running rollout** (a full autoregressive generation per training step),
+which is expensive and uncertain — and DAgger-style variants risk unrecoverable states if
+the student diverges to garbage.
+
+This is the classic exposure-bias problem, sharpened by the gist's amplification. Candidate
+directions: (a) multi-step free-running rollout (correct, expensive); (b) **do not co-adapt**
+— train only the gate with the LoRA frozen/off so the gist is a bounded *correction* on the
+stable windowed base (which never catastrophically fails), avoiding over-reliance (cheap to
+try); (c) uncertainty-aware gating that discounts the gist when its input is unreliable; (d)
+reframe the contribution around the validated conditioning-level result + the exposure-bias
+diagnosis (a complete, honest scientific story) and mark free-running deployment as the
+characterized hard step.
