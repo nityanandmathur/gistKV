@@ -28,6 +28,11 @@ class GistState:
         self.z = None                    # [B, Hkv, d]
         self.gW = None                   # γ^W scaling for a newly-evicted key (set lazily)
 
+    def reset(self):
+        """Clear accumulated evicted-KV state between generations; KEEP the trained gate."""
+        self.S = None
+        self.z = None
+
     def fold(self, k_rot: torch.Tensor, v: torch.Tensor, window: int):
         """Fold one evicted position (RoPE-rotated key, raw value; [B,Hkv,1,d])."""
         kf = _phi(k_rot)                                   # [B,Hkv,1,d]

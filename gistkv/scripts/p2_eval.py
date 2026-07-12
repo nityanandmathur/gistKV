@@ -20,19 +20,22 @@ DATA = "/root/gistKV/gistkv/data"
 
 def main():
     ap = argparse.ArgumentParser()
-    ap.add_argument("--arm", required=True, choices=["full", "w256_free", "w256_lora"])
+    ap.add_argument("--arm", required=True, choices=["full", "w256_free", "w256_lora", "w256_gist"])
     ap.add_argument("--set", default="long", choices=["long", "mid"])
     ap.add_argument("--window", type=int, default=256)
     ap.add_argument("--reps", type=int, default=4)
     ap.add_argument("--max_len", type=int, default=4096)
     ap.add_argument("--lora_path", default=f"{DATA}/p2/lora_W256.pt")
+    ap.add_argument("--gist_ckpt", default=f"{DATA}/p2/gist_W256.pt")
     ap.add_argument("--out", default=None)
     args = ap.parse_args()
 
     cfg = {"full": dict(arm="full"),
            "w256_free": dict(arm="sink_window", window=args.window, position_mode="absolute"),
            "w256_lora": dict(arm="sink_window", window=args.window, position_mode="absolute",
-                             lora_path=args.lora_path)}[args.arm]
+                             lora_path=args.lora_path),
+           "w256_gist": dict(arm="gist", window=args.window, position_mode="absolute",
+                             gist_ckpt=args.gist_ckpt)}[args.arm]
     model = GistKVModel(**cfg)
     sr = model.sample_rate
 

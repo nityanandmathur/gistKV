@@ -88,3 +88,29 @@ itself guarantee free-running quality. The decisive test is WER with the gist wi
 the autoregressive **decode** path (the incremental GistState). If the near-exact
 per-step conditioning removes the free-running compounding, W256+gist WER should approach
 full (0.80 → ~0.42). Building the decode integration + WER now.
+
+## Rung 2 — decode path: WER blocked on an incremental-gist bug (honest status)
+
+Wired the trained gist into the autoregressive decode (`gist_state.py` GistState +
+`hybrid_attn.attach_gist_on_voxcpm`, into the P1 cache's evict/blend hooks). It loads
+and generates, but **WER is garbage** on the long/mid benchmarks (~0.99), and a
+gate-scale discriminator shows both gist-off (gate·0, WER 0.993) and gist-on (WER 0.987)
+fail. So this is NOT exposure bias and NOT the gist mechanism — the **incremental decode
+gist does not reproduce the validated parallel gist** (which closes the held-out gap to
+relMSE 0.0001). Two facts localize it:
+- The GistState fold/blend math is provably equal to the parallel linear-attention
+  readout (derivation), and the parallel path is validated.
+- The gist-trained LoRA is co-adapted to the gist, so it cannot run without a correct
+  gist (gate·0 garbage is expected) — the test is gist-on, which is also garbage.
+
+**Leading hypothesis:** the linear gist reads RoPE-**rotated** keys. Softmax attention
+depends only on the *relative* rotation (so P1's decode-equivalence validation covers
+it), but a linear feature map `φ(rotate(q))·φ(rotate(k))` depends on the *absolute*
+rotation — any absolute-position convention difference between the parallel forward
+(`apply_rotary_pos_emb` over `arange(L)`) and the incremental decode
+(`apply_rope_single` at `S+n_evicted+win_len`) breaks the gist invisibly to softmax.
+
+**Next (not yet done):** a direct parallel-vs-incremental equivalence unit test on the
+gist attention output to locate the mismatch, then re-run WER. Until that passes, the
+moat is validated at the **conditioning level** (the gist recovers the evicted info and
+generalizes) but NOT yet demonstrated end-to-end in free-running generation.

@@ -90,6 +90,27 @@ def reset_on_voxcpm(tts_model):
     reset_hybrid_caches(tts_model.residual_lm)
 
 
+def attach_gist_on_voxcpm(tts_model, gate_list, window, gamma=1.0):
+    """P2: attach a per-layer decode-path GistState (from cache/gist_state.py) to each
+    backbone attention's ThreeRegionCache. Requires the caches to already be installed
+    with mode='gist' (install_on_voxcpm(..., mode='gist')). `gate_list` is the trained
+    per-layer gate, in base_lm-then-residual_lm order (as gist_gate_params yields)."""
+    import os
+    from ..cache.gist_state import GistState
+    scale = float(os.environ.get("GIST_GATE_SCALE", "1.0"))   # debug knob: 0 => gist off
+    layers = list(tts_model.base_lm.layers) + list(tts_model.residual_lm.layers)
+    assert len(gate_list) == len(layers), f"{len(gate_list)} gates vs {len(layers)} layers"
+    dev = next(tts_model.base_lm.parameters()).device
+    dt = next(tts_model.base_lm.parameters()).dtype
+    for layer, gate in zip(layers, gate_list):
+        attn = layer.self_attn
+        cache = attn._region_cache
+        gist = GistState(gate.to(dev, dt) * scale, attn.num_key_value_heads, attn.num_heads, attn.head_dim, gamma=gamma)
+        cache.gist = gist
+        cache.evict_callback = (lambda g, w: (lambda k, v: g.fold(k, v, w)))(gist, window)
+    return tts_model
+
+
 def cache_occupancy_bytes(tts_model, dtype_bytes=2):
     """Live occupied-KV bytes across both backbones (sink + window), bf16 by default."""
     total = 0

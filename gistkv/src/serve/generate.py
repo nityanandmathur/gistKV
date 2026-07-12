@@ -31,9 +31,10 @@ class GistKVModel:
         lora_path=None,    # P2: load a trained windowed-adaptation LoRA on the backbones
         lora_r=16,
         lora_alpha=32,
+        gist_ckpt=None,    # P2 rung2: {"lora":..., "gate":[...]} — enables the gist arm
     ):
         lora_config = None
-        if lora_path is not None:
+        if lora_path is not None or gist_ckpt is not None:
             from voxcpm.model.voxcpm import LoRAConfig
             lora_config = LoRAConfig(enable_lm=True, enable_dit=False, enable_proj=False,
                                      target_modules_lm=["q_proj", "k_proj", "v_proj", "o_proj"],
@@ -65,6 +66,15 @@ class GistKVModel:
             assert not unexpected, f"unexpected LoRA keys: {unexpected[:3]}"
             assert any("lora_" in k for k in sd), "no lora_ keys in checkpoint"
             self.tts.set_lora_enabled(True)
+
+        if gist_ckpt is not None:
+            from ..model.hybrid_attn import attach_gist_on_voxcpm
+            ck = torch.load(gist_ckpt, map_location=device)
+            lsd = {k: v.to(self._dtype) for k, v in ck["lora"].items()}
+            _, unexpected = self.tts.load_state_dict(lsd, strict=False)
+            assert not unexpected, f"unexpected LoRA keys: {unexpected[:3]}"
+            self.tts.set_lora_enabled(True)
+            attach_gist_on_voxcpm(self.tts, ck["gate"], window, gamma=1.0)
 
     # -- generation ----------------------------------------------------------
     def _reset(self, seed=None):

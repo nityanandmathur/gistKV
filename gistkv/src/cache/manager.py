@@ -70,7 +70,8 @@ class ThreeRegionCache:
         self.sink_k = self.sink_v = None
         self.win_k = self.win_v = None
         self.n_evicted = 0
-        self.gist = None
+        if self.gist is not None:      # P2: clear accumulated state, keep the trained gate
+            self.gist.reset()
         self._sink_rope_k = None
         self.win_rope_k = None
 
@@ -96,10 +97,10 @@ class ThreeRegionCache:
             if k_rot is not None:
                 self.win_rope_k = torch.cat([self.win_rope_k, k_rot], dim=2)
         if self.W is not None and self.win_len > self.W:
-            ev_k = self.win_k[:, :, :1, :]
             ev_v = self.win_v[:, :, :1, :]
-            if self.evict_callback is not None:  # P2 hook (no-op in P1)
-                self.evict_callback(ev_k, ev_v)
+            if self.evict_callback is not None:  # P2 gist: fold the ROTATED evicted key
+                ev_k_rot = self.win_rope_k[:, :, :1, :] if self.win_rope_k is not None else self.win_k[:, :, :1, :]
+                self.evict_callback(ev_k_rot, ev_v)
             self.win_k = self.win_k[:, :, 1:, :].contiguous()
             self.win_v = self.win_v[:, :, 1:, :].contiguous()
             if self.win_rope_k is not None:
