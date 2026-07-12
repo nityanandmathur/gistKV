@@ -23,7 +23,7 @@ def main():
     ap.add_argument("--tag", default="")            # round tag: wavs_dagger<tag>/ + dmanifest<tag>_shard
     args = ap.parse_args()
 
-    model = GistKVModel(arm="gist", window=256, position_mode="absolute", gist_ckpt=args.gist_ckpt)
+    model = GistKVModel(arm="gist", window=int(os.environ.get("GISTW","256")), position_mode="absolute", gist_ckpt=args.gist_ckpt)
     sr = model.sample_rate
     wdir = f"{DATA}/wavs_dagger{args.tag}"; os.makedirs(wdir, exist_ok=True)
     rows = [json.loads(l) for l in open(f"{DATA}/{args.src}.jsonl")]
