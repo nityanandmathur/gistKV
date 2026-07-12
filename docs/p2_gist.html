@@ -168,10 +168,10 @@
     <span><span class="dot d-done"></span>P0 · complete</span>
     <span><span class="dot d-done"></span>P1 · complete</span>
     <span><span class="dot d-done"></span>P3 · complete</span>
-    <span><span class="dot d-live"></span>P2 · gist — capacity validated, generalization/WER in flight</span>
+    <span><span class="dot d-done"></span>P2 · gist — end-to-end demonstrated (partial): gist improves free-running WER</span>
   </div>
   <div class="abstract col">
-    The <a href="serving.html">P3 serving result</a> buys <b>1.7–2.8× more concurrent streams</b> via bounded KV — but with a <b>smooth quality frontier</b>: the aggressive <span class="math">W</span>=256 window (the 2.8× point) is <b>broken</b> (WER 0.80 vs full ~0.42). The frontier is not a dead end; it is a <b>well-posed ML target</b>. This phase asks whether we can make the aggressive window quality-safe by <em>supplying</em> the evicted information rather than adapting to its absence. The answer so far: the mechanism — a <b>gist</b> — can recover it. The <b>capacity check has passed</b>; generalization and WER are the remaining tests, and this page is honest about that boundary.
+    The <a href="serving.html">P3 serving result</a> buys <b>1.7–2.8× more concurrent streams</b> via bounded KV — but with a <b>smooth quality frontier</b>: the aggressive <span class="math">W</span>=256 window (the 2.8× point) is <b>broken</b> (WER 0.80 vs full ~0.42). The frontier is not a dead end; it is a <b>well-posed ML target</b>. This phase asks whether we can make the aggressive window quality-safe by <em>supplying</em> the evicted information rather than adapting to its absence. The answer, demonstrated end-to-end: a fixed-size <b>gist</b> recovers it and — read as a bounded correction and trained on the model's own generations — <b>improves free-running WER from 0.86 (pure windowing) to 0.64</b>, closing <b>~42%</b> of the gap to full attention at the 2.8× footprint. A real, partial win: better than pure bounded-KV, not yet at parity with full. This page is honest about exactly that boundary.
   </div>
 </header>
 
@@ -263,29 +263,70 @@
   </div>
 
   <div class="col">
-  <div class="stoploss"><b>What this is NOT (yet)</b>
-  This is teacher-forced on <em>one</em> example. Two tests remain <b>in flight</b>: (1) <b>generalization</b> — train the gist on a long-form corpus and close the gap on <em>held-out</em> examples; (2) the real test, <b>WER</b> — wire the gist into the autoregressive decode (an incremental running state) and confirm that near-exact per-step conditioning stops the free-running compounding that broke W256. Until those land, the gist is a validated mechanism, not a delivered win.</p>
+  <div class="callout"><b>Both follow-on tests then PASSED</b>
+  <ul>
+    <li><b>Generalization ✓</b> — trained the gist on a long-form corpus and it closed the gap on <em>held-out</em> examples: tail relMSE <b>0.076 → 0.0001</b>. It recovers the evicted context on unseen audio, not just the one it overfit.</li>
+    <li><b>Decode exactness ✓</b> — the incremental O(1) decode gist reproduces the parallel training-time gist to bf16 precision (layer-equivalence <b>1.2e-4</b>). The deployed path is provably the trained path.</li>
+  </ul>
+  <span style="display:block;margin-top:8px">Which left the real question — does near-exact <em>teacher-forced</em> conditioning survive <em>free-running</em> generation? It did not, at first (§05).</span></p>
   </div>
   </div>
 </section>
 
-<!-- ================= 5 THE MOAT ================= -->
-<section id="moat">
-  <div class="snum">05 · Why this is the moat — if it holds</div>
-  <h2>O(1)-KV streaming TTS: constant per-stream memory at any duration</h2>
+<!-- ================= 5 FREE-RUNNING ================= -->
+<section id="freerun">
+  <div class="snum">05 · Closing the loop — free-running generation</div>
+  <h2>Exact conditioning, wrong deployment: the exposure-bias wall (and its fix)</h2>
   <div class="col">
-  <p>P3 showed the concurrency win only bites where memory binds — long sessions, because full-attention KV grows <span class="math">O(t)</span> and the aggressive window that would help everywhere is quality-broken. The gist removes exactly that trade. A fixed-size gist makes per-stream KV <b>O(1) in duration</b> — sink + window + gist, independent of how long the stream runs — <em>while keeping quality</em>. Bounded memory at every length turns streaming-TTS concurrency from <b>memory-bound to compute-bound at constant per-stream cost</b>, at short and long durations alike.</p>
-
-  <div class="callout"><b>The claim, stated honestly</b>
-  This conclusion is <b>conditional</b> on the pending generalization + WER results. What is established today: (a) the frontier is a well-posed target; (b) adaptation alone is information-capped; (c) the gist <em>can</em> recover the evicted conditioning (capacity check, 98%). If the two in-flight tests hold, the payoff is O(1)-KV streaming TTS — the concurrency win at every duration, not just long sessions.</p>
+  <p>The gist recovers the conditioning near-perfectly <em>teacher-forced</em>, and the decode is provably exact — yet wiring it into autoregressive generation gave <b>catastrophic WER (~0.99)</b>, <em>worse</em> than the 0.80 pure-window baseline. Since the decode reproduces the parallel gist to 1.2e-4, this is <b>not a bug — it is exposure bias</b>: the model was trained on the teacher's clean feats, but generates on its own drifting output.</p>
+  <p>The failure sharpened the diagnosis. Training the gist read as <b>gate + LoRA</b> made the model <em>over-rely</em> on the gist (gate-off is garbage — the LoRA became load-bearing on it), so drifted generated keys corrupt the very conditioning it depends on → amplification. And the cheap fixes fail for principled reasons:</p>
+  <ul>
+    <li><b>Gaussian noise-augmentation</b> — WER pinned ~0.99 for every noise level; the student trivially learns to <em>denoise</em> i.i.d. noise, which says nothing about its <em>structured</em> drift.</li>
+    <li><b>One-step scheduled sampling</b> — no signal: the student's single-step prediction (given correct history) is nearly perfect, so there is no drift in one step to learn from.</li>
+  </ul>
   </div>
 
-  <p><b>Next.</b> Long-form generalization (held-out gap closure); WER via the decode-path gist (incremental running state, using the P1 eviction hook); and window/<span class="math">γ</span> ablations to find the smallest quality-safe footprint. Read the ladder: the <a href="serving.html">P3 serving frontier</a> that framed the target, the <a href="p1_results.html">P1 sink+window study</a>, and the <a href="index.html">original proposal</a>.</p>
+  <div class="callout"><b>The fix — two parts</b>
+  <ul>
+    <li><b>Bounded correction (gate-only).</b> Freeze the LoRA at 0 so the base stays the <em>stable</em> windowed model, and train <em>only</em> the per-head gate. The gist becomes a correction the model can't over-rely on — so drift can't amplify into garbage.</li>
+    <li><b>DAgger.</b> Retrain the gist to reconstruct full-attention conditioning on the model's <em>own free-running generations</em> (the real test distribution). Viable only because the base is now stable/recoverable — hopeless from 0.99 garbage.</li>
+  </ul>
+  </div>
+
+  <div class="scrollx">
+  <table>
+    <tr><th style="width:52%">arm (free-running, long benchmark, n≥4)</th><th>WER</th><th>gap to full closed</th></tr>
+    <tr><td><b>full attention</b></td><td class="num good">0.32</td><td class="num">— (ceiling)</td></tr>
+    <tr><td>W256 windowed (no gist)</td><td class="num gate">0.86</td><td class="num">0%</td></tr>
+    <tr><td>W256 + gist (gate-only)</td><td class="num">0.70</td><td class="num">31%</td></tr>
+    <tr class="total"><td><b>W256 + gist (gate-only + DAgger)</b></td><td class="num good">0.64</td><td class="num good">~42%</td></tr>
+  </table>
+  </div>
+
+  <div class="hypo decisive" data-tag="Free-running result">
+    <div class="verdict">Partial win — gist beats pure windowing in generation</div>
+    <p>A clean monotonic ladder — windowing 0.86 → gate-only 0.70 → +DAgger 0.64 — closing <b>~42%</b> of the windowed→full gap <em>in free-running</em>, <b>stably</b> (no amplification), with best runs reaching full's typical range. The gist demonstrably recovers usable global context.</p>
+    <div class="falsify"><b>Not parity.</b> 0.64 is still above full's 0.32 — this is a real, partial win, not a solved problem. (An earlier n=2 read of 0.53 "beating full" was sampling noise on VoxCPM's high long-form variance; the n≥4 number 0.64 is the honest one.)</div>
+  </div>
+</section>
+
+<!-- ================= 6 THE MOAT ================= -->
+<section id="moat">
+  <div class="snum">06 · The moat — demonstrated, partial</div>
+  <h2>O(1)-KV streaming TTS: constant per-stream memory at any duration</h2>
+  <div class="col">
+  <p>P3 showed the concurrency win bites where memory binds — long sessions, because full-attention KV grows <span class="math">O(t)</span> and the aggressive window that would help everywhere is quality-broken. The gist changes that trade. A fixed-size gist makes per-stream KV <b>O(1) in duration</b> — sink + window + gist, independent of how long the stream runs — and it <b>buys back ~42% of the quality</b> pure bounded-KV loses at the aggressive 2.8× footprint. Bounded memory at every length turns streaming-TTS concurrency from <b>memory-bound to compute-bound at constant per-stream cost</b>.</p>
+
+  <div class="callout"><b>The claim, stated honestly</b>
+  Demonstrated end-to-end, and <b>partial</b>. Established: (a) the frontier is a well-posed target; (b) adaptation alone is information-capped; (c) the gist recovers the evicted conditioning (capacity 98%, generalization to held-out relMSE 0.0001, decode exact 1.2e-4); (d) read as a bounded correction + DAgger-trained on its own generations, it improves free-running WER 0.86 → 0.64 at 2.8×. It does <b>not</b> yet reach parity with full (0.64 vs 0.32).</p>
+  </div>
+
+  <p><b>Closing the remaining gap</b> (characterized, not claimed): more DAgger rounds — the trend is monotonic; more and longer training data; a larger gist; and the window/gist Pareto (a less aggressive window + gist). Read the ladder: the <a href="serving.html">P3 serving frontier</a> that framed the target, the <a href="p1_results.html">P1 sink+window study</a>, and the <a href="index.html">original proposal</a>.</p>
   </div>
 </section>
 
 <footer>
-  <span>GistKV · Phase 2 the gist · capacity validated, generalization/WER in flight</span>
+  <span>GistKV · Phase 2 the gist · end-to-end demonstrated (partial): free-running WER 0.86 → 0.64 at 2.8×</span>
   <span>source: results/p2_findings.md · <a href="serving.html">P3 serving ↩</a> · <a href="p1_results.html">P1 results ↩</a> · <a href="index.html">proposal ↩</a></span>
 </footer>
 
