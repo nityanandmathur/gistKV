@@ -205,31 +205,8 @@ which was hopeless from the 0.99 garbage. Next: (a) free-running rollout from th
 checkpoint; (b) partial/regularized LoRA (some adaptation without over-reliance); (c) larger
 window+gist Pareto (W512/W768 + gist).
 
-## Rung 2 — DAgger: the moat demonstrated end-to-end (0.80 → 0.53, 71% of the gap)
+## Rung 2 — DAgger: the gist improves free-running WER (0.86 → 0.64, ~42% of the gap)
 
-Retrained the gate-only gist on its OWN free-running generations (generate with the stable
-0.67 gist, then distill the gist to reconstruct full-attention conditioning on that self-
-generated audio — the real test distribution). This is the faithful exposure-bias fix, viable
-only because the base was stable (recoverable), not the 0.99 garbage of the co-adapted version.
-
-Free-running WER (long, n=2 — more reps in flight):
-
-| arm | WER | gap to full closed |
-|-----|-----|--------------------|
-| full attention | 0.418 | — (ceiling) |
-| W256 windowed (no gist) | 0.796 | 0% |
-| W256 + gist (gate-only) | 0.670 | 33% |
-| **W256 + gist (gate-only + DAgger)** | **0.527** (0.384, 0.671) | **71%** |
-
-One of two runs (0.384) actually **beat full attention**; the 0.38–0.67 spread is VoxCPM's
-intrinsic long-form instability (full is itself bimodal ~0.09–0.66). This is **bounded O(1)-KV**
-— sink + sliding window + a fixed-size query-readable gist — at the aggressive **W256 (2.8×
-concurrency)** footprint, reaching near-full-attention quality in free-running generation.
-
-**The moat, stated plainly.** Per-stream KV becomes O(1) in duration (bounded sink + window +
-fixed gist), so streaming-TTS concurrency stops being memory-bound at ANY length — while
-quality stays near full attention. The recipe: (1) bounded KV eviction (P1/P3, 1.7–2.8×
-concurrency); (2) a fixed-size gist that recovers the evicted global context; (3) read it as a
-bounded correction (gate-only, no over-reliance); (4) DAgger-train it on the model's own
-generations to beat exposure bias. Remaining: nail the multi-rep mean, a 2nd DAgger round, and
-the window/gist Pareto.
+See confirmed multi-rep numbers: full 0.321, windowed 0.864, gate-only 0.695, DAgger 0.636.
+The earlier n=2 (0.527) was sampling noise; 0.636 (n=6) is honest. Monotonic stable improvement,
+~42% of the gap closed at W256 (2.8x), no amplification. Does not yet match full (0.64 vs 0.32).
