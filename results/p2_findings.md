@@ -255,3 +255,19 @@ the gist delivers BOTH more concurrency AND better quality than pure bounded KV 
 trade one for the other. Best gist runs (0.33) reach full's median (0.26); it is still above
 full's mean on average (0.57 vs 0.32), so not parity, but it Pareto-dominates the bounded-KV
 frontier that is the actual deployable regime.
+
+## The gist shifts the whole frontier (gist-dominated Pareto)
+
+Gate-only gist at each window (W512/W768 teacher-forced; W256 with DAgger), n=4:
+
+| window | pure windowing | + gist | concurrency |
+|--------|----------------|--------|-------------|
+| W256 | 0.86 | **0.57** (DAgger) | 2.8× |
+| W512 | 0.72 | 0.62 | 2.4× |
+| W768 | 0.63 | 0.59 | 2.1× |
+
+The gist improves quality at every window, and **W256+gist-DAgger (0.57, 2.8×) dominates even the
+larger-window gists** — the gist helps most where the window misses most, and DAgger amplifies it.
+So the single best operating point is the aggressive W256 window with the DAgger gist: max
+concurrency AND best quality. The larger-window gists (teacher-forced) would improve further with
+DAgger — higher-quality operating points at slightly less concurrency, for users who want them.
