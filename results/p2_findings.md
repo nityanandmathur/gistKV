@@ -46,3 +46,24 @@ sampling) rung-1 retry** — train on long examples and/or let the student gener
 autoregressively and match the teacher's trajectory, which exposes the compounding the
 teacher-forced loss hides. But even a perfect free-running loss on a pure window is
 capped by the missing-information ceiling above; the gist attacks the root cause.
+
+## Rung 2 — the gist: capacity check PASSED
+
+Added the outer-product gist (`gistkv/src/train/gist_attn.py`): student attention =
+exact softmax over [sink+window] PLUS a linear-attention readout over the evicted audio
+`gist_out = φ(q)ᵀS / φ(q)ᵀz`, `S = Σγ^(i-j)φ(k_j)v_jᵀ`, combined via a learned per-head
+`gate` (init 0 → starts identical to the training-free windowed student).
+
+**Capacity check (overfit one long example, train gate+LoRA to match full dit_hidden):**
+
+| | relMSE overall | relMSE tail-25% |
+|-----|----------------|-----------------|
+| baseline (gate=0 = windowed) | 0.070 | 0.139 |
+| after training the gist | 0.002 | **0.003** |
+
+**The deep-eviction gap closed 98% (0.139 → 0.003).** The gist is expressive enough to
+recover the evicted information a pure window cannot hold — the mechanism works. This is
+a necessary condition (if it couldn't overfit one example, no data would help); it did,
+strongly. Next: generalization (train on a long-form corpus, close the gap on held-out)
+and the real test — WER (does near-exact per-step conditioning stop the free-running
+compounding that broke W256).
