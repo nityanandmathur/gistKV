@@ -67,3 +67,24 @@ a necessary condition (if it couldn't overfit one example, no data would help); 
 strongly. Next: generalization (train on a long-form corpus, close the gap on held-out)
 and the real test — WER (does near-exact per-step conditioning stop the free-running
 compounding that broke W256).
+
+## Rung 2 — generalization: the gist transfers to held-out long examples
+
+Trained the gist (gate + LoRA, W256, γ=1) on 50 long teacher-generated examples,
+evaluated gap closure on **12 held-out** long examples (disjoint split):
+
+| | relMSE (held-out) | tail-25% |
+|-----|-------------------|----------|
+| baseline (gate=0 = windowed) | 0.038 | 0.076 |
+| gist (trained) | **0.0001** | **0.0001** |
+
+The gist closes the held-out deep-eviction conditioning gap essentially completely — it
+**generalizes**, not just overfits. (The held-out gap 0.076 is smaller than the single
+3.7-min diagnostic's 0.14 because these examples are ~2 min — less eviction depth.)
+
+**Caveat / next: WER is the arbiter.** A held-out teacher-forced relMSE of 0.0001 is
+almost suspiciously clean; per rung-1's lesson, teacher-forced conditioning does not by
+itself guarantee free-running quality. The decisive test is WER with the gist wired into
+the autoregressive **decode** path (the incremental GistState). If the near-exact
+per-step conditioning removes the free-running compounding, W256+gist WER should approach
+full (0.80 → ~0.42). Building the decode integration + WER now.
