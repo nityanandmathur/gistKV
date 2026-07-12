@@ -123,3 +123,22 @@ approximation of **noise-augmenting the teacher feats** during distillation so t
 robustness to slightly-off keys. Either removes the teacher-forced/free-running gap that is the
 sole remaining blocker to the WER result.
 
+
+## Rung 2 — noise-augmentation fix FAILED; need real free-running drift
+
+Trained the gist with Gaussian noise on the student's input feats (σ∈{0.05,0.1,0.15,0.2,0.4})
+so it must reproduce the clean-teacher conditioning from noised inputs. WER (long, n=2):
+
+| σ | 0.05 | 0.10 | 0.15 | 0.20 | 0.40 | no-noise | full |
+|---|------|------|------|------|------|----------|------|
+| WER | 0.991 | 0.989 | 0.992 | 0.987 | 0.989 | 0.987 | 0.418 |
+
+**No noise level helped** — WER pinned at ~0.99. Diagnostic: the held-out relMSE stayed
+0.0001 for every σ, i.e. the student trivially learned to **denoise Gaussian noise** (an
+easy task) — which does nothing for the *structured* drift of its own autoregressive
+generations. Random noise is the wrong augmentation; the exposure-bias drift is correlated
+and content-dependent, not i.i.d. Gaussian.
+
+**The real fix: scheduled-sampling / free-running distillation** — feed the student its
+OWN diffusion-head predictions as input history and train it to still reproduce the
+teacher conditioning. This trains on the actual test-time drift distribution. Building next.

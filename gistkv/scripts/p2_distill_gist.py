@@ -24,15 +24,21 @@ def prep(manifest, tok, sr):
     return ds.map(lambda b: {"text_ids": [tok(t) for t in b["text"]]}, batched=True, remove_columns=["text"])
 
 
-def dit_pair(m, W, gamma, tt, tm, af, am, grad):
+def dit_pair(m, W, gamma, tt, tm, af, am, grad, noise=0.0):
+    # Teacher = full attention on CLEAN feats (the correct trajectory).
     with torch.no_grad(), torch.autocast("cuda", dtype=torch.bfloat16):
         set_gist(False, None, None, m.base_lm, m.residual_lm)
         dfull = conditioning_forward(m, tt, tm, af, am)
+    # Student = gist on NOISED feats (exposure-bias fix: simulate its own drift, still
+    # required to reproduce the clean-teacher conditioning). Noise scaled to feat std.
+    af_s = af
+    if noise > 0.0:
+        af_s = af + noise * af.std() * torch.randn_like(af)
     win, decay = build_gist_masks(tm, W, gamma)
     set_gist(True, win, decay, m.base_lm, m.residual_lm)
     ctx = torch.enable_grad() if grad else torch.no_grad()
     with ctx, torch.autocast("cuda", dtype=torch.bfloat16):
-        dwin = conditioning_forward(m, tt, tm, af, am)
+        dwin = conditioning_forward(m, tt, tm, af_s, am)
     return dwin, dfull
 
 
@@ -52,6 +58,7 @@ def main():
     ap.add_argument("--steps", type=int, default=1200)
     ap.add_argument("--lr", type=float, default=5e-4)
     ap.add_argument("--accum", type=int, default=4)
+    ap.add_argument("--noise", type=float, default=0.0)
     ap.add_argument("--out", default=f"{DATA}/gist_W256.pt")
     args = ap.parse_args()
 
@@ -71,6 +78,7 @@ def main():
 
     gate = gist_gate_params(m.base_lm, m.residual_lm)
     params = gate + [p for p in m.parameters() if p.requires_grad]
+    print(f"[gist] noise={args.noise}", flush=True)
     print(f"[gist] gate params={sum(p.numel() for p in gate)/1e3:.0f}K + LoRA={sum(p.numel() for p in m.parameters() if p.requires_grad)/1e6:.2f}M", flush=True)
     opt = torch.optim.AdamW(params, lr=args.lr, weight_decay=0.0)
 
@@ -90,7 +98,7 @@ def main():
         try: b = next(it)
         except StopIteration: it = iter(tl); b = next(it)
         p = bp(b)
-        dw, df = dit_pair(m, args.window, args.gamma, p["text_tokens"], p["text_mask"], p["audio_feats"], p["audio_mask"], grad=True)
+        dw, df = dit_pair(m, args.window, args.gamma, p["text_tokens"], p["text_mask"], p["audio_feats"], p["audio_mask"], grad=True, noise=args.noise)
         d = (dw.float() - df.float()).pow(2).mean(-1); mk = p["loss_mask"].float()
         loss = (d * mk).sum() / mk.sum().clamp(min=1) / args.accum
         loss.backward()
