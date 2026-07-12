@@ -20,17 +20,18 @@ def main():
     ap.add_argument("--nshards", type=int, default=1)
     ap.add_argument("--gist_ckpt", default=f"{DATA}/gist_gateonly.pt")
     ap.add_argument("--src", default="ltrain")     # reuse the same training texts
+    ap.add_argument("--tag", default="")            # round tag: wavs_dagger<tag>/ + dmanifest<tag>_shard
     args = ap.parse_args()
 
     model = GistKVModel(arm="gist", window=256, position_mode="absolute", gist_ckpt=args.gist_ckpt)
     sr = model.sample_rate
-    os.makedirs(f"{DATA}/wavs_dagger", exist_ok=True)
+    wdir = f"{DATA}/wavs_dagger{args.tag}"; os.makedirs(wdir, exist_ok=True)
     rows = [json.loads(l) for l in open(f"{DATA}/{args.src}.jsonl")]
     mine = [(i, r) for i, r in enumerate(rows) if i % args.nshards == args.shard]
-    out = open(f"{DATA}/dmanifest_shard{args.shard}.jsonl", "w")
+    out = open(f"{DATA}/dmanifest{args.tag}_shard{args.shard}.jsonl", "w")
     ok = 0
     for j, (i, r) in enumerate(mine):
-        wpath = f"{DATA}/wavs_dagger/d{i:04d}.wav"
+        wpath = f"{wdir}/d{i:04d}.wav"
         try:
             if not os.path.exists(wpath):
                 wav = np.asarray(model.generate(r["text"], seed=7000 + i, max_len=4096), dtype=np.float32)
