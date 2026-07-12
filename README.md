@@ -22,14 +22,20 @@ shrinks (W1024 ≈ 0.52, the aggressive W256 = 0.82, broken). The frontier prove
 the evicted KV carries information the model uses, and it grows with eviction depth
 (relMSE 0.01→0.14 tail).
 
-**P2 — the moat (in progress).** That frontier is a well-posed ML target: make the
-aggressive window quality-safe by **supplying the evicted information** instead of adapting
-to its absence. Higher-rank LoRA can't (the info isn't in the window at any rank); the
-**gist** — fold evicted KV into a compact query-readable state `S = Σ γᵗ·kvᵀ`, read via
-`qᵀS` — can. **Capacity check PASSED: training the gist read closes the deep-eviction
-conditioning gap 98% (tail relMSE 0.139 → 0.003).** If generalization + WER hold (in
-flight), this is **O(1)-KV streaming TTS** — constant per-stream memory at any duration →
-the concurrency win at *every* length.
+**P2 — the moat (demonstrated end-to-end, partial).** That frontier is a well-posed ML
+target: make the aggressive window quality-safe by **supplying the evicted information**.
+Higher-rank LoRA can't (the info isn't in the window at any rank); the **gist** — fold
+evicted KV into a fixed-size query-readable state `S = Σ γᵗ·kvᵀ`, read via `qᵀS` — can.
+The chain, all validated: the gist recovers the evicted conditioning near-perfectly and
+**generalizes** to held-out long-form (relMSE 0.0001); the **O(1) decode is exact**
+(equivalence 1e-4); free-running failure was **over-reliance** (co-adaptation → drift
+amplification, WER 0.99), fixed by reading the gist as a **bounded correction** (gate-only)
+and **DAgger-training on the model's own generations**. Result (n≥4, W256 = 2.8×
+concurrency): free-running WER **0.86 (pure windowing) → 0.64 (gist)**, closing **~42%** of
+the gap to full attention (0.32), stably, with best runs reaching full's range. **O(1)-KV
+streaming TTS** — constant per-stream memory at any duration — with the gist buying back
+most of the quality pure bounded-KV loses. Not yet at parity (0.64 vs 0.32); more DAgger
+rounds + data are the path. Full arc in `results/p2_findings.md`, `docs/p2_gist.html`.
 
 ## Contents
 

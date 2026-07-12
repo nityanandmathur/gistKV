@@ -54,6 +54,17 @@ continuous-batching + flash-attn stack; 5-edit patch, recon-validated).
   work with a warm inductor cache — it's just slower.) Keep cudagraphs, don't compile;
   KV bounding is orthogonal.
 
+**P2 — the gist (training)** (`results/p2_findings.md`, `docs/p2_gist.html`). The frontier
+proved the evicted KV holds *recoverable* information (grows with eviction depth, relMSE
+0.01→0.14). A fixed-size query-readable gist `S = Σ γᵗ·kvᵀ` recovers it: teacher-forced gap
+closure generalizes to held-out long-form (relMSE 0.0001) and the **O(1) decode is exact**
+(equivalence 1e-4). Free-running failure was **over-reliance** (co-adaptation amplifies drift,
+WER 0.99); fixed by a **bounded-correction** read (gate-only) + **DAgger** on the model's own
+generations. Confirmed (n≥4, W256 = 2.8×): free-running WER **0.86 (windowed) → 0.64 (gist)**,
+closing **~42%** of the gap to full (0.32), stably. Partial — not parity (0.64 vs 0.32) — but a
+real end-to-end demonstration that **bounded O(1)-KV recovers global context and improves
+quality** over pure windowing. Path to parity: more DAgger rounds (trend is monotonic) + data.
+
 ## Headline
 
 Bounded KV multiplies concurrent long-form TTS streams **1.7–2.8×** on one B200
