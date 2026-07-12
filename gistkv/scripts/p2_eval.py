@@ -24,6 +24,7 @@ def main():
     ap.add_argument("--set", default="long", choices=["long", "mid"])
     ap.add_argument("--window", type=int, default=256)
     ap.add_argument("--reps", type=int, default=4)
+    ap.add_argument("--seed_base", type=int, default=1000)
     ap.add_argument("--max_len", type=int, default=4096)
     ap.add_argument("--lora_path", default=f"{DATA}/p2/lora_W256.pt")
     ap.add_argument("--gist_ckpt", default=f"{DATA}/p2/gist_W256.pt")
@@ -45,7 +46,7 @@ def main():
     wers = []
     for r in range(args.reps):
         t0 = time.time()
-        wav = np.asarray(model.generate(text, seed=1000 + r, max_len=args.max_len), dtype=np.float32)
+        wav = np.asarray(model.generate(text, seed=args.seed_base + r, max_len=args.max_len), dtype=np.float32)
         dur = len(wav) / sr
         wer = compute_wer(wav, sr, text)["wer_pooled"]
         wers.append(wer)
