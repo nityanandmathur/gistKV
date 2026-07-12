@@ -7,8 +7,8 @@ cd /root/gistKV; source /root/gistKV/.venv/bin/activate
 G=gistkv/data/p2
 echo "[r$TAG] gen with $INIT ..."
 for k in 0 1 2 3; do
-  CUDA_VISIBLE_DEVICES=$((k+4)) nohup python gistkv/scripts/p2_dagger_gen.py --shard $k --nshards 4 \
-    GISTW=$W --gist_ckpt $INIT --tag $TAG > results/serving/dgen${TAG}_$k.log 2>&1 &
+  CUDA_VISIBLE_DEVICES=$((k+4)) GISTW=$W nohup python gistkv/scripts/p2_dagger_gen.py --shard $k --nshards 4 \
+    --gist_ckpt $INIT --tag $TAG > results/serving/dgen${TAG}_$k.log 2>&1 &
 done
 for i in $(seq 1 160); do
   n=$(ls $G/wavs_dagger$TAG/*.wav 2>/dev/null | wc -l)
