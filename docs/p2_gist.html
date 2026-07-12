@@ -171,7 +171,7 @@
     <span><span class="dot d-done"></span>P2 · gist — end-to-end demonstrated (partial): gist improves free-running WER</span>
   </div>
   <div class="abstract col">
-    The <a href="serving.html">P3 serving result</a> buys <b>1.7–2.8× more concurrent streams</b> via bounded KV — but with a <b>smooth quality frontier</b>: the aggressive <span class="math">W</span>=256 window (the 2.8× point) is <b>broken</b> (WER 0.80 vs full ~0.42). The frontier is not a dead end; it is a <b>well-posed ML target</b>. This phase asks whether we can make the aggressive window quality-safe by <em>supplying</em> the evicted information rather than adapting to its absence. The answer, demonstrated end-to-end: a fixed-size <b>gist</b> recovers it and — read as a bounded correction and trained on the model's own generations — <b>improves free-running WER from 0.86 (pure windowing) to 0.64</b>, closing <b>~42%</b> of the gap to full attention at the 2.8× footprint. A real, partial win: better than pure bounded-KV, not yet at parity with full. This page is honest about exactly that boundary.
+    The <a href="serving.html">P3 serving result</a> buys <b>1.7–2.8× more concurrent streams</b> via bounded KV — but with a <b>smooth quality frontier</b>: the aggressive <span class="math">W</span>=256 window (the 2.8× point) is <b>broken</b> (WER 0.80 vs full ~0.42). The frontier is not a dead end; it is a <b>well-posed ML target</b>. This phase asks whether we can make the aggressive window quality-safe by <em>supplying</em> the evicted information rather than adapting to its absence. The answer, demonstrated end-to-end: a fixed-size <b>gist</b> recovers it and — read as a bounded correction and DAgger-trained on the model's own generations — <b>Pareto-dominates pure bounded-KV</b>: at W256 (2.8× concurrency, +3% memory) it scores WER <b>0.57</b>, matching-or-beating every pure-windowing operating point (0.63–0.86 at any window) while running at the highest concurrency. So the gist delivers <b>both</b> more concurrency and better quality — not yet parity with full (0.57 vs 0.32), but it dominates the deployable bounded-KV regime. This page is honest about exactly that boundary.
   </div>
 </header>
 
@@ -295,18 +295,20 @@
 
   <div class="scrollx">
   <table>
-    <tr><th style="width:52%">arm (free-running, long benchmark, n≥4)</th><th>WER</th><th>gap to full closed</th></tr>
-    <tr><td><b>full attention</b></td><td class="num good">0.32</td><td class="num">— (ceiling)</td></tr>
-    <tr><td>W256 windowed (no gist)</td><td class="num gate">0.86</td><td class="num">0%</td></tr>
-    <tr><td>W256 + gist (gate-only)</td><td class="num">0.70</td><td class="num">31%</td></tr>
-    <tr class="total"><td><b>W256 + gist (gate-only + DAgger)</b></td><td class="num good">0.64</td><td class="num good">~42%</td></tr>
+    <tr><th style="width:44%">arm (free-running, long benchmark)</th><th>concurrency</th><th>WER</th></tr>
+    <tr><td><b>full attention</b></td><td class="num">1×</td><td class="num good">0.32</td></tr>
+    <tr><td>W256 windowed (no gist)</td><td class="num">2.8×</td><td class="num gate">0.86</td></tr>
+    <tr><td>W512 windowed</td><td class="num">2.4×</td><td class="num">0.72</td></tr>
+    <tr><td>W768 windowed</td><td class="num">2.1×</td><td class="num">0.63</td></tr>
+    <tr><td>W1024 windowed</td><td class="num">1.9×</td><td class="num">0.68</td></tr>
+    <tr class="total"><td><b>W256 + gist (gate-only + DAgger)</b></td><td class="num good">2.8×</td><td class="num good">0.57</td></tr>
   </table>
   </div>
 
   <div class="hypo decisive" data-tag="Free-running result">
-    <div class="verdict">Partial win — gist beats pure windowing in generation</div>
-    <p>A clean monotonic ladder — windowing 0.86 → gate-only 0.70 → +DAgger 0.64 — closing <b>~42%</b> of the windowed→full gap <em>in free-running</em>, <b>stably</b> (no amplification), with best runs reaching full's typical range. The gist demonstrably recovers usable global context.</p>
-    <div class="falsify"><b>Not parity.</b> 0.64 is still above full's 0.32 — this is a real, partial win, not a solved problem. (An earlier n=2 read of 0.53 "beating full" was sampling noise on VoxCPM's high long-form variance; the n≥4 number 0.64 is the honest one.)</div>
+    <div class="verdict">The gist Pareto-DOMINATES pure bounded-KV</div>
+    <p>Pooled n=12 for the gist, matched run. The <b>W256 + gist (0.57) at the highest concurrency (2.8×) matches-or-beats every pure-windowing operating point</b> — W256 0.86, W512 0.72, W768 0.63, W1024 0.68 — while the fixed-size gist adds only <b>~3% memory</b> (0.80 MB/stream). So the gist delivers <b>both</b> more concurrency <em>and</em> better quality than pure bounded KV: ≈1.3× more concurrency at equal quality, or strictly better quality at the same footprint. Best gist runs (0.33) reach full's median.</p>
+    <div class="falsify"><b>Not parity with full.</b> 0.57 (mean) is still above full's 0.32 — the gist dominates the deployable <em>bounded-KV</em> regime, not full attention. (An earlier n=2 read of 0.53 "beating full" was sampling noise; the pooled n=12 number 0.57 is the honest one.)</div>
   </div>
 </section>
 
@@ -315,10 +317,10 @@
   <div class="snum">06 · The moat — demonstrated, partial</div>
   <h2>O(1)-KV streaming TTS: constant per-stream memory at any duration</h2>
   <div class="col">
-  <p>P3 showed the concurrency win bites where memory binds — long sessions, because full-attention KV grows <span class="math">O(t)</span> and the aggressive window that would help everywhere is quality-broken. The gist changes that trade. A fixed-size gist makes per-stream KV <b>O(1) in duration</b> — sink + window + gist, independent of how long the stream runs — and it <b>buys back ~42% of the quality</b> pure bounded-KV loses at the aggressive 2.8× footprint. Bounded memory at every length turns streaming-TTS concurrency from <b>memory-bound to compute-bound at constant per-stream cost</b>.</p>
+  <p>P3 showed the concurrency win bites where memory binds — long sessions, because full-attention KV grows <span class="math">O(t)</span> and the aggressive window that would help everywhere is quality-broken. The gist changes that trade. A fixed-size gist makes per-stream KV <b>O(1) in duration</b> — sink + window + gist, independent of how long the stream runs — and — Pareto-dominating pure windowing — it gives <b>both</b> more concurrency and better quality (0.57 @ 2.8× vs 0.63–0.86 for pure windowing at any window, +3% memory). Bounded memory at every length turns streaming-TTS concurrency from <b>memory-bound to compute-bound at constant per-stream cost</b>.</p>
 
   <div class="callout"><b>The claim, stated honestly</b>
-  Demonstrated end-to-end, and <b>partial</b>. Established: (a) the frontier is a well-posed target; (b) adaptation alone is information-capped; (c) the gist recovers the evicted conditioning (capacity 98%, generalization to held-out relMSE 0.0001, decode exact 1.2e-4); (d) read as a bounded correction + DAgger-trained on its own generations, it improves free-running WER 0.86 → 0.64 at 2.8×. It does <b>not</b> yet reach parity with full (0.64 vs 0.32).</p>
+  Demonstrated end-to-end, and <b>partial</b>. Established: (a) the frontier is a well-posed target; (b) adaptation alone is information-capped; (c) the gist recovers the evicted conditioning (capacity 98%, generalization to held-out relMSE 0.0001, decode exact 1.2e-4); (d) read as a bounded correction + DAgger-trained on its own generations, it <b>Pareto-dominates pure bounded-KV</b> (0.57 @ 2.8× vs 0.63–0.86 any window, +3% memory) — both more concurrency and better quality. It does <b>not</b> yet reach parity with full (0.57 vs 0.32).</p>
   </div>
 
   <p><b>Closing the remaining gap</b> (characterized, not claimed): more DAgger rounds — the trend is monotonic; more and longer training data; a larger gist; and the window/gist Pareto (a less aggressive window + gist). Read the ladder: the <a href="serving.html">P3 serving frontier</a> that framed the target, the <a href="p1_results.html">P1 sink+window study</a>, and the <a href="index.html">original proposal</a>.</p>
