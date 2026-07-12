@@ -315,3 +315,31 @@ learned **landmark/summary tokens** (AutoCompressor/Gisting-style) that periodic
 evicted blocks and are attended exactly, still O(1) per stream. That is the next substantial
 lever, not another marginal tweak. The shipped result stands: the linear-attention gist
 Pareto-dominates pure bounded-KV (0.57 @ 2.8×), which is the deployable win.
+
+## Landmark gist: the plateau is the READ, not the compression (definitive)
+
+Built a faithful landmark-token gist (N learned per-head pooling queries softmax-pool the evicted
+KV into N landmark (k,v) pairs; query reads them via EXACT softmax — no lossy linear approximation;
+O(1), gates init 0, memory-efficient via SDPA pooling with a broadcastable mask).
+
+Teacher-forced held-out tail relMSE (gate-only):
+
+| gist state | tail relMSE | % closed |
+|-----------|-------------|----------|
+| linear (φ=elu+1) | 0.016 | 79% |
+| multi-γ K=5 | 0.0146 | 81% |
+| landmark N=8 | 0.0159 | 79% |
+| landmark N=16 | 0.0160 | 79% |
+
+**Every compression mechanism plateaus at ~79%** — lossy linear, multi-timescale, and faithful
+softmax-pooled landmarks (even N=16) are indistinguishable. So the 0.57 free-running plateau is
+**NOT a gist-state (compression) limit** — it is the **bounded-correction READ**: a frozen backbone
++ a gated gist correction can only use ~79% of the evicted information, no matter how faithfully the
+gist stores it. The full LoRA closes 99.9% but over-relies (0.99); gate-only is the ONLY stable read
+and caps at 79%. This definitively localizes the plateau to the read/adaptation tradeoff, not the
+memory mechanism.
+
+**Implication for parity:** closing the last gap needs an *adaptive-but-robust* read (backbone
+capacity that stays robust to free-running drift — heavy free-running/DAgger curriculum, or an
+architectural change), NOT a better gist state. The shipped result stands: linear gist
+Pareto-dominates pure bounded-KV (0.57 @ 2.8×). Parity remains genuinely open.
