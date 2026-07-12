@@ -219,3 +219,18 @@ footprint** (window(256) 3.9 MB + text sink ~20 MB). So the gist barely touches 
 memory: the **2.8× concurrency of W256 is preserved** while the gist buys back ~42% of the
 quality. Bounded O(1)-KV that improves BOTH concurrency and quality simultaneously — not a
 trade of one for the other.
+
+## Rung 2 — levers beyond DAgger-r1: what does NOT help (0.636 is the W256 plateau)
+
+- **DAgger round 2** (retrain on round-1's generations): 0.713, WORSE — overfit the small
+  self-generated set, lost the good low runs. Iterating DAgger regresses.
+- **gate + full LoRA, DAgger-trained**: teacher-forced relMSE 0.0001 (perfect) but WER 0.968.
+  The full LoRA over-relies on the gist even when trained on drift data — gate-only is the ONLY
+  stable read; any LoRA co-adaptation amplifies free-running drift.
+- **gate-only, long-train** (2500 steps, higher lr): 0.693 — no gain. Gate-only (31K params) is
+  capacity-limited and plateaus.
+
+So **0.636 (gate-only + 1 DAgger round) is the W256 plateau.** Pushing quality further means
+trading a little concurrency: the **window/gist Pareto** — a bigger window gives a better base,
+and the gist shifts the whole quality-vs-window curve. The honest "both" framing is that the
+gist lets you run a SMALLER window (more concurrency) at a given quality.
