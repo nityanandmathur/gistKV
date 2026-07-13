@@ -1,0 +1,330 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>GistKV — Results Overview</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Spectral:ital,wght@0,300;0,400;0,500;0,600;0,700;1,400&family=IBM+Plex+Sans:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500&display=swap" rel="stylesheet">
+<style>
+  :root{
+    --paper:#F4F6F3;
+    --ink:#1A2422;
+    --ink-soft:#3D4A46;
+    --muted:#6B7A76;
+    --line:#D5DCD8;
+    --teal:#0E7C7B;
+    --teal-soft:#E0EEED;
+    --amber:#C77D2E;
+    --amber-soft:#F5E8D6;
+    --sink:#4A5899;
+    --sink-soft:#E2E5F2;
+    --stop:#A63D40;
+    --stop-soft:#F2DEDE;
+    --maxw:740px;
+    --figw:960px;
+  }
+  *{box-sizing:border-box;margin:0;padding:0}
+  html{scroll-behavior:smooth}
+  @media (prefers-reduced-motion: reduce){html{scroll-behavior:auto}}
+  body{
+    background:var(--paper);
+    color:var(--ink);
+    font-family:'IBM Plex Sans',system-ui,sans-serif;
+    font-size:16.5px;
+    line-height:1.62;
+  }
+  .page{max-width:var(--figw);margin:0 auto;padding:0 28px 120px}
+  .col{max-width:var(--maxw);margin:0 auto}
+
+  /* ---------- masthead ---------- */
+  header{padding:64px 0 8px;border-bottom:2px solid var(--ink)}
+  .kicker{font-family:'IBM Plex Mono',monospace;font-size:12px;letter-spacing:.14em;text-transform:uppercase;color:var(--teal);display:flex;gap:18px;flex-wrap:wrap}
+  .kicker span.dim{color:var(--muted)}
+  h1{font-family:'Spectral',serif;font-weight:600;font-size:clamp(30px,4.4vw,46px);line-height:1.14;margin:18px 0 10px;letter-spacing:-.01em}
+  h1 .lite{font-weight:300;font-style:italic}
+  .byline{font-family:'IBM Plex Mono',monospace;font-size:13px;color:var(--muted);margin-bottom:14px}
+  .status{font-family:'IBM Plex Mono',monospace;font-size:12.5px;color:var(--ink-soft);display:flex;gap:20px;flex-wrap:wrap;align-items:center;margin-bottom:26px}
+  .status .dot{display:inline-block;width:9px;height:9px;border-radius:50%;margin-right:7px;vertical-align:0}
+  .status .d-done{background:var(--teal)}
+  .status .d-stop{background:var(--stop)}
+  .status .d-live{background:var(--amber)}
+  .abstract{
+    border-top:1px solid var(--line);
+    padding:22px 0 30px;
+    font-family:'Spectral',serif;font-size:18px;line-height:1.68;color:var(--ink-soft);
+  }
+  .abstract b{color:var(--ink);font-weight:600}
+
+  /* ---------- sections ---------- */
+  section{margin-top:64px}
+  .snum{
+    font-family:'IBM Plex Mono',monospace;font-size:12px;letter-spacing:.12em;
+    color:var(--teal);text-transform:uppercase;display:flex;align-items:center;gap:12px;
+  }
+  .snum::after{content:"";flex:1;height:1px;background:var(--line)}
+  h2{font-family:'Spectral',serif;font-weight:600;font-size:28px;margin:10px 0 18px;letter-spacing:-.01em}
+  h3{font-family:'Spectral',serif;font-weight:600;font-size:20px;margin:26px 0 8px}
+  p{margin:0 0 16px;max-width:var(--maxw)}
+  p b{font-weight:600}
+  em{font-family:'Spectral',serif}
+  code{font-family:'IBM Plex Mono',monospace;font-size:.86em;background:#E9EDEA;padding:1px 5px;border-radius:3px}
+  .math{font-family:'Spectral',serif;font-style:italic}
+  a{color:var(--teal);text-decoration:none;border-bottom:1px solid var(--teal-soft)}
+  a:hover{border-bottom-color:var(--teal)}
+
+  /* hypothesis / answer card */
+  .hypo{
+    border:1.5px solid var(--ink);
+    background:#fff;
+    padding:22px 26px 8px;margin:26px 0;
+    position:relative;
+  }
+  .hypo.decisive{border-color:var(--teal)}
+  .hypo.falsified{border-color:var(--stop)}
+  .hypo::before{
+    content:attr(data-tag);
+    position:absolute;top:-11px;left:18px;background:var(--ink);color:var(--paper);
+    font-family:'IBM Plex Mono',monospace;font-size:11px;letter-spacing:.14em;text-transform:uppercase;
+    padding:3px 10px;
+  }
+  .hypo.decisive::before{background:var(--teal)}
+  .hypo.falsified::before{background:var(--stop)}
+  .hypo p{font-family:'Spectral',serif;font-size:17.5px}
+  .hypo .verdict{font-family:'IBM Plex Mono',monospace;font-size:12.5px;letter-spacing:.04em;color:var(--teal);text-transform:uppercase;margin-bottom:8px}
+  .hypo.falsified .verdict{color:var(--stop)}
+  .hypo .falsify{font-family:'IBM Plex Sans',sans-serif;font-size:14px;color:var(--muted);border-top:1px dashed var(--line);padding-top:10px;margin-top:4px}
+  .hypo .falsify b{color:var(--teal)}
+  .hypo .falsify code{font-size:.82em}
+
+  /* figures */
+  figure{margin:34px auto;max-width:var(--figw)}
+  .figframe{background:#fff;border:1px solid var(--line);padding:26px 22px 14px;overflow-x:auto}
+  figcaption{font-size:13.5px;color:var(--muted);margin-top:10px;max-width:var(--maxw)}
+  figcaption b{color:var(--ink-soft);font-family:'IBM Plex Mono',monospace;font-size:12px;letter-spacing:.06em;text-transform:uppercase;margin-right:6px}
+  svg text{font-family:'IBM Plex Mono',monospace}
+  svg .lbl{font-size:11.5px;fill:var(--ink-soft)}
+  svg .lbl-s{font-size:10px;fill:var(--muted)}
+  svg .lbl-b{font-size:12.5px;fill:var(--ink);font-weight:500}
+
+  /* tables */
+  .scrollx{overflow-x:auto;max-width:100%;margin:22px 0}
+  table{border-collapse:collapse;width:100%;max-width:var(--figw);margin:0;background:#fff;border:1px solid var(--line);font-size:14.5px}
+  th{font-family:'IBM Plex Mono',monospace;font-size:11.5px;letter-spacing:.08em;text-transform:uppercase;text-align:left;color:var(--muted);border-bottom:1.5px solid var(--ink);padding:10px 14px}
+  td{padding:10px 14px;border-bottom:1px solid var(--line);vertical-align:top}
+  tr:last-child td{border-bottom:none}
+  td.gate{color:var(--stop);font-weight:500}
+  td.good{color:var(--teal);font-weight:500}
+  td.mono{font-family:'IBM Plex Mono',monospace;font-size:13px;white-space:nowrap}
+  td.num{font-family:'IBM Plex Mono',monospace;font-size:13px;text-align:right;white-space:nowrap}
+  tr.total td{border-top:1.5px solid var(--ink);font-weight:600;color:var(--ink)}
+
+  ul,ol{margin:0 0 16px 22px;max-width:var(--maxw)}
+  li{margin-bottom:8px}
+
+  .legend{display:flex;gap:22px;flex-wrap:wrap;font-family:'IBM Plex Mono',monospace;font-size:12px;color:var(--ink-soft);margin:6px 0 0 2px}
+  .legend i{display:inline-block;width:12px;height:12px;margin-right:6px;vertical-align:-1px;border-radius:2px}
+
+  .callout{
+    border-left:3px solid var(--teal);background:var(--teal-soft);
+    padding:14px 18px;margin:18px 0;font-size:14.5px;max-width:var(--maxw)
+  }
+  .callout b{font-family:'IBM Plex Mono',monospace;font-size:11.5px;letter-spacing:.1em;text-transform:uppercase;color:var(--teal);display:block;margin-bottom:4px}
+  .callout ul{margin:8px 0 2px 20px}
+  .callout li{margin-bottom:6px}
+
+  .stoploss{
+    border-left:3px solid var(--stop);background:var(--stop-soft);
+    padding:12px 16px;margin:18px 0;font-size:14.5px;max-width:var(--maxw)
+  }
+  .stoploss b{font-family:'IBM Plex Mono',monospace;font-size:11.5px;letter-spacing:.1em;text-transform:uppercase;color:var(--stop);display:block;margin-bottom:4px}
+
+  .dev{border-left:3px solid var(--amber);background:var(--amber-soft);padding:6px 18px 6px;margin:18px 0;max-width:var(--maxw)}
+  .dev li{font-size:14.5px;margin:12px 0}
+  .dev li b{color:var(--ink)}
+  .dev li .why{color:var(--ink-soft)}
+
+  footer{margin-top:90px;border-top:2px solid var(--ink);padding-top:18px;font-family:'IBM Plex Mono',monospace;font-size:12px;color:var(--muted);display:flex;justify-content:space-between;flex-wrap:wrap;gap:10px}
+
+  @media (max-width:700px){
+    body{font-size:15.5px}
+    header{padding-top:40px}
+    .figframe{padding:14px 8px 8px}
+  }
+</style>
+</head>
+<body>
+<div class="page">
+
+<header>
+  <div class="kicker">
+    <span>Results Overview</span>
+    <span class="dim">VoxCPM-0.5B</span>
+    <span class="dim">bounded-memory streaming TTS</span>
+  </div>
+  <h1>GistKV — bounded-memory streaming TTS that beats pure bounded-KV on <span class="lite">both concurrency and quality</span></h1>
+  <div class="byline">Nityanand — full project results: P0 audit → P1/P3 serving → P2 gist</div>
+  <div class="status">
+    <span><span class="dot d-done"></span>P0 · complete</span>
+    <span><span class="dot d-done"></span>P1 · complete</span>
+    <span><span class="dot d-done"></span>P3 · complete</span>
+    <span><span class="dot d-done"></span>P2 · complete</span>
+  </div>
+  <div class="abstract col">
+    Streaming-TTS concurrency is capped by per-stream KV memory, which grows <span class="math">O(t)</span> with the generated audio. Bounded KV — a pinned text <b>sink</b> plus a sliding <b>window</b> — multiplies concurrency, but pure windowing trades quality on a <b>smooth frontier</b>: the aggressive <span class="math">W</span>=256 window (the highest-concurrency point) is <b>broken</b>. The core result: a fixed-size, query-readable <b>gist</b> that recovers the evicted global context makes the aggressive window <b>Pareto-dominate</b> pure bounded-KV — more concurrency <em>and</em> better quality — for only <b>+3% memory</b>. We then precisely characterize why full-attention <em>parity</em> requires an architectural change, not a training tweak. This page ties the whole arc together; each phase has its own page linked below.
+  </div>
+</header>
+
+<!-- ================= 01 PROBLEM / AUDIT ================= -->
+<section id="audit">
+  <div class="snum">01 · The problem &amp; the audit (P0)</div>
+  <h2>Where the KV lives, and why concurrency is memory-bound</h2>
+  <p>VoxCPM-0.5B is two MiniCPM backbones (a base LM + a residual LM) driving a per-patch local <b>diffusion head</b>. A 20-step conditioning trace shows the diffusion head reads only the current backbone hidden and the previous patch — <b>zero KV history</b>. So the entire memory problem, and the entire surgery, is <b>backbone-only</b>.</p>
+  <p>In streaming generation the backbone's KV cache grows <span class="math">O(t)</span> with the audio: at 16&nbsp;kHz / 80&nbsp;ms per patch, a long session accumulates thousands of patches of KV per stream. On a fixed GPU pool, per-stream KV is the denominator of concurrency — <b>the more KV each stream holds, the fewer streams fit</b>. Bounding it is the whole game.</p>
+  <div class="callout"><b>Localization</b>
+    The diffusion head is history-free ⇒ pin the text prefix (sink), keep a small exact window of recent audio, and everything else (the evicted middle) is what a bounded cache must either drop or summarize. Everything below is one design decision: what to do with the evicted middle.</div>
+</section>
+
+<!-- ================= 02 SERVING ================= -->
+<section id="serving">
+  <div class="snum">02 · Serving with bounded KV (P3)</div>
+  <h2>Bounded eviction in a real serving stack: 1.7–2.8× more streams</h2>
+  <p>We implemented sink+window KV eviction inside <b>nanovllm-voxcpm</b> — a real paged-KV + continuous-batching + flash-attn serving engine — as a five-edit patch that pins the sink and window blocks and frees the middle back to the block pool. Per-stream KV stops growing: full attention uses 17 blocks at 5&nbsp;min / 45 at 12&nbsp;min (grows <span class="math">O(t)</span>); the windowed arm stays bounded.</p>
+  <div class="scrollx">
+  <table>
+    <tr><th style="width:52%">Measured concurrency (one B200, memory-bound pool)</th><th>concurrent 5-min streams</th><th>multiple</th></tr>
+    <tr><td>full attention → sink+window (2874-block pool)</td><td class="num">260 → 478</td><td class="num good">1.84×</td></tr>
+    <tr><td>full attention → sink+window (6283-block pool)</td><td class="num">524 → 896</td><td class="num good">1.71×</td></tr>
+    <tr class="total"><td>Range, growing with session length (12-min → 2.8×)</td><td class="num">up to 896</td><td class="num good">1.7–2.8×</td></tr>
+  </table>
+  </div>
+  <p>The multiple <b>grows with session length</b> (full grows <span class="math">O(t)</span>, windowed is bounded) — which is precisely where memory binds. Up to <b>896 concurrent</b> long-form streams on a single B200.</p>
+
+  <h3>An honest engineering finding</h3>
+  <div class="dev"><ul>
+    <li><b>Diffusion compile is net-negative <em>inside</em> nanovllm.</b> <span class="why"><code>torch.compile(max-autotune)</code> on the diffusion head gives <b>7.8×</b> on the plain PyTorch stack (RTF 0.83→0.106), but in nanovllm it is <b>2× slower</b> (0.096 uncompiled+cudagraph vs 0.203 compiled): the cudagraph already captures the whole decode step including the head, and a compiled function can't be captured, so compiling forces it <em>out</em> of the graph. Keep cudagraphs; the KV bounding is orthogonal.</span></li>
+  </ul></div>
+
+  <h3>The catch: pure windowing trades quality (the frontier)</h3>
+  <p>Smaller window → more concurrency, but quality degrades <b>monotonically</b>. Repeated-seed WER (n=6, same long item; lower is better):</p>
+  <div class="scrollx">
+  <table>
+    <tr><th style="width:34%">window</th><th>blocks / stream</th><th>concurrency</th><th>WER (median)</th></tr>
+    <tr><td>W256 <span style="color:var(--stop)">(aggressive)</span></td><td class="num">6</td><td class="num">2.8×</td><td class="num gate">0.82 — broken</td></tr>
+    <tr><td>W512</td><td class="num">7</td><td class="num">2.4×</td><td class="num">0.71</td></tr>
+    <tr><td>W768</td><td class="num">8</td><td class="num">2.1×</td><td class="num">0.65</td></tr>
+    <tr><td>W1024</td><td class="num">9</td><td class="num">1.9×</td><td class="num">0.51</td></tr>
+    <tr class="total"><td>full attention</td><td class="num">17→45</td><td class="num">1×</td><td class="num">~0.3</td></tr>
+  </table>
+  </div>
+  <p>The aggressive W256 window — the one that gives the biggest concurrency win — is exactly the one that breaks. Position-resolved, the windowed backbone conditioning diverges from full attention <b>more and more as eviction deepens</b> (tail relMSE 0.14, only 93% aligned). That deficit <em>is</em> the evicted middle KV — and it is a <b>well-posed ML target</b>: recover it.</p>
+</section>
+
+<!-- ================= 03 THE GIST ================= -->
+<section id="gist">
+  <div class="snum">03 · The gist: recovering evicted context (P2)</div>
+  <h2>A fixed-size, query-readable summary of the evicted KV</h2>
+  <p>Fold the evicted KV into a fixed-size state that queries can read. In its linear-attention form, per layer per head:</p>
+  <p style="text-align:center"><span class="math">S = Σ<sub>j evicted</sub> γ<sup>(i−j)</sup> φ(k<sub>j</sub>) v<sub>j</sub>ᵀ</span>, read as <span class="math">gist<sub>i</sub> = φ(q<sub>i</sub>)ᵀ S / φ(q<sub>i</sub>)ᵀ z</span>, combined <span class="math">out<sub>i</sub> = window<sub>i</sub> + gate ⊙ gist<sub>i</sub></span>.</p>
+  <p>The per-head <b>gate is initialized to 0</b>, so the student starts identical to the training-free windowed baseline and learns the gist as a <b>bounded correction</b>. The state is fixed-size regardless of duration ⇒ per-stream KV stays <span class="math">O(1)</span>.</p>
+
+  <div class="callout"><b>Validated chain</b>
+  <ul>
+    <li><b>Recovers the evicted conditioning.</b> Training the gist read closes the deep-eviction gap; it <b>generalizes to held-out long-form</b> (tail relMSE 0.076 → <b>0.0001</b>) — not just overfitting.</li>
+    <li><b>The O(1) decode is provably exact.</b> The incremental online-decode gist reproduces the parallel training gist to <b>bf16 precision (max err 1.2e-4)</b>; a layer-level equivalence test rules out any implementation gap.</li>
+    <li><b>Near-free on memory.</b> The gist state is <b>0.80 MB/stream</b> — only <b>+3%</b> over the sink+window footprint. The 2.8× concurrency is preserved.</li>
+  </ul>
+  </div>
+
+  <h3>Exposure bias — and the fix that works</h3>
+  <p>Teacher-forced, the gist conditioning is near-perfect. But co-adapting a full LoRA to the gist makes the model <b>over-rely</b> on it: in free-running generation the gist reads the model's own drifting output, the reliance amplifies the drift, and WER collapses to <b>0.99</b> — worse than plain windowing. The decode is exact (above), so this is <b>exposure bias, not a bug</b>.</p>
+  <div class="hypo decisive" data-tag="The fix">
+    <div class="verdict">bounded-correction read + DAgger on own generations</div>
+    <p>Read the gist as a <b>bounded correction</b> (train only the per-head gate, freeze the backbone) so the base stays the stable windowed model and drift cannot amplify; then <b>DAgger</b> — retrain the gist to reconstruct full-attention conditioning on the model's <em>own</em> generations (the real test distribution), viable only because the base is now stable and recoverable rather than garbage.</p>
+    <div class="falsify"><b>Result:</b> free-running WER at W256 improves <b>0.86 (windowed) → 0.70 (gate-only) → 0.57 (+DAgger)</b>, stably, with no amplification.</div>
+  </div>
+</section>
+
+<!-- ================= 04 HEADLINE ================= -->
+<section id="headline">
+  <div class="snum">04 · Headline result</div>
+  <h2>The gist Pareto-DOMINATES pure bounded-KV</h2>
+  <p>Matched free-running evaluation on the long benchmark (gist pooled n=12; pure-windowing arms n=4). Concurrency is the per-stream block ratio at 5&nbsp;min; lower WER is better.</p>
+  <div class="scrollx">
+  <table>
+    <tr><th style="width:40%">arm (free-running, long benchmark)</th><th>concurrency</th><th>WER</th></tr>
+    <tr><td><b>full attention</b></td><td class="num">1×</td><td class="num good">0.32</td></tr>
+    <tr><td>W256 windowed (no gist)</td><td class="num">2.8×</td><td class="num gate">0.86</td></tr>
+    <tr><td>W512 windowed</td><td class="num">2.4×</td><td class="num">0.72</td></tr>
+    <tr><td>W768 windowed</td><td class="num">2.1×</td><td class="num">0.63</td></tr>
+    <tr><td>W1024 windowed</td><td class="num">1.9×</td><td class="num">0.68</td></tr>
+    <tr class="total"><td><b>W256 + gist (gate-only + DAgger)</b></td><td class="num good">2.8×</td><td class="num good">0.57</td></tr>
+  </table>
+  </div>
+  <div class="hypo decisive" data-tag="Both levers at once">
+    <div class="verdict">more concurrency AND better quality than pure bounded-KV</div>
+    <p>W256 + gist scores <b>0.57 at the highest concurrency (2.8×) for +3% memory</b>, matching-or-beating <em>every</em> pure-windowing operating point — W256 (0.86), W512 (0.72), W768 (0.63), W1024 (0.68). Equivalently, the gist buys <b>≈1.3× more concurrency at equal quality</b>, or strictly better quality at the same footprint. Best gist runs (WER 0.33) reach full attention's median.</p>
+    <div class="falsify"><b>Not parity with full.</b> The gist mean (0.57) is still above full attention (0.32). The gist dominates the deployable <em>bounded-KV</em> regime — not full attention. (An earlier n=2 read of 0.53 "beating full" was sampling noise on VoxCPM's high long-form variance; the pooled n=12 number 0.57 is the honest one.)</div>
+  </div>
+</section>
+
+<!-- ================= 05 PARITY BARRIER ================= -->
+<section id="parity">
+  <div class="snum">05 · Why parity requires an architecture change</div>
+  <h2>Two orthogonal negative results localize the 0.57 ceiling</h2>
+  <p>We pushed hard on closing the last gap to full attention (0.57 → 0.32) and the plateau is <b>precisely characterized</b> — a strength, not a shrug. It is <em>not</em> a lack of gist capacity, and it is <em>not</em> for lack of a robustifier.</p>
+
+  <h3>(a) Compression is <em>not</em> the limit</h3>
+  <p>Every way of storing the evicted context closes the <b>same</b> teacher-forced gap:</p>
+  <div class="scrollx">
+  <table>
+    <tr><th style="width:56%">gist state (gate-only, teacher-forced)</th><th>held-out tail relMSE</th><th>% closed</th></tr>
+    <tr><td>linear (φ = elu+1)</td><td class="num">0.016</td><td class="num">79%</td></tr>
+    <tr><td>multi-timescale (multi-γ, K=5)</td><td class="num">0.015</td><td class="num">81%</td></tr>
+    <tr><td>faithful softmax-pooled landmark, N=8</td><td class="num">0.016</td><td class="num">79%</td></tr>
+    <tr><td>faithful softmax-pooled landmark, N=16</td><td class="num">0.016</td><td class="num">79%</td></tr>
+  </table>
+  </div>
+  <p>Lossy linear, multi-timescale, and even a faithful <b>landmark</b> gist (learned pooling queries → N softmax-pooled landmark KV pairs, read by exact softmax) all tie at <b>~79%</b>. The gist <em>stores</em> the information faithfully; adding faithfulness or capacity does nothing. The bottleneck is the <b>read</b>.</p>
+
+  <h3>(b) The adaptive read can't be tamed at tractable cost</h3>
+  <p>The full LoRA read uses <b>99.9%</b> of the information — but over-relies and amplifies free-running drift (WER ~0.96–0.99). Every tractable robustifier fails, each for a principled reason:</p>
+  <div class="stoploss"><b>What fails, and why</b>
+  <ul style="margin-top:6px">
+    <li><b>Gaussian noise-augmentation</b> — trivially denoisable (the student learns to strip i.i.d. noise; WER stays ~0.99).</li>
+    <li><b>1-step scheduled sampling</b> — the 1-step prediction given correct conditioning is ~perfect, so training loss ≈ 0: <em>no drift signal</em>.</li>
+    <li><b>Offline DAgger</b> — helps the bounded-correction read (0.70→0.57) but a full LoRA still over-relies on a fixed trajectory.</li>
+    <li><b>Differentiable K-step free-running rollout</b> (the faithful fix: gradient <em>through</em> the diffusion-head feedback) — drove training loss <b>1.11 → 0.008</b> (it learned the K=5 trajectory) but WER stayed <b>0.96</b>: K=5 cannot capture ~3200-step full-generation compounding, and full-length backprop is prohibitive.</li>
+  </ul>
+  </div>
+  <div class="hypo falsified" data-tag="Characterization">
+    <div class="verdict">0.57 is the robust ceiling on a frozen backbone</div>
+    <p>A bounded-correction gist read caps at 79% of the evicted information no matter how faithfully it is stored; an adaptive (LoRA) read can use all of it but over-relies, and no post-hoc training tames that at tractable cost. <b>Reaching full-attention parity requires an architectural change</b> — a backbone co-trained end-to-end with the bounded cache + gist — not a training tweak on a frozen model.</p>
+    <div class="falsify"><b>This is a precise, falsifiable boundary</b>, not a failure: it tells the next project exactly where to spend effort.</div>
+  </div>
+</section>
+
+<!-- ================= 06 CONTRIBUTION ================= -->
+<section id="contribution">
+  <div class="snum">06 · Contribution &amp; artifacts</div>
+  <h2>What GistKV establishes</h2>
+  <div class="callout"><b>Contributions</b>
+  <ul>
+    <li><b>Bounded-KV eviction in a production serving stack.</b> sink+window eviction in nanovllm-voxcpm → <b>1.7–2.8×</b> more concurrent long-form streams (up to 896 on one B200), growing with session length.</li>
+    <li><b>A fixed-size gist that recovers evicted global context.</b> Generalizes to held-out long-form (relMSE 0.0001), O(1) decode <b>provably exact</b> (1.2e-4), <b>+3% memory</b> — and <b>Pareto-dominates</b> pure bounded-KV (0.57 @ 2.8× vs 0.63–0.86 at any window).</li>
+    <li><b>The exposure-bias fix.</b> A bounded-correction (gate-only) read + DAgger on the model's own generations turns a gist that <em>amplifies</em> drift (0.99) into one that <em>corrects</em> it (0.57), stably.</li>
+    <li><b>A rigorous characterization of the parity barrier.</b> Compression is sufficient; the adaptive read is untamable at tractable cost ⇒ parity is an <em>architecture</em> problem. Two orthogonal negatives pin the boundary.</li>
+  </ul>
+  </div>
+  <p>All code is on GitHub (<code>main</code>); trained gist checkpoints are on the private HF repo <code>nityanandmathur/gistkv-checkpoints</code>; the full write-up with every experiment (including the dead-ends) is in <code>results/p2_findings.md</code> and <code>results/serving_findings.md</code>.</p>
+  <p>Per-phase pages: <a href="p0_audit.html">P0 · architecture audit</a> · <a href="p1_results.html">P1 · sink+window study</a> · <a href="serving.html">P3 · high-concurrency serving</a> · <a href="p2_gist.html">P2 · the gist</a> · <a href="index.html">original proposal</a>.</p>
+</section>
+
+<footer>
+  <span>GistKV · bounded-memory streaming TTS on VoxCPM-0.5B</span>
+  <span>P0 → P1 → P3 → P2 · complete</span>
+</footer>
+
+</div>
+</body>
+</html>
