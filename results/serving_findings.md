@@ -216,3 +216,43 @@ gist nor a smaller block_size (both *memory* levers) can help it. The gist's win
 memory-bound regime: long/medium-form (>20–40 s). The lever for short-utterance concurrency is
 **decode speed** (cudagraph — already ~0.096 RTF/10× realtime — + distillation/quantization).
 Structural map: gist/bounded-KV → long-form concurrency; decode-speed → short-utterance.
+
+## Short-utterance window floor (gist WER vs window, long-form corpus)
+
+Fresh gate-only gist trained per-window on the long-form corpus, then WER (whisper, n=4):
+
+| window | held-out tail relMSE | WER (n=4) | vs windowing (0.86) |
+|--------|----------------------|-----------|---------------------|
+| W64    | 0.060 | 0.856 | no better — collapses |
+| W128   | 0.043 | 0.845 | no better — collapses |
+| W256   | 0.027 | 0.721 | recovers (DAgger-refined: 0.57) |
+
+**W256 is a hard floor for gate-only gist quality.** Below it (W128/W64) the window evicts so
+much that the bounded-correction gist can no longer recover — WER returns to pure-windowing level
+(~0.85). So the memory win cannot be pushed to shorter utterances by shrinking the window; W256
+(~20 s of audio context, 1 paged block) is the aggressive operating point. This matches the
+block_size floor and the "short utterances are compute-bound" structural conclusion: sub-20 s
+utterances are not helped by a finer/smaller window.
+
+## Phase 3 — context-aware TTS at bounded memory (honest, INCONCLUSIVE in read-speech)
+
+Reframe: the gist is a *context compressor* → "context-aware TTS at the concurrency of
+context-free TTS." Two experiments on VoxCPM v1 + LibriTTS long-form:
+
+- **2a (context length):** generate a passage tail with short (1-utt ~5 s) vs full (~50 s) context
+  as the VoxCPM prompt; measure prosodic-register match to the real continuation. Full-context
+  improved match **+38%** (n=12). BUT this is confounded — full context is also just *more
+  reference audio* (better voice/level clone).
+- **Adversarial control (the important one):** length- AND speaker-matched — ~48 s *adjacent*
+  (immediately preceding) vs ~48 s *far* (same chapter, earlier) context. Only continuity differs.
+  Result at n=16: adjacent beats far **+17% on the mean, but wins only 7/16 passages** — the mean
+  is outlier-driven and the median passage favors far. Combined with the n=3 smoke (−3%), the
+  effect is **noise-dominated / not robust**.
+
+**Honest conclusion:** in read audiobook speech (LibriTTS), adjacent context carries little
+prosodic information beyond the speaker's general register, so the context-continuity benefit is
+small and unresolved. The +38% in 2a is largely the reference-audio-length effect. A genuine
+"context understanding" result needs **expressive/conversational data** and likely a model built
+to consume context — motivating the move to **VoxCPM2** (native context-token budget). The gist's
+clean, established win remains the long-form *memory* regime (W256, 2.8×, Pareto-dominant,
+perceptual parity), not short-utterance or read-speech context.

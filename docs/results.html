@@ -304,9 +304,55 @@
   </div>
 </section>
 
-<!-- ================= 06 CONTRIBUTION ================= -->
+<!-- ================= 06 SHORT-UTTERANCE LIMITS ================= -->
+<section id="shortform">
+  <div class="snum">06 · The short-utterance limit (what the gist can<span class="lite">not</span> do)</div>
+  <h2>The gist is a long-form <em>memory</em> lever — short utterances are compute-bound</h2>
+  <p>Voice-agent replies are short (5–15&nbsp;s). We tested whether the win extends there, one variable at a time. It does not — and the reason is structural, not a tuning failure.</p>
+
+  <h3>(a) The window cannot be pushed below one block</h3>
+  <p>Fresh gate-only gist trained per-window on the long-form corpus, then WER (whisper, n=4):</p>
+  <div class="scrollx">
+  <table>
+    <tr><th style="width:40%">window</th><th>held-out tail relMSE</th><th>WER (n=4)</th><th>vs windowing 0.86</th></tr>
+    <tr><td>W64</td><td class="num">0.060</td><td class="num gate">0.856</td><td>collapses</td></tr>
+    <tr><td>W128</td><td class="num">0.043</td><td class="num gate">0.845</td><td>collapses</td></tr>
+    <tr class="total"><td><b>W256</b> (1 block, ~20&nbsp;s)</td><td class="num">0.027</td><td class="num good">0.721</td><td>recovers (DAgger 0.57)</td></tr>
+  </table>
+  </div>
+  <p>Below W256 the window evicts so much that the bounded-correction gist can no longer recover — WER returns to pure-windowing level. <b>W256 (~20&nbsp;s of context, one paged block) is a hard quality floor.</b></p>
+
+  <h3>(b) The block granularity is a hard kernel floor</h3>
+  <p>An isolated test (<code>tests/test_flash_blocksize.py</code>): <code>flash_attn_with_kvcache</code> (2.8.3) is correct at block_size 256 but <b>raises</b> <code>"Paged KV cache block size must be divisible by 256"</code> at 128/64/32/16. Sub-256 paged blocks are impossible with this kernel.</p>
+
+  <div class="hypo falsified" data-tag="Structural map">
+    <div class="verdict">short-utterance concurrency is compute-bound, not memory-bound</div>
+    <p>A 5–15&nbsp;s utterance is ~1 block (~3.9&nbsp;MB KV); a 183&nbsp;GB B200 holds tens of thousands → memory never binds, decode throughput does. So <b>neither the gist nor a smaller block can help short utterances</b> (both are memory levers). The gist's win is the memory-bound regime: <b>long/medium-form (&gt;20–40&nbsp;s)</b>. The lever for short-utterance concurrency is decode <em>speed</em> (cudagraph — already ~10× realtime — + distillation/quant).</p>
+  </div>
+</section>
+
+<!-- ================= 07 CONTEXT-AWARE (HONEST) ================= -->
+<section id="context">
+  <div class="snum">07 · Context-aware TTS at bounded memory (open direction)</div>
+  <h2>The gist as a <em>context compressor</em> — promising framing, unresolved in read-speech</h2>
+  <p>The strongest framing of the moat: the gist compresses arbitrary context into O(1) memory → <b>context-aware TTS at the concurrency of context-<em>free</em> TTS</b> (people avoid contextual TTS because context KV is memory-prohibitive at scale). We tested whether preceding context measurably helps VoxCPM&nbsp;v1 — and held the honest line.</p>
+  <div class="scrollx">
+  <table>
+    <tr><th style="width:44%">test (LibriTTS long-form, prosody match to real continuation)</th><th>result</th><th>reading</th></tr>
+    <tr><td>2a — short (1-utt) vs full (~50&nbsp;s) context</td><td class="num">+38%</td><td>context helps... but confounded by <em>reference length</em></td></tr>
+    <tr><td><b>control</b> — ~48&nbsp;s adjacent vs ~48&nbsp;s far, <b>length+speaker matched</b></td><td class="num gate">+17% mean, 7/16 wins</td><td>mean/median disagree → <b>noise-dominated</b></td></tr>
+  </table>
+  </div>
+  <div class="hypo" data-tag="Honest verdict">
+    <div class="verdict">no robust context-continuity effect in read audiobook speech</div>
+    <p>Once audio duration and speaker are held fixed, immediately-preceding context does <em>not</em> reliably beat earlier same-speaker context (mean is outlier-driven; the median passage favors far). The 2a &ldquo;+38%&rdquo; is largely the more-reference-audio effect. This is expected: <b>LibriTTS is neutral read speech</b>, where adjacency carries little prosodic information. A genuine context result needs <b>expressive/conversational data</b> and a model built to consume context — motivating the move to <b>VoxCPM2</b> (native context-token budget).</p>
+    <div class="falsify">Reported before it could become a plausible-but-wrong &ldquo;context works!&rdquo; headline — the adversarial length/speaker control is exactly what caught the confound.</div>
+  </div>
+</section>
+
+<!-- ================= 08 CONTRIBUTION ================= -->
 <section id="contribution">
-  <div class="snum">06 · Contribution &amp; artifacts</div>
+  <div class="snum">08 · Contribution &amp; artifacts</div>
   <h2>What GistKV establishes</h2>
   <div class="callout"><b>Contributions</b>
   <ul>
@@ -322,7 +368,7 @@
 
 <footer>
   <span>GistKV · bounded-memory streaming TTS on VoxCPM-0.5B</span>
-  <span>P0 → P1 → P3 → P2 · complete</span>
+  <span>P0 → P1 → P3 → P2 complete · P4 next: VoxCPM2 (native context tokens)</span>
 </footer>
 
 </div>
