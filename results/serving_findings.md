@@ -200,3 +200,19 @@ still gives 7.8× on the *plain* PyTorch stack, which has no cudagraph — the t
 optimize the launch overhead differently; nanovllm's cudagraph wins.) Either way the
 KV-cache bounding — the GistKV contribution — is **orthogonal** to the compile question
 and delivers the concurrency win above.
+
+## Block-size floor & the short-utterance regime (isolated tests)
+
+**flash-attn kernel constraint (single-variable test, `gistkv/tests/test_flash_blocksize.py`):**
+`flash_attn_with_kvcache` (2.8.3) is CORRECT at block_size 256 (err 0.0) but RAISES
+`RuntimeError: Paged KV cache block size must be divisible by 256` at 128/64/32/16. So the
+256-patch (~20 s) block floor is a hard flash-attn *kernel* requirement, not just nanovllm's
+assertion — sub-256 paged blocks are impossible with this stack.
+
+**Why it doesn't matter for short utterances anyway:** a 5–15 s utterance is ~1 block
+(~3.9 MB KV); a 183 GB B200 holds tens of thousands → memory never binds, decode throughput
+does. So short-utterance (voice-agent) TTS concurrency is **compute-bound**, and neither the
+gist nor a smaller block_size (both *memory* levers) can help it. The gist's win is the
+memory-bound regime: long/medium-form (>20–40 s). The lever for short-utterance concurrency is
+**decode speed** (cudagraph — already ~0.096 RTF/10× realtime — + distillation/quantization).
+Structural map: gist/bounded-KV → long-form concurrency; decode-speed → short-utterance.
