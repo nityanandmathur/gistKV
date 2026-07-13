@@ -70,10 +70,11 @@ class GistKVModel:
         if gist_ckpt is not None:
             from ..model.hybrid_attn import attach_gist_on_voxcpm
             ck = torch.load(gist_ckpt, map_location=device)
-            lsd = {k: v.to(self._dtype) for k, v in ck["lora"].items()}
-            _, unexpected = self.tts.load_state_dict(lsd, strict=False)
-            assert not unexpected, f"unexpected LoRA keys: {unexpected[:3]}"
-            self.tts.set_lora_enabled(True)
+            sd = ck["model"] if "model" in ck else ck["lora"]   # full-ft or LoRA checkpoint
+            sd = {k: v.to(self._dtype) for k, v in sd.items()}
+            self.tts.load_state_dict(sd, strict=False)
+            if "lora" in ck:
+                self.tts.set_lora_enabled(True)
             attach_gist_on_voxcpm(self.tts, ck["gate"], window, gamma=1.0)
 
     # -- generation ----------------------------------------------------------

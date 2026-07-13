@@ -63,12 +63,13 @@ def main():
     ap.add_argument("--train_manifest", default="ltrain")
     ap.add_argument("--val_manifest", default="lval")
     ap.add_argument("--init", default="")
+    ap.add_argument("--lora_r", type=int, default=16)
     ap.add_argument("--out", default=f"{DATA}/gist_W256.pt")
     args = ap.parse_args()
 
     path = snapshot_download("openbmb/VoxCPM-0.5B")
     lora = LoRAConfig(enable_lm=True, enable_dit=False, enable_proj=False,
-                      target_modules_lm=["q_proj", "k_proj", "v_proj", "o_proj"], r=16, alpha=32, dropout=0.0)
+                      target_modules_lm=["q_proj", "k_proj", "v_proj", "o_proj"], r=args.lora_r, alpha=2*args.lora_r, dropout=0.0)
     m = VoxCPMModel.from_local(path, optimize=False, training=True, lora_config=lora, device="cuda").to("cuda")
     m.train(); install_gist_attn(m.base_lm, m.residual_lm)
     if args.gate_only:
