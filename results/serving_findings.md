@@ -248,6 +248,13 @@ context-free TTS." Two experiments on VoxCPM v1 + LibriTTS long-form:
   Result at n=16: adjacent beats far **+17% on the mean, but wins only 7/16 passages** — the mean
   is outlier-driven and the median passage favors far. Combined with the n=3 smoke (−3%), the
   effect is **noise-dominated / not robust**.
+- **2b (the gist preserves the long-prompt benefit at O(1) memory) — POSITIVE:** repeat 2a with the
+  context prompt **gist-compressed** (W256 + gist) instead of full attention. gist-full context
+  scored **0.887 vs full-attention-full 0.901** (short-context 1.523), i.e. **+42%** — the gist
+  reproduces full-attention's long-prompt quality at bounded memory. A >256-patch *prompt* is
+  compressed faithfully, validating the compression mechanism on the context/reference itself (not
+  just self-generated history). What's confounded is the *content* claim (see control), not the
+  bounded-memory reproduction.
 
 **Honest conclusion:** in read audiobook speech (LibriTTS), adjacent context carries little
 prosodic information beyond the speaker's general register, so the context-continuity benefit is

@@ -339,14 +339,16 @@
   <div class="scrollx">
   <table>
     <tr><th style="width:44%">test (LibriTTS long-form, prosody match to real continuation)</th><th>result</th><th>reading</th></tr>
-    <tr><td>2a — short (1-utt) vs full (~50&nbsp;s) context</td><td class="num">+38%</td><td>context helps... but confounded by <em>reference length</em></td></tr>
+    <tr><td>2a — short (1-utt) vs full (~50&nbsp;s) context, <b>full attention</b></td><td class="num">+38%</td><td>long prompt helps... but is it <em>content</em> or just <em>reference length</em>?</td></tr>
+    <tr class="total"><td><b>2b</b> — same test, context <b>gist-compressed to O(1)</b></td><td class="num good">+42%</td><td>gist-full <b>0.887 ≈ 0.901</b> full-attn → <b>compression is faithful</b></td></tr>
     <tr><td><b>control</b> — ~48&nbsp;s adjacent vs ~48&nbsp;s far, <b>length+speaker matched</b></td><td class="num gate">+17% mean, 7/16 wins</td><td>mean/median disagree → <b>noise-dominated</b></td></tr>
   </table>
   </div>
-  <div class="hypo" data-tag="Honest verdict">
-    <div class="verdict">no robust context-continuity effect in read audiobook speech</div>
-    <p>Once audio duration and speaker are held fixed, immediately-preceding context does <em>not</em> reliably beat earlier same-speaker context (mean is outlier-driven; the median passage favors far). The 2a &ldquo;+38%&rdquo; is largely the more-reference-audio effect. This is expected: <b>LibriTTS is neutral read speech</b>, where adjacency carries little prosodic information. A genuine context result needs <b>expressive/conversational data</b> and a model built to consume context — motivating the move to <b>VoxCPM2</b> (native context-token budget).</p>
-    <div class="falsify">Reported before it could become a plausible-but-wrong &ldquo;context works!&rdquo; headline — the adversarial length/speaker control is exactly what caught the confound.</div>
+  <div class="hypo" data-tag="Two honest halves">
+    <div class="verdict">the compression mechanism works; the content question is unresolved in read-speech</div>
+    <p><b>The positive (2b):</b> a &gt;256-patch prompt, gist-compressed to a bounded cache, reproduces full-attention's long-prompt quality (0.887 vs 0.901) — so the gist faithfully preserves a long <em>context/reference</em> at O(1) memory. That is the mechanism the whole moat rests on, now validated on the prompt itself, not just self-generated history.</p>
+    <p><b>The honest caveat (control):</b> once duration and speaker are held fixed, immediately-preceding context does <em>not</em> robustly beat earlier same-speaker context (mean outlier-driven; median favors far). So the 2a/2b &ldquo;+38–42%&rdquo; is largely the more-reference-audio effect, not context <em>understanding</em>. Expected: <b>LibriTTS is neutral read speech</b>. A genuine content-continuity result needs <b>expressive/conversational data</b> and a model built to consume context — motivating <b>VoxCPM2</b> (native context-token budget).</p>
+    <div class="falsify">Reported before it could become a plausible-but-wrong &ldquo;context works!&rdquo; headline — the adversarial length/speaker control caught the confound; 2b still gives a real, clean bounded-memory result.</div>
   </div>
 </section>
 
