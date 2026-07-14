@@ -69,3 +69,23 @@ while bounded runs indefinitely (the long-form capability win, PR #2 territory).
 | 4 · long-form (past-8192) | ⏭️ |
 | 5 · gist below W512 / long-turn | ⏭️ |
 | 6 · concurrency multiplier vs length | ⏭️ |
+
+## Short-utterance (10–20 s) concurrency — the honest answer
+
+A 15 s v2 utterance is **94 patches**. Static-batch sweep (right-sized cache, uncompiled):
+
+| B | wall | RTF | throughput | peak mem |
+|---|------|-----|-----------|----------|
+| 1–128 | **~7.8 s (flat)** | ~0.5 | 0.1 → **17 streams/s** | 5–7 GB |
+| 192 | 9.5 s | 0.63 | 20 | 8 GB |
+| 256 | 11.7 s | 0.78 | 22 | 9 GB |
+
+- **Batching short streams is nearly free up to ~128**, then decode saturates. **Memory never binds**
+  (9 GB at B=256; right-sized allows ~17,600, stock allows 546).
+- **⇒ Short-utterance concurrency is COMPUTE-bound at ~128–256 streams**, well below any memory cap. So
+  the **gist / right-sizing / smaller blocks do NOT boost it** — the lever is **decode speed**
+  (cudagraph, fewer diffusion timesteps, distillation, quantization).
+- **Nuance by GPU size:** on a big B200 (170 GB) compute (≈128) binds before memory (546), so right-sizing
+  doesn't help. On a **memory-constrained GPU** (e.g. 24 GB: stock 302 MB caps at ~63 streams < compute
+  128), **right-sizing the 302 MB over-allocation → 9.4 MB does help** (up to ~2×, until compute binds).
+- Testing whether **cudagraph decode** raises the compute ceiling (the real short-utt lever).
