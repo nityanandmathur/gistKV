@@ -88,4 +88,20 @@ A 15 s v2 utterance is **94 patches**. Static-batch sweep (right-sized cache, un
 - **Nuance by GPU size:** on a big B200 (170 GB) compute (≈128) binds before memory (546), so right-sizing
   doesn't help. On a **memory-constrained GPU** (e.g. 24 GB: stock 302 MB caps at ~63 streams < compute
   128), **right-sizing the 302 MB over-allocation → 9.4 MB does help** (up to ~2×, until compute binds).
-- Testing whether **cudagraph decode** raises the compute ceiling (the real short-utt lever).
+**cudagraph decode IS the boost.** Compiling the v2 diffusion head (`tts.optimize()`) gives ~8× faster
+per-stream decode:
+
+| B | uncompiled wall | cudagraph wall | cudagraph RTF | throughput |
+|---|-----------------|----------------|---------------|-----------|
+| 1 | 7.79 s | **0.95 s** | 0.063 | 1.1 |
+| 16 | 7.88 s | 1.35 s | 0.090 | 11.9 |
+| 64 | 7.88 s | 2.64 s | 0.175 | 24.3 |
+| 128 | 7.55 s | 4.53 s | 0.301 | 28.2 |
+| 256 | 11.7 s | 9.00 s | 0.598 | 28.4 |
+
+- Per-stream RTF 0.52 → **0.063** (8× faster than realtime at B=1). **Usable concurrency at RTF ≤ 0.3
+  rises from 0 → ~128 streams**; throughput ~28 streams/s; memory still 12 GB at B=256.
+- **⇒ The short-utterance concurrency boost is decode speed, not memory.** cudagraph alone = 8×; further
+  headroom from fewer diffusion timesteps + distillation + quantization. (Caveat: cudagraph helps a
+  static-batch / plain stack; inside nanovllm — which has its own cudagraph — compiling is net-negative,
+  per P3, so the win applies where the diffusion head isn't already graph-captured.)

@@ -1,0 +1,51 @@
+{
+  "n_patches": 94,
+  "audio_s": 15.040000000000001,
+  "bytes_per_patch": 36864,
+  "rightsized_mb": 9.363456,
+  "stock_mb": 301.989888,
+  "stock_mem_cap": 546,
+  "compute_ceiling": 64,
+  "rows": [
+    {
+      "B": 1,
+      "wall_s": 0.95,
+      "rtf": 0.063,
+      "ok": true,
+      "streams_per_s": 1.1,
+      "peak_gb": 5.3
+    },
+    {
+      "B": 16,
+      "wall_s": 1.35,
+      "rtf": 0.09,
+      "ok": true,
+      "streams_per_s": 11.9,
+      "peak_gb": 5.7
+    },
+    {
+      "B": 64,
+      "wall_s": 2.64,
+      "rtf": 0.175,
+      "ok": true,
+      "streams_per_s": 24.3,
+      "peak_gb": 6.7
+    },
+    {
+      "B": 128,
+      "wall_s": 4.53,
+      "rtf": 0.301,
+      "ok": false,
+      "streams_per_s": 28.2,
+      "peak_gb": 8.4
+    },
+    {
+      "B": 256,
+      "wall_s": 9.0,
+      "rtf": 0.598,
+      "ok": false,
+      "streams_per_s": 28.4,
+      "peak_gb": 11.7
+    }
+  ]
+}
