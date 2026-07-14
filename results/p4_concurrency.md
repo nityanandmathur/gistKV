@@ -44,6 +44,20 @@ At this 923-word benchmark the win is modest (W512 62 MB vs full 96 MB = **1.54�
 at sink+W, so the multiplier **grows with audio length** and is far larger for typical shorter prompts.
 Full also preallocates 302 MB (8192 slots) vs bounded's sink+W — the real paged-server lever.
 
+**Concurrency multiplier (paged KV, W512, full O(t) vs bounded sink+W), by session length:**
+
+| audio | long-text sink (~1172p) | short prompt sink (~65p) |
+|-------|-------------------------|--------------------------|
+| 1 min | 1.00× | 1.00× (audio < window, no evict) |
+| 3.8 min | 1.54× | 2.58× |
+| 6 min | 2.03× | 4.01× |
+| 12 min | 3.37× | 7.91× |
+| ~22 min (8192 cap) | 4.86× | **14.2×** |
+
+The multiplier grows with audio length and is far larger for typical (short-prompt) TTS. Full caps at
+8192 (302 MB); bounded caps at sink+W permanently — so at the 8192 wall full simply cannot continue
+while bounded runs indefinitely (the long-form capability win, PR #2 territory).
+
 | step | status |
 |------|--------|
 | 1 · lossless port | ✅ 2.9e-5 / 7.6e-6 |
