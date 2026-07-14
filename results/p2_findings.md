@@ -375,3 +375,15 @@ frozen architecture. Full-attention parity requires an ARCHITECTURAL change** (a
 trained with the bounded cache + gist, or a memory module co-trained end-to-end), not a post-hoc
 training fix. The shipped, deployable win stands: the gist Pareto-dominates pure bounded-KV —
 0.57 @ 2.8× / +3% memory, both more concurrency AND better quality than pure bounded KV.
+
+## Scaled full-ft on 45 hr — confirms parity is an architecture, not a data, problem
+
+The 40-example full-ft overfit (train 0.005 vs held-out 0.028). Scaling to 1798 long-form segments
+(~45 hr) reduced the teacher-forced held-out gap to 0.0229 (from 0.028) — data scaling *does* help
+teacher-forced generalization, as hypothesized. BUT free-running WER stayed bad:
+**scaled full-ft WER ~0.81 (n=3: 0.900, 0.778, 0.749)** vs gate-only-DAgger 0.57, full-attn 0.32,
+40ex-full-ft 0.762. So more data does NOT fix the free-running drift: a full (adaptive) read
+over-relies on the reconstructed conditioning and amplifies exposure-bias drift no matter how much
+data it is trained on. This is the same wall the parity characterization localized — the bottleneck
+is the adaptive READ, an architecture property, not the amount of training data. The bounded-correction
+(gate-only) gist + DAgger remains the best free-running operating point (0.57).

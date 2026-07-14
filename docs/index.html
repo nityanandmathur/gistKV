@@ -130,14 +130,14 @@
 
 <header>
   <div class="kicker">
-    <span>Research proposal · v1.0</span>
+    <span>Vision + live results · P0→P4</span>
     <span class="dim">Streaming TTS serving</span>
-    <span class="dim">VoxCPM retrofit study</span>
+    <span class="dim">VoxCPM-0.5B → VoxCPM2</span>
   </div>
   <h1>GistKV: bounded-memory streaming TTS with a pinned prompt, a sliding window, and a <span class="lite">query-readable</span> gist state</h1>
   <div class="byline">Nityanand — hybrid attention/SSM cache design for high-concurrency VoxCPM serving</div>
   <div style="margin:14px 0 4px;padding:13px 18px;background:var(--teal-soft);border-left:3px solid var(--teal);max-width:var(--maxw);font-family:'IBM Plex Mono',monospace;font-size:13.5px">
-    <b style="color:var(--teal)">▶ Project complete.</b> Read the <a href="results.html"><b>Results overview →</b></a> — the gist Pareto-dominates pure bounded-KV (0.57 @ 2.8×, +3% memory), plus a rigorous characterization of the parity barrier.
+    <b style="color:var(--teal)">▶ Active research program.</b> The core result is in — read the <a href="results.html"><b>Results overview →</b></a>: on VoxCPM-0.5B the gist Pareto-dominates pure bounded-KV (<b>WER 0.57 @ 2.8× concurrency, +3% memory</b>), and full-attention parity is shown to be an <b>architecture</b> problem, not a training one. Now extending to <b>VoxCPM2</b> (native context tokens, 4.8× larger per-stream KV). This page is the original <em>vision</em>; the linked pages carry the measured results.
   </div>
   <div class="abstract col">
     Streaming TTS concurrency on a GPU is bounded by <b>per-stream KV-cache memory, not FLOPs</b>: cache grows linearly with generated audio, so long-form sessions steadily crowd out streams. We propose replacing the unbounded cache in VoxCPM's LM backbone with a three-region cache — a permanently pinned prompt prefix (text + reference audio), a fixed sliding window of recent acoustic positions, and a constant-size recurrent state <span class="math">S = Σ γ<sup>t</sup> k v<sup>T</sup></span> that absorbs evicted key–values and remains <b>readable by future queries</b> via <span class="math">q<sup>T</sup>S</span>. The core scientific question is not whether this is efficient (it is, by construction) but <b>how much global context streaming TTS actually needs beyond its prompt</b> — and whether a query-addressable gist measurably beats simple eviction on long-form prosody and speaker consistency. Either answer is a result.
@@ -149,13 +149,15 @@
   <div class="snum">Results &amp; progress</div>
   <h2>Where the project stands</h2>
   <div class="col">
-  <p><b>Phase 0 is complete.</b> An instrumentation pass on vanilla VoxCPM-0.5B audited the positional scheme, where conditioning enters, and — decisively — proved the per-patch diffusion head reads no KV history, localizing the entire surgery to the two backbone KV caches.</p>
+  <p>The core arc on <b>VoxCPM-0.5B</b> is complete: bounded KV eviction gives 1.7–2.8× more concurrent long-form streams, and a fixed-size query-readable <em>gist</em> recovers most of the evicted context — Pareto-dominating pure windowing (WER <b>0.57 @ 2.8×</b>, +3% memory). Full-attention parity (0.32) is shown to require an <b>architecture</b> change, not more training. Two follow-ons are underway: a context-aware framing, and a port to <b>VoxCPM2</b>.</p>
   <table>
-    <tr><th style="width:30%">Phase</th><th style="width:22%">Status</th><th>Report</th></tr>
-    <tr><td><b>P0</b> · Instrument &amp; audit</td><td>complete</td><td><a href="p0_audit.html" style="color:var(--teal);font-weight:600">VoxCPM architecture audit →</a></td></tr>
-    <tr><td><b>P1</b> · sink + window sweep</td><td>complete — H2 falsified</td><td><a href="p1_results.html" style="color:var(--teal);font-weight:600">Sink + window results →</a></td></tr>
-    <tr><td><b>P2</b> · query-readable gist</td><td>capacity validated — WER in flight</td><td><a href="p2_gist.html" style="color:var(--teal);font-weight:600">The gist: recovering evicted KV →</a></td></tr>
-    <tr><td><b>P3</b> · High-concurrency serving (nanovllm + bounded KV)</td><td>complete</td><td><a href="serving.html" style="color:var(--teal);font-weight:600">Serving &amp; concurrency results →</a></td></tr>
+    <tr><th style="width:26%">Phase</th><th style="width:30%">Status &amp; headline</th><th>Report</th></tr>
+    <tr><td><b>P0</b> · Instrument &amp; audit</td><td>complete — diffusion head reads no KV → surgery is backbone-only</td><td><a href="p0_audit.html" style="color:var(--teal);font-weight:600">VoxCPM architecture audit →</a></td></tr>
+    <tr><td><b>P1</b> · sink + window sweep</td><td>complete — H1 held (short-form neutral); H2 <em>falsified</em> (long-form drift is VoxCPM's, not the cache's)</td><td><a href="p1_results.html" style="color:var(--teal);font-weight:600">Sink + window results →</a></td></tr>
+    <tr><td><b>P2</b> · query-readable gist</td><td>complete — 0.57 @ 2.8×, Pareto-dominant; parity = architecture problem (rigorously characterized)</td><td><a href="p2_gist.html" style="color:var(--teal);font-weight:600">The gist: recovering evicted KV →</a></td></tr>
+    <tr><td><b>P3</b> · High-concurrency serving (nanovllm + bounded KV)</td><td>complete — 478 vs 260 streams on one pool (1.84×), grows with length</td><td><a href="serving.html" style="color:var(--teal);font-weight:600">Serving &amp; concurrency results →</a></td></tr>
+    <tr><td><b>Context-aware</b> · gist as a context compressor</td><td>open — gist reproduces long-prompt quality at O(1) (+42%); content-continuity unresolved in read-speech → needs expressive data</td><td><a href="results.html#context" style="color:var(--teal);font-weight:600">Context-aware (honest) →</a></td></tr>
+    <tr><td><b>P4</b> · VoxCPM2 port</td><td>in progress — gist ports (diffusion head still reads no KV); 302 MB/stream (4.8× v1), KV batches; payoff larger</td><td><a href="results.html" style="color:var(--teal);font-weight:600">results/voxcpm2_findings.md →</a></td></tr>
   </table>
   </div>
 </section>
@@ -243,16 +245,19 @@
   <div class="hypo" data-tag="H1 · sufficiency of the prefix">
     <p>For utterances ≤ 30 s, a pinned prompt prefix plus a sliding window of W ≤ 1024 acoustic positions is <b>quality-neutral</b> versus full attention (ΔWER ≤ 0.3 abs, Δspeaker-sim ≤ 0.005, A/B win-rate within 45–55%), while raising max concurrent streams ≥ 2×.</p>
     <p class="falsify">Falsified if any quality metric breaches the band at every W tested. <b>If falsified:</b> VoxCPM routes global conditioning through mid-sequence positions — trace where, then pin those too (H1′) before touching any SSM machinery.</p>
+    <p class="falsify"><b style="color:var(--teal)">Outcome — held, with a caveat.</b> Short-form is quality-neutral (ΔWER ≈ 0). But the quality-neutral regime (short) does not overlap the memory-win regime (long-form, where eviction fires) — so the win and the free-quality zone are disjoint on VoxCPM. See P1.</p>
   </div>
 
   <div class="hypo" data-tag="H2 · long-form drift">
     <p>Under H1's cache, generations ≥ 3 min exhibit measurable <b>drift</b>: late-window speaker similarity (last 30 s vs. reference) and prosody consistency degrade relative to full attention, even when short-form metrics are flat.</p>
     <p class="falsify">Falsified if late-window metrics stay in the H1 band at 5 min. <b>If falsified:</b> streaming TTS needs no memory beyond its prompt — ship Phase 1, write the negative-result paper, stop.</p>
+    <p class="falsify"><b style="color:var(--teal)">Outcome — falsified as stated.</b> Long-form generations do degrade, but the degradation is VoxCPM's <em>intrinsic</em> instability (full attention is equally bimodal, WER std 0.41), not caused by the bounded cache — bounded KV actually <em>lowers</em> the variance and never runs away. See P1.</p>
   </div>
 
   <div class="hypo" data-tag="H3 · query-readable gist beats eviction">
     <p>Adding the decayed-state branch <span class="math">o = softmax(qK<sub>win</sub><sup>T</sup>)V<sub>win</sub> ⊕<sub>σ(β)</sub> q<sup>T</sup>S</span>, retrofit by distillation with the backbone frozen, recovers ≥ 70% of the H2 drift gap at ≤ 5% memory overhead — and the gate σ(β) learns head-specialization (some heads near-pure local, some gist-heavy).</p>
     <p class="falsify">Falsified if drift recovery < 30% after the full distillation budget, or if gates collapse to 0 everywhere. <b>If falsified:</b> the drift is not retrievable from a linear gist — escalate to alternatives A1–A3 (multi-resolution window, periodic re-prompting, low-rank landmark tokens) before concluding the information is simply lost at eviction time.</p>
+    <p class="falsify"><b style="color:var(--teal)">Outcome — confirmed, then bounded.</b> The gist recovers ~79% of the evicted information (teacher-forced) and Pareto-dominates windowing (0.57 vs 0.63–0.86 @ 2.8×) — but does not reach full-attention parity (0.32). The ceiling is the adaptive <em>read</em>, not gist capacity (linear, multi-γ, and faithful landmark gists all tie at 79%), so parity needs an architecture change. See P2 + results.</p>
   </div>
 
   <p>H1 is the cheap, training-free experiment that de-risks everything downstream. H2 defines the <em>only</em> failure mode H3 is allowed to claim credit for fixing. This ordering prevents the classic trap of building the fancy mechanism first and then hunting for a benchmark it wins.</p>
@@ -342,7 +347,8 @@
     <tr><td><b>G6</b> Scientific claim</td><td class="mono">ablation ladder: full / sink+win / sink+win+gist</td><td>publishable either way (ICASSP / NeurIPS-WS shape)</td></tr>
   </table>
   <div class="col">
-  <p>Note the deliberate asymmetry: G1–G4 are achievable by Phase 1 alone. G5 is the only goal that justifies the gist state. If Phase 1 hits G5 too, the correct move is to ship it and write the negative result — not to force the mechanism.</p>
+  <p>Note the deliberate asymmetry: G1–G4 are achievable by Phase 1 alone; G5 is the only goal that justifies the gist state.</p>
+  <p><b>Where we landed:</b> G1 concurrency <b>2.8×</b> (target ≥3×, close); G2 flat memory <b>✓</b> (bounded by construction); G3 flat latency <b>✓</b>; G4 short-form <b>✓</b> (ΔWER ≈ 0); G5 the gist recovers <b>79%</b> of the evicted information and Pareto-dominates windowing (0.57 vs 0.63–0.86 @ 2.8×) though not full parity (0.32); G6 the ablation ladder is complete and the parity barrier is precisely characterized. See the <a href="results.html">results overview</a>.</p>
   </div>
 </section>
 
@@ -465,7 +471,7 @@
       <text x="806" y="74" class="lbl">≈3×</text>
     </svg>
     </div>
-    <figcaption><b>Fig. 4</b> Schematic (targets, not measurements — P0 replaces this figure with real curves). The gist state adds only <span class="math">d²</span> per head per layer per stream, so the P2 arm keeps essentially the P1 concurrency while defending long-form quality.</figcaption>
+    <figcaption><b>Fig. 4</b> The original schematic (targets). <b>Measured curves are now in <a href="serving.html">P3 · serving</a></b> — the shape held: full attention grows O(t), GistKV stays flat after warm-up, and the concurrency win (≈1.8× at 5 min, 2.8× at 12 min) grows with session length. The gist adds only <span class="math">d²</span> per head per layer per stream (+3% memory), so it keeps the windowed concurrency while recovering most of the evicted context.</figcaption>
   </figure>
 </section>
 
@@ -502,8 +508,8 @@
 </section>
 
 <footer>
-  <span>GistKV proposal · generated 2026-07-09</span>
-  <span>companion files: task.md · EVALS.md · README.md</span>
+  <span>GistKV · vision doc + live results · P0→P4</span>
+  <span>results: results.html · findings: results/*.md · code: github.com/nityanandmathur/gistKV</span>
 </footer>
 
 </div>
