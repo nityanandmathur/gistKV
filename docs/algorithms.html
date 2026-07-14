@@ -1,0 +1,252 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>GistKV — the two algorithms, visualized</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Spectral:ital,wght@0,300;0,400;0,600;1,400&family=IBM+Plex+Sans:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500&display=swap" rel="stylesheet">
+<style>
+  :root{
+    --paper:#F4F6F3;--ink:#1A2422;--ink-soft:#3D4A46;--muted:#6B7A76;--line:#D5DCD8;
+    --teal:#0E7C7B;--teal-soft:#E0EEED;--amber:#C77D2E;--amber-soft:#F5E8D6;
+    --sink:#4A5899;--sink-soft:#E2E5F2;--stop:#A63D40;--stop-soft:#F2DEDE;--maxw:760px;--figw:940px;
+  }
+  *{box-sizing:border-box;margin:0;padding:0}
+  body{background:var(--paper);color:var(--ink);font-family:'IBM Plex Sans',system-ui,sans-serif;font-size:16.5px;line-height:1.62}
+  .page{max-width:var(--figw);margin:0 auto;padding:0 28px 120px}
+  .col{max-width:var(--maxw)}
+  header{padding:60px 0 8px;border-bottom:2px solid var(--ink)}
+  .kicker{font-family:'IBM Plex Mono',monospace;font-size:12px;letter-spacing:.14em;text-transform:uppercase;color:var(--teal)}
+  h1{font-family:'Spectral',serif;font-weight:600;font-size:clamp(28px,4vw,42px);line-height:1.15;margin:16px 0 10px;letter-spacing:-.01em}
+  h1 .lite{font-weight:300;font-style:italic}
+  .lede{font-family:'Spectral',serif;font-size:18px;color:var(--ink-soft);padding:20px 0 6px;max-width:var(--maxw)}
+  section{margin-top:56px}
+  .snum{font-family:'IBM Plex Mono',monospace;font-size:12px;letter-spacing:.12em;color:var(--teal);text-transform:uppercase;display:flex;align-items:center;gap:12px}
+  .snum::after{content:"";flex:1;height:1px;background:var(--line)}
+  h2{font-family:'Spectral',serif;font-weight:600;font-size:27px;margin:10px 0 6px;letter-spacing:-.01em}
+  .tagline{font-family:'IBM Plex Mono',monospace;font-size:12.5px;color:var(--muted);margin-bottom:14px}
+  p{margin:0 0 15px;max-width:var(--maxw)}
+  code{font-family:'IBM Plex Mono',monospace;font-size:.85em;background:#E9EDEA;padding:1px 5px;border-radius:3px}
+  .math{font-family:'Spectral',serif;font-style:italic}
+  figure{margin:26px 0 8px;max-width:var(--figw)}
+  .figframe{background:#fff;border:1px solid var(--line);padding:20px 18px 12px;overflow-x:auto}
+  figcaption{font-size:13.5px;color:var(--muted);margin-top:10px;max-width:var(--maxw)}
+  figcaption b{color:var(--ink-soft);font-family:'IBM Plex Mono',monospace;font-size:12px;letter-spacing:.05em;text-transform:uppercase;margin-right:6px}
+  svg text{font-family:'IBM Plex Mono',monospace}
+  .lbl{font-size:12.5px;fill:var(--ink-soft)}
+  .lbl-s{font-size:10.5px;fill:var(--muted)}
+  .lbl-b{font-size:13.5px;fill:var(--ink);font-weight:600}
+  ol.steps{margin:14px 0 4px 0;max-width:var(--maxw);counter-reset:s;list-style:none}
+  ol.steps li{position:relative;padding:6px 0 6px 40px;margin-bottom:4px;border-bottom:1px dashed var(--line)}
+  ol.steps li::before{counter-increment:s;content:counter(s);position:absolute;left:0;top:6px;width:26px;height:26px;background:var(--ink);color:var(--paper);border-radius:50%;font-family:'IBM Plex Mono',monospace;font-size:13px;display:flex;align-items:center;justify-content:center}
+  .box{border:1.5px solid var(--ink);background:#fff;padding:16px 20px 6px;margin:20px 0;position:relative}
+  .box::before{content:attr(data-tag);position:absolute;top:-11px;left:16px;background:var(--ink);color:var(--paper);font-family:'IBM Plex Mono',monospace;font-size:11px;letter-spacing:.12em;text-transform:uppercase;padding:3px 10px}
+  .box.win{border-color:var(--amber)}.box.win::before{background:var(--amber)}
+  .box.gist{border-color:var(--teal)}.box.gist::before{background:var(--teal)}
+  .box p{font-family:'Spectral',serif;font-size:16.5px}
+  .train{border-left:3px solid var(--sink);background:var(--sink-soft);padding:12px 16px;margin:16px 0;font-size:14.5px;max-width:var(--maxw)}
+  .train b{font-family:'IBM Plex Mono',monospace;font-size:11.5px;letter-spacing:.08em;text-transform:uppercase;color:var(--sink);display:block;margin-bottom:4px}
+  table{border-collapse:collapse;width:100%;max-width:var(--figw);margin:20px 0;background:#fff;border:1px solid var(--line);font-size:14.5px}
+  th{font-family:'IBM Plex Mono',monospace;font-size:11px;letter-spacing:.06em;text-transform:uppercase;text-align:left;color:var(--muted);border-bottom:1.5px solid var(--ink);padding:9px 13px}
+  td{padding:9px 13px;border-bottom:1px solid var(--line);vertical-align:top}
+  tr:last-child td{border-bottom:none}
+  td.a1{color:var(--amber);font-weight:500}td.a2{color:var(--teal);font-weight:500}
+  footer{margin-top:80px;border-top:2px solid var(--ink);padding-top:16px;font-family:'IBM Plex Mono',monospace;font-size:12px;color:var(--muted);display:flex;justify-content:space-between;flex-wrap:wrap;gap:10px}
+  a{color:var(--teal)}
+  @media (max-width:700px){body{font-size:15.5px}.figframe{padding:12px 6px 8px}}
+</style>
+</head>
+<body>
+<div class="page">
+
+<header>
+  <div class="kicker">GistKV · bounded-memory streaming TTS · explainer</div>
+  <h1>Two ways to bound the KV cache, <span class="lite">visualized</span></h1>
+  <div class="lede col">A streaming-TTS model's KV cache grows with every generated audio frame, so long
+  sessions crowd each other off the GPU. GistKV bounds it. There are two algorithms — the same pinned
+  <b>sink</b> + sliding <b>window</b>, differing only in <b>what happens to the evicted middle</b>:
+  Algorithm&nbsp;1 <b>drops</b> it (training-free); Algorithm&nbsp;2 <b>compresses</b> it into a
+  query-readable <b>gist</b> (needs training). Below is each one, step by step.</div>
+</header>
+
+<!-- ============ ALGO 1 : WINDOWING ONLY ============ -->
+<section id="windowing">
+  <div class="snum">Algorithm 1</div>
+  <h2>Windowing only</h2>
+  <div class="tagline">training-free · memory O(sink + W) · the evicted middle is discarded</div>
+
+  <figure>
+    <div class="figframe">
+    <svg viewBox="0 0 900 320" width="100%" role="img" aria-label="Windowing-only KV cache: sink, dropped middle, window">
+      <text x="20" y="30" class="lbl-b">KV cache for one attention layer (grows left→right with generation)</text>
+      <!-- SINK -->
+      <rect x="20" y="55" width="170" height="72" rx="4" fill="#E2E5F2" stroke="#4A5899" stroke-width="1.6"/>
+      <text x="32" y="80" class="lbl-b" fill="#4A5899">SINK</text>
+      <text x="32" y="100" class="lbl">text prompt +</text>
+      <text x="32" y="116" class="lbl">reference audio</text>
+      <text x="32" y="47" class="lbl-s">pinned · exact · never evicted</text>
+      <!-- EVICTED -->
+      <rect x="210" y="55" width="330" height="72" rx="4" fill="#F4F4F4" stroke="#B9B9B9" stroke-width="1.4" stroke-dasharray="6 5"/>
+      <text x="222" y="80" class="lbl-b" fill="#8a8a8a">EVICTED (old audio)</text>
+      <text x="222" y="102" class="lbl" fill="#9a9a9a">dropped from the cache</text>
+      <line x1="300" y1="62" x2="470" y2="120" stroke="#A63D40" stroke-width="2"/>
+      <line x1="470" y1="62" x2="300" y2="120" stroke="#A63D40" stroke-width="2"/>
+      <text x="345" y="47" class="lbl-s" fill="#A63D40">✗ information lost</text>
+      <!-- WINDOW -->
+      <rect x="560" y="55" width="210" height="72" rx="4" fill="#F5E8D6" stroke="#C77D2E" stroke-width="1.6"/>
+      <text x="572" y="80" class="lbl-b" fill="#a5641f">WINDOW (last W)</text>
+      <text x="572" y="102" class="lbl">recent audio frames</text>
+      <text x="572" y="47" class="lbl-s">exact softmax attention</text>
+      <!-- current query -->
+      <circle cx="820" cy="91" r="22" fill="#1A2422"/>
+      <text x="808" y="88" fill="#fff" font-family="'IBM Plex Mono'" font-size="13">q</text>
+      <text x="800" y="122" class="lbl-s">now</text>
+      <!-- reads -->
+      <path d="M800 82 C 640 20, 300 20, 105 52" fill="none" stroke="#4A5899" stroke-width="1.6" marker-end="url(#a1s)"/>
+      <path d="M802 91 C 780 91, 700 91, 662 91" fill="none" stroke="#C77D2E" stroke-width="1.6" marker-end="url(#a1a)"/>
+      <path d="M805 100 C 700 150, 460 150, 375 128" fill="none" stroke="#A63D40" stroke-width="1.4" stroke-dasharray="5 4"/>
+      <text x="470" y="168" class="lbl-s" fill="#A63D40">q cannot see the evicted middle</text>
+      <!-- formula -->
+      <rect x="20" y="212" width="750" height="74" rx="4" fill="#FAFBFA" stroke="#D5DCD8"/>
+      <text x="34" y="238" class="lbl-b">each decode step</text>
+      <text x="34" y="262" class="lbl">out = softmax( q · [K_sink ; K_window]ᵀ / √d ) · [V_sink ; V_window]</text>
+      <text x="34" y="280" class="lbl-s">on every new frame: append it to the window; if the window is full, the oldest frame is thrown away.</text>
+      <defs>
+        <marker id="a1s" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto"><path d="M0,0 L8,4 L0,8 z" fill="#4A5899"/></marker>
+        <marker id="a1a" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto"><path d="M0,0 L8,4 L0,8 z" fill="#C77D2E"/></marker>
+      </defs>
+    </svg>
+    </div>
+    <figcaption><b>Fig. 1</b> Windowing only. The query attends to the pinned sink and the last W frames; everything older is simply deleted. Per-stream memory is constant at <span class="math">O(sink + W)</span>, no matter how long the generation runs.</figcaption>
+  </figure>
+
+  <ol class="steps col">
+    <li><b>Prefill.</b> Encode the text prompt (+ any reference audio) → pin it as the <b>sink</b>; it is never evicted.</li>
+    <li><b>Generate a frame.</b> Attend over <code>sink ∪ window</code> with normal softmax attention, emit the next audio patch.</li>
+    <li><b>Slide.</b> Append the new frame to the window. If the window already holds W frames, <b>drop the oldest</b> — it is gone forever.</li>
+    <li><b>Repeat.</b> Memory never grows past <code>sink + W</code>.</li>
+  </ol>
+
+  <div class="box win" data-tag="Verdict">
+    <p><b>Simple and free to run</b> — no training, a pure cache-manager change. <b>But not free in quality:</b> the dropped middle carried information the model would have used, so word-error-rate degrades as W shrinks. On VoxCPM-0.5B this frontier is steep (W1024 ≈ 0.52 WER, aggressive W256 ≈ 0.86, broken). Good enough when a large window is affordable; lossy when you push the window small for maximum concurrency.</p>
+  </div>
+</section>
+
+<!-- ============ ALGO 2 : WINDOWING + GIST ============ -->
+<section id="gist">
+  <div class="snum">Algorithm 2</div>
+  <h2>Windowing + gist <span class="lite">(trained: LoRA or fine-tune)</span></h2>
+  <div class="tagline">memory O(sink + W + gist) ≈ +3% · the evicted middle is compressed, not dropped</div>
+
+  <figure>
+    <div class="figframe">
+    <svg viewBox="0 0 900 400" width="100%" role="img" aria-label="Windowing plus gist: evicted middle folded into a query-readable state">
+      <text x="20" y="26" class="lbl-b">Same sink + window — but the evicted middle is folded into a fixed-size gist state</text>
+      <!-- SINK -->
+      <rect x="20" y="48" width="150" height="66" rx="4" fill="#E2E5F2" stroke="#4A5899" stroke-width="1.6"/>
+      <text x="32" y="72" class="lbl-b" fill="#4A5899">SINK</text>
+      <text x="32" y="92" class="lbl">prompt + ref</text>
+      <text x="32" y="108" class="lbl-s">pinned · exact</text>
+      <!-- EVICTED -->
+      <rect x="190" y="48" width="300" height="66" rx="4" fill="#F4F4F4" stroke="#B9B9B9" stroke-width="1.4" stroke-dasharray="6 5"/>
+      <text x="202" y="72" class="lbl-b" fill="#8a8a8a">EVICTED (old audio)</text>
+      <text x="202" y="94" class="lbl" fill="#9a9a9a">leaving the window…</text>
+      <!-- WINDOW -->
+      <rect x="510" y="48" width="190" height="66" rx="4" fill="#F5E8D6" stroke="#C77D2E" stroke-width="1.6"/>
+      <text x="522" y="72" class="lbl-b" fill="#a5641f">WINDOW (last W)</text>
+      <text x="522" y="94" class="lbl">recent audio</text>
+      <!-- current query -->
+      <circle cx="810" cy="81" r="20" fill="#1A2422"/>
+      <text x="799" y="86" fill="#fff" font-family="'IBM Plex Mono'" font-size="13">q</text>
+      <!-- FOLD arrow down to gist -->
+      <path d="M340 116 L 340 176" fill="none" stroke="#0E7C7B" stroke-width="2" marker-end="url(#a2t)"/>
+      <text x="352" y="150" class="lbl-s" fill="#0A5958">fold in (not drop)</text>
+      <!-- GIST state -->
+      <rect x="150" y="180" width="380" height="86" rx="4" fill="#E0EEED" stroke="#0E7C7B" stroke-width="1.8"/>
+      <text x="164" y="205" class="lbl-b" fill="#0A5958">GIST STATE  S  (fixed size, per head)</text>
+      <text x="164" y="228" class="lbl">on eviction:  S ← γ·S + φ(k)·vᵀ</text>
+      <text x="164" y="248" class="lbl">read by a query:  o_gist = qᵀS / (qᵀz + ε)</text>
+      <text x="164" y="262" class="lbl-s">a decayed sum of the evicted key–values — associative memory, O(d²) not O(t)</text>
+      <!-- reads: q -> sink, window (softmax) and gist -->
+      <path d="M792 74 C 500 6, 250 8, 95 46" fill="none" stroke="#4A5899" stroke-width="1.5" marker-end="url(#a2s)"/>
+      <path d="M792 81 C 760 81, 640 81, 602 81" fill="none" stroke="#C77D2E" stroke-width="1.5" marker-end="url(#a2a)"/>
+      <path d="M800 98 C 720 210, 620 224, 534 223" fill="none" stroke="#0E7C7B" stroke-width="1.6" marker-end="url(#a2t)"/>
+      <text x="590" y="150" class="lbl-s" fill="#0A5958">q also reads the gist</text>
+      <!-- gate blend -->
+      <circle cx="700" cy="300" r="26" fill="#fff" stroke="#1A2422" stroke-width="1.6"/>
+      <text x="683" y="298" class="lbl-b">gate</text>
+      <text x="683" y="312" class="lbl-s">σ(β)</text>
+      <path d="M602 90 C 640 240, 690 250, 700 274" fill="none" stroke="#C77D2E" stroke-width="1.4" marker-end="url(#a2a)"/>
+      <path d="M420 266 C 560 300, 640 300, 672 300" fill="none" stroke="#0E7C7B" stroke-width="1.4" marker-end="url(#a2t)"/>
+      <rect x="756" y="278" width="128" height="44" rx="4" fill="#fff" stroke="#1A2422"/>
+      <text x="768" y="298" class="lbl">out = g·softmax</text>
+      <text x="768" y="314" class="lbl">  +(1−g)·o_gist</text>
+      <path d="M726 300 L 754 300" fill="none" stroke="#1A2422" stroke-width="1.5" marker-end="url(#a2k)"/>
+      <!-- formula band -->
+      <rect x="20" y="344" width="864" height="42" rx="4" fill="#FAFBFA" stroke="#D5DCD8"/>
+      <text x="34" y="370" class="lbl">each step:  out = gate · softmax( q·[K_sink;K_win]ᵀ )·[V_sink;V_win]  ⊕  (1−gate) · (qᵀS / qᵀz)   — window stays exact, gist supplies the rest</text>
+      <defs>
+        <marker id="a2s" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto"><path d="M0,0 L8,4 L0,8 z" fill="#4A5899"/></marker>
+        <marker id="a2a" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto"><path d="M0,0 L8,4 L0,8 z" fill="#C77D2E"/></marker>
+        <marker id="a2t" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto"><path d="M0,0 L8,4 L0,8 z" fill="#0E7C7B"/></marker>
+        <marker id="a2k" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto"><path d="M0,0 L8,4 L0,8 z" fill="#1A2422"/></marker>
+      </defs>
+    </svg>
+    </div>
+    <figcaption><b>Fig. 2</b> Windowing + gist. The evicted middle is <b>folded into a fixed-size state S</b> instead of dropped. Each query reads the exact sink+window <em>and</em> the gist <span class="math">qᵀS</span>, blended by a learned per-head gate. Memory is still bounded — the gist is <span class="math">O(d²)</span> per head, ~0.80&nbsp;MB/stream total (+3%).</figcaption>
+  </figure>
+
+  <ol class="steps col">
+    <li><b>Prefill.</b> Same pinned sink as Algorithm 1.</li>
+    <li><b>Generate a frame.</b> Attend over <code>sink ∪ window</code> (exact softmax) <b>and</b> read the gist <span class="math">qᵀS</span>; blend the two with a learned per-head gate.</li>
+    <li><b>Slide + fold.</b> Append the new frame to the window. When a frame leaves the window, <b>fold its key/value into the gist</b>: <span class="math">S ← γ·S + φ(k)vᵀ</span> — a decayed running sum, constant size.</li>
+    <li><b>Repeat.</b> Memory stays at <code>sink + W + gist</code>; the gist keeps a compressed trace of <em>all</em> evicted context.</li>
+  </ol>
+
+  <div class="train" data-tag="why training is required">
+    <b>The gist must be learned</b>
+    A frozen model does not know how to read <span class="math">qᵀS</span>, and reading it naively amplifies
+    drift. So the <b>per-head gate</b> plus a <b>low-rank adapter (LoRA) on the backbone — or a full
+    fine-tune</b> are trained by <b>distillation</b>: the bounded model is taught to match a full-attention
+    teacher on long sequences (chunk length &gt; W so the gist path carries real signal), then hardened with
+    DAgger on the model's own generations. Algorithm 1 needs none of this; Algorithm 2 trades that training
+    cost for quality at a small window.
+  </div>
+
+  <div class="box gist" data-tag="Verdict">
+    <p><b>Recovers most of what windowing drops, at +3% memory.</b> On VoxCPM-0.5B the trained gist takes the
+    aggressive W256 point from 0.86 (broken) to <b>0.57 WER at 2.8× concurrency</b> — Pareto-dominating pure
+    windowing at every window. It does not reach full attention (0.32): a bounded-correction read tops out at
+    ~79% of the evicted information, so full parity needs an architecture co-trained with the cache. On the
+    newer <b>VoxCPM2</b>, windowing alone is already quality-free down to W512, so the gist's role there shifts
+    to very small windows and to long / multi-turn <em>context</em>.</p>
+  </div>
+</section>
+
+<!-- ============ COMPARISON ============ -->
+<section id="compare">
+  <div class="snum">Side by side</div>
+  <h2>Which to use</h2>
+  <table>
+    <tr><th style="width:26%">&nbsp;</th><th>Algorithm 1 · windowing only</th><th>Algorithm 2 · windowing + gist</th></tr>
+    <tr><td><b>Evicted middle</b></td><td class="a1">dropped (lost)</td><td class="a2">folded into gist state S</td></tr>
+    <tr><td><b>Query reads</b></td><td class="a1">sink + window</td><td class="a2">sink + window + qᵀS (gated)</td></tr>
+    <tr><td><b>Training</b></td><td class="a1">none (cache-manager only)</td><td class="a2">gate + LoRA / fine-tune, distilled + DAgger</td></tr>
+    <tr><td><b>Per-stream memory</b></td><td class="a1">O(sink + W)</td><td class="a2">O(sink + W) + ~0.80 MB gist (+3%)</td></tr>
+    <tr><td><b>Quality vs window</b></td><td class="a1">degrades as W shrinks</td><td class="a2">recovers most of the loss (~79%)</td></tr>
+    <tr><td><b>Best for</b></td><td class="a1">large affordable window; v2 down to W512</td><td class="a2">aggressive small windows; long/multi-turn context</td></tr>
+  </table>
+  <p class="col" style="margin-top:14px">Full results and the quality/concurrency frontier: <a href="results.html">results overview</a> ·
+  <a href="p2_gist.html">the gist (P2)</a> · <a href="serving.html">serving &amp; concurrency (P3)</a> ·
+  <a href="index.html">project home</a>.</p>
+</section>
+
+<footer>
+  <span>GistKV · algorithm explainer</span>
+  <span>windowing (training-free) vs windowing + gist (trained)</span>
+</footer>
+
+</div>
+</body>
+</html>
