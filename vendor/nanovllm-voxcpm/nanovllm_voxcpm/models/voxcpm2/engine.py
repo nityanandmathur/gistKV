@@ -193,6 +193,17 @@ class VoxCPM2Engine(LLMEngineBase):
             lora_name=lora_name,
             adapter_id=adapter_id,
         )
+
+        # GistKV: enable sink+window KV eviction when GISTKV_WINDOW (in patches) is set.
+        # sink = the whole prompt prefix (block-aligned); window = last W patches. The
+        # eviction machinery (Sequence.sink_blocks/window_blocks, scheduler.evict_middle,
+        # block_manager) is shared with v1 — this just arms it for the v2 model path.
+        import os as _os
+        _win = int(_os.environ.get("GISTKV_WINDOW", "0"))
+        if _win > 0:
+            seq.sink_blocks = (prompt_len + self.block_size - 1) // self.block_size
+            seq.window_blocks = (_win + self.block_size - 1) // self.block_size
+
         self.add_sequence(seq)
 
     def encode_latents(self, wav: torch.Tensor, align_size: int = -1) -> np.ndarray:
