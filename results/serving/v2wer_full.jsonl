@@ -1,0 +1,4 @@
+{"arm": "full", "rep": 0, "dur": 239.52, "wer": 0.06117908787541713, "occ_patches": 2668, "kv_mb": 98.353152, "bytes_per_patch": 36864}
+{"arm": "full", "rep": 1, "dur": 260.0, "wer": 0.15016685205784205, "occ_patches": 2796, "kv_mb": 103.071744, "bytes_per_patch": 36864}
+{"arm": "full", "rep": 2, "dur": 261.12, "wer": 0.014460511679644048, "occ_patches": 2803, "kv_mb": 103.329792, "bytes_per_patch": 36864}
+{"arm": "full", "rep": 3, "dur": 228.16, "wer": 0.07007786429365963, "occ_patches": 2597, "kv_mb": 95.735808, "bytes_per_patch": 36864}

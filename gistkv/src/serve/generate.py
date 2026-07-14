@@ -108,10 +108,20 @@ class GistKVModel:
             return int(self.tts.base_lm.kv_cache.current_length)
         return int(self.tts.base_lm.layers[0].self_attn._region_cache.occupied)
 
+    def bytes_per_patch(self) -> int:
+        """Per-patch KV bytes across both backbones, computed from the model (v1: 15360,
+        VoxCPM2: 36864). k+v * num_layers * num_kv_heads * head_dim * dtype_size, summed."""
+        dsz = torch.finfo(self._dtype).bits // 8
+        total = 0
+        for lm in (self.tts.base_lm, self.tts.residual_lm):
+            a = lm.layers[0].self_attn
+            total += 2 * len(lm.layers) * a.num_key_value_heads * a.head_dim * dsz
+        return total
+
     def occupied_kv_bytes(self) -> int:
         """Logically-occupied KV bytes across both backbones (the honest memory number)."""
         if self.arm == "full":
-            return int(self.tts.base_lm.kv_cache.current_length) * BYTES_PER_PATCH
+            return int(self.tts.base_lm.kv_cache.current_length) * self.bytes_per_patch()
         return cache_occupancy_bytes(self.tts)
 
     @property

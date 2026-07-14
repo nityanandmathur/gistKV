@@ -1,0 +1,8 @@
+{"arm": "w384", "rep": 0, "dur": 263.2, "wer": 0.06896551724137931, "occ_patches": 1556, "kv_mb": 57.360384, "bytes_per_patch": 36864}
+{"arm": "w384", "rep": 1, "dur": 253.6, "wer": 0.05005561735261402, "occ_patches": 1556, "kv_mb": 57.360384, "bytes_per_patch": 36864}
+{"arm": "w384", "rep": 2, "dur": 236.32, "wer": 0.020022246941045607, "occ_patches": 1556, "kv_mb": 57.360384, "bytes_per_patch": 36864}
+{"arm": "w384", "rep": 3, "dur": 252.8, "wer": 0.08231368186874305, "occ_patches": 1556, "kv_mb": 57.360384, "bytes_per_patch": 36864}
+{"arm": "w384", "rep": 4, "dur": 234.08, "wer": 0.027808676307007785, "occ_patches": 1556, "kv_mb": 57.360384, "bytes_per_patch": 36864}
+{"arm": "w384", "rep": 5, "dur": 341.28, "wer": 0.5372636262513905, "occ_patches": 1556, "kv_mb": 57.360384, "bytes_per_patch": 36864}
+{"arm": "w384", "rep": 6, "dur": 232.96, "wer": 0.05005561735261402, "occ_patches": 1556, "kv_mb": 57.360384, "bytes_per_patch": 36864}
+{"arm": "w384", "rep": 7, "dur": 330.56, "wer": 0.5528364849833148, "occ_patches": 1556, "kv_mb": 57.360384, "bytes_per_patch": 36864}
