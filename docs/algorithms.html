@@ -219,8 +219,11 @@
     aggressive W256 point from 0.86 (broken) to <b>0.57 WER at 2.8× concurrency</b> — Pareto-dominating pure
     windowing at every window. It does not reach full attention (0.32): a bounded-correction read tops out at
     ~79% of the evicted information, so full parity needs an architecture co-trained with the cache. On the
-    newer <b>VoxCPM2</b>, windowing alone is already quality-free down to W512, so the gist's role there shifts
-    to very small windows and to long / multi-turn <em>context</em>.</p>
+    newer <b>VoxCPM2</b> (far more long-form-stable: full-attention WER 0.06 vs v1's 0.32), windowing to
+    W512 already matches full's <em>median</em> WER but adds a fatter tail (occasional degradation, worse as
+    the window shrinks) — so the gist's role there is to <b>tame that tail</b> and push to smaller windows /
+    long-form <em>context</em>. Short utterances (≤20&nbsp;s) are compute-bound either way, so decode speed —
+    not the cache — sets their concurrency.</p>
   </div>
 </section>
 
