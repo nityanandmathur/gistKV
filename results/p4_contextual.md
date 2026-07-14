@@ -26,8 +26,37 @@ make the content benefit real, and whether the bounded-memory reproduction holds
 
 ## Outcome
 
-_In progress — updated as each step lands. Builds on the v2 bounded-cache wiring from the
-`p4-concurrency` branch (PR #1)._
+**Honest reality check (measured before building the gist-append).** The short-utterance "memory moat"
+is narrower than hoped, because short-utt TTS is **decode-compute-bound**:
+
+- **Multi-turn context growth (measured):** v2 `merge_prompt_cache` accumulates every turn → context KV
+  grows O(n): **0.4 → 74 MB over 80 turns** (185×). Real, but…
+- **…it doesn't bind concurrency on a fat GPU.** Even a 30-min context (415 MB) × the ~128 short-utt
+  compute ceiling = 53 GB ≪ 170 GB. Context memory binds only past **~90-min calls** (B200), or on
+  memory-tight / very-high-throughput serving.
+- **Re-prefill is latency-cheap.** Per-turn latency tracks *utterance length*, not context (turn 60:
+  5.8 s for a 10.6 s utt; turn 80: 0.74 s for 1.1 s) — the diffusion **decode dominates**, so the O(n)
+  re-prefill doesn't hurt single-call latency.
+- **What survives as a real win:** the re-prefill wastes **O(n²) cumulative FLOPs** (turn 80 re-prefills
+  2007 patches to add ~15). The gist-append eliminates that → ~halves per-turn *compute* at long call
+  lengths (a **throughput** win) + bounds memory. So the moat is genuine for **long-context /
+  high-throughput** voice agents, thin for typical short calls.
+
+**Bottom line:** context-gist is the right *mechanism* (O(1) memory + O(1) prefill per turn), but its
+payoff is regime-dependent — it needs a **continuous-batching throughput** benchmark on long calls to
+size, not the single-stream static numbers above. Decision pending: build the gist-append and prove it
+in the long-context/high-throughput regime, vs. concentrate the moat on long-form (PR #1, where the gist
+clearly wins).
+
+### Multi-turn context growth (full-context baseline)
+
+| turns | accumulated context | KV/stream | per-turn latency |
+|-------|--------------------|-----------|------------------|
+| 1 | 11 patches | 0.4 MB | tracks utterance length, |
+| 40 | 724 patches | 26.7 MB | **not** context — the diffusion |
+| 80 | 2007 patches | 74.0 MB | decode dominates each turn |
+
+_Below: original plan; builds on the v2 bounded-cache wiring from `p4-concurrency` (PR #1)._
 
 | step | metric | full-context | pinned + gist | verdict |
 |------|--------|--------------|---------------|---------|
