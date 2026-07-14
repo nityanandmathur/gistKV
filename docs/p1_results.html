@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>GistKV — Phase 1: Sink + Window Results (H2 falsified)</title>
+<title>GistKV — Phase 1: Sink + Window Results (H2: no added runaway drift)</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Spectral:ital,wght@0,300;0,400;0,500;0,600;0,700;1,400&family=IBM+Plex+Sans:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500&display=swap" rel="stylesheet">
 <style>
@@ -172,14 +172,20 @@
     <span class="dim">GistKV</span>
   </div>
   <h1>How much memory does streaming TTS need beyond its prompt? <span class="lite">Almost none</span> — and the drift isn't the cache's fault</h1>
-  <div class="byline">Nityanand — P1 sink+window pilot, the cheap training-free experiment that de-risks (or kills) the gist</div>
+  <div class="byline">Nityanand — P1 sink+window pilot, the cheap training-free experiment that initially gated P2 but was later overridden; it de-risks the gist</div>
   <div class="status">
     <span><span class="dot d-done"></span>P0 · complete</span>
     <span><span class="dot d-done"></span>P1 · complete</span>
-    <span><span class="dot d-stop"></span>H2 · falsified — no P2</span>
+    <span><span class="dot d-done"></span>H2 · no added runaway drift</span>
+    <span><span class="dot d-done"></span>P2 · built · gist Pareto-dominates</span>
   </div>
   <div class="abstract col">
-    Phase 1 asks the cheap, training-free question that de-risks everything downstream: <b>how much global context does streaming TTS actually need beyond its prompt?</b> We replace VoxCPM's unbounded backbone KV cache with a three-region cache — a pinned prompt prefix, a fixed sliding window <span class="math">W</span>, RoPE re-indexed — verified <b>bit-for-bit equal</b> to full attention when <span class="math">W ≥ len</span> (max err 6.7e-6). The win is real, and it is <b>memory</b>: per-stream KV goes flat at 7–19 MB where full attention climbs <span class="math">O(t)</span> to 61 MB at 5 min, buying 3.2–8.2× concurrency. Short-form quality is neutral. And the headline: <b>H2 is falsified</b> — VoxCPM's long-form generation is non-deterministic and intrinsically unstable, and <em>full attention runs away more often than sink+window</em>. The drift the gist was meant to fix isn't caused by the cache. Decision: <b>ship P1, write the negative result, skip P2.</b>
+    Phase 1 asks the cheap, training-free question that de-risks everything downstream: <b>how much global context does streaming TTS actually need beyond its prompt?</b> We replace VoxCPM's unbounded backbone KV cache with a three-region cache — a pinned prompt prefix, a fixed sliding window <span class="math">W</span>, RoPE re-indexed — verified <b>bit-for-bit equal</b> to full attention when <span class="math">W ≥ len</span> (max err 6.7e-6). The win is real, and it is <b>memory</b>: per-stream KV goes flat at 7–19 MB where full attention climbs <span class="math">O(t)</span> to 61 MB at 5 min, buying <b>1.7–2.8× concurrency (measured in a real serving stack)</b>. Short-form quality is neutral. On long-form, <b>H2 is falsified as a cache effect</b> — VoxCPM's generation is non-deterministic and intrinsically bimodal, and <em>the bounded cache never runs away while full attention does</em>; the runaway drift the gist was meant to fix isn't caused by the cache. <b>But eviction still costs WER</b> on a smooth quality frontier (W1024 0.52 → W256 0.86, vs full 0.32), so the pre-registered <b>skip-P2 gate was overridden</b> — P2 (the gist) was built and recovers most of that loss (W256 0.86 → 0.57 at 2.8× concurrency), <b>Pareto-dominating pure windowing.</b>
+  </div>
+  <div class="col">
+  <div class="callout"><b>Erratum · P2 was built</b>
+  The pre-registered "skip P2" gate below was <em>overridden</em>. H2 is falsified only as a <em>cache-caused</em> effect — the runaway drift is VoxCPM's own — but eviction still costs WER on a smooth quality frontier, and that loss proved recoverable: P2 (the gist) was built and Pareto-dominates pure windowing (W256 0.86 → 0.57 at 2.8× concurrency). Concurrency figures below are now measured in a real serving stack (1.7–2.8×), correcting the earlier free-geometry multipliers.
+  </div>
   </div>
 </header>
 
@@ -212,16 +218,16 @@
   <div class="snum">02 · Serving — the win</div>
   <h2>The win is memory, not latency</h2>
   <div class="col">
-  <p>Full attention's per-stream KV grows at <b>0.192 MB/s</b>, reaching <b>61 MB at 5 min</b>. Sink+window is <b>flat</b> — 7–19 MB depending on <span class="math">W</span>, slope 0 once the window fills. Occupancy is deterministic geometry, validated against measured endpoints (the scatter in Fig. 1).</p>
+  <p>Full attention's per-stream KV grows at <b>0.192 MB/s</b>, reaching <b>61 MB at 5 min</b>. Sink+window is <b>flat</b> — 7–19 MB depending on <span class="math">W</span>, slope 0 once the window fills. Occupancy is deterministic geometry, validated against measured endpoints (the scatter in Fig. 1). But <b>concurrency is where the geometry misleads</b>: measured in a real serving stack (nanovllm), the memory saving buys only <b>1.7–2.8×</b> concurrent streams (W256 2.8×, W512 2.4×, W1024 1.9×) — well below the free-geometry multipliers, because the real text-prompt sink <em>scales with audio length</em> rather than being the small fixed ≈228 patches the geometry assumed.</p>
   </div>
 
   <div class="scrollx">
   <table>
-    <tr><th style="width:26%">Arm</th><th>Per-stream KV</th><th style="width:18%">Growth</th><th style="width:22%">Concurrency by KV</th></tr>
+    <tr><th style="width:26%">Arm</th><th>Per-stream KV</th><th style="width:18%">Growth</th><th style="width:22%">Concurrency (measured)</th></tr>
     <tr><td><b>full attention</b></td><td class="mono">0.192 MB/s → 61 MB @ 5 min</td><td class="gate">O(t)</td><td class="num">1.0×</td></tr>
-    <tr><td><b>sink + W256</b></td><td class="mono">flat ≈ 7 MB</td><td class="good">O(1)</td><td class="num">8.2×</td></tr>
-    <tr><td><b>sink + W512</b></td><td class="mono">flat ≈ 12 MB</td><td class="good">O(1)</td><td class="num">5.4×</td></tr>
-    <tr><td><b>sink + W1024</b></td><td class="mono">flat ≈ 19 MB</td><td class="good">O(1)</td><td class="num">3.2×</td></tr>
+    <tr><td><b>sink + W256</b></td><td class="mono">flat ≈ 7 MB</td><td class="good">O(1)</td><td class="num">2.8×</td></tr>
+    <tr><td><b>sink + W512</b></td><td class="mono">flat ≈ 12 MB</td><td class="good">O(1)</td><td class="num">2.4×</td></tr>
+    <tr><td><b>sink + W1024</b></td><td class="mono">flat ≈ 19 MB</td><td class="good">O(1)</td><td class="num">1.9×</td></tr>
   </table>
   </div>
 
@@ -229,7 +235,7 @@
     <div class="figframe">
       <img src="figs/fig_memory.png" alt="Scatter-and-line plot of per-stream KV memory in megabytes versus generated audio in seconds. The full-attention line rises linearly to about 61 MB at 300 s, with measured points near 67 MB at 240 s and 84 MB past 400 s. The sink+W256, W512, and W1024 lines each rise only until their window fills (roughly 20 to 80 s) and then run flat at about 7, 12, and 19 MB respectively; late-time measured points cluster at 23 to 36 MB, far below the full-attention trend.">
     </div>
-    <figcaption><b>Fig. 1</b> Per-stream KV memory vs generated audio (sink ≈ 228 patches, bf16). Lines are the geometry model; dots are measured occupancy at each generation length. Full attention is <span class="math">O(t)</span>; every sink+window arm is flat after warm-up. G2 (slope ≈ 0) met; G1 met with room to spare (≥ 3× at W1024).</figcaption>
+    <figcaption><b>Fig. 1</b> Per-stream KV memory vs generated audio (geometry assumes sink ≈ 228 patches, bf16 — an assumption that does <em>not</em> hold for realistic prompts, whose text sink scales with audio length). Lines are the geometry model; dots are measured occupancy at each generation length. Full attention is <span class="math">O(t)</span>; every sink+window arm is flat after warm-up. G2 (slope ≈ 0) met; G1 met, but by less than geometry predicted — measured concurrency <b>1.9× at W1024</b> (range 1.7–2.8× across <span class="math">W</span>), not the ≥ 3× the small-sink geometry implied.</figcaption>
   </figure>
 
   <div class="col">
@@ -316,7 +322,7 @@
   <div class="hypo falsified" data-tag="H2 · long-form drift">
     <div class="verdict">Verdict — FALSIFIED</div>
     <p>H2 predicted that the bounded cache would introduce measurable long-form drift beyond full attention. It does not. The single-item big-window probe was <b>non-monotonic</b> (W1536 WER 0.06 but W2048 0.63 on the <em>same</em> item), which exposed the real story: <b>VoxCPM long-form generation is non-deterministic</b> — <code>full</code> long_0000 ran <b>336 s</b> in the sweep and <b>416 s (runaway)</b> in a re-run, same arm, seed, and code.</p>
-    <p class="falsify"><b>Pre-registered consequence:</b> <b>streaming TTS needs no memory beyond a pinned prompt + a bounded (~2 min) acoustic window.</b> Ship Phase 1, write the negative-result paper, do <b>not</b> build P2 — the gist would be "fixing" a drift the cache does not cause.</p>
+    <p class="falsify"><b>But this settles only runaway drift, not eviction cost.</b> Eviction is not free: WER degrades on a smooth quality frontier as <span class="math">W</span> shrinks — W1024 0.52, W768 0.63, W512 0.72, W256 0.86, versus full 0.32. That recoverable loss is exactly what the pre-registered "skip P2" gate missed, so the gate was overridden and <b>P2 (the gist) was built</b> — it recovers most of the frontier (see the stop-loss erratum below).</p>
   </div>
   <p>So the honest test isn't "does the window drift?" but "does the window drift <em>more than full attention</em>?" We ran a controlled experiment — 4 long items (hard Pride &amp; Prejudice prose, 5–6 min), repeated seeds, <code>dur ≥ 415 s</code> flagged as runaway:</p>
   </div>
@@ -330,7 +336,7 @@
   </div>
 
   <div class="col">
-  <p><b>Full attention runs away <em>more</em> often than sink+window — and has the higher mean WER.</b> The bounded-memory config is a free lunch on this model: <b>no worse on runaway rate and no worse on WER</b>, while capping memory. The residual long-form failures are intrinsic to VoxCPM's generation on this hard content, not artifacts of the KV compression.</p>
+  <p><b>The bounded cache never runs away; full attention is bimodal (WER std 0.41) and does.</b> On this hard long-form content the residual failures are intrinsic to VoxCPM's generation, not artifacts of the KV compression — bounded KV actually <em>lowers</em> variance rather than adding drift. The earlier "windowed ≤ full WER, a free lunch" reading was <b>sampling noise</b> on full attention's high long-form variance: on the controlled quality frontier, pure windowing <em>does</em> cost WER, and that cost rises monotonically as <span class="math">W</span> shrinks (the frontier above).</p>
   </div>
 
   <figure>
@@ -341,8 +347,8 @@
   </figure>
 
   <div class="col">
-  <div class="stoploss"><b>Pre-registered decision</b>
-  H2 falsified → <b>ship P1 (absolute positions, W ≈ 1536)</b>, publish the negative-result / measurement paper, and <b>do not build P2 (the gist)</b>. No mechanism is worth more than the question it answers, and this question answered itself: the drift is not retrievable from a better cache because the cache didn't cause it.</div>
+  <div class="stoploss"><b>Pre-registered decision — overridden (erratum)</b>
+  The pre-registered gate read: H2 falsified → ship P1 (absolute positions), publish the measurement paper, and <em>do not build P2 (the gist)</em>. That gate was <em>overridden</em>. It conflated two failures: the <em>runaway drift</em> is cache-independent and unretrievable — but the <em>eviction WER cost</em> on the smooth quality frontier is real and recoverable. P2 was built and retrieved most of it (W256 0.86 → 0.57 at 2.8× concurrency, Pareto-dominating pure windowing). Recommended pure-windowing operating point is <em>W1024</em> (Pareto-dominates W1536).</div>
   </div>
 </section>
 
@@ -351,7 +357,7 @@
   <div class="snum">06 · Honest caveats</div>
   <h2>What could move these numbers</h2>
   <div class="col">
-  <p>The direction is clear (full ≥ hybrid on runaway rate and WER), but the claim is bounded by its pilot scale. Surfaced, not buried:</p>
+  <p>The direction is clear (the bounded cache never runs away and lowers long-form variance), but the claim is bounded by its pilot scale. Surfaced, not buried:</p>
   <ul class="dev">
     <li><b>Small n, wide CIs.</b> <span class="why">8 / 12 samples over 4 items and 1 speaker. The ordering is consistent but the runaway <em>rates</em> (50% vs 33%) have wide confidence intervals — this is a pilot, not a powered study.</span></li>
     <li><b><code>retry_badcase</code> was off for measurement.</b> <span class="why">VoxCPM's production default <em>detects and retries</em> over-long generations, so most runaways are a serving-mitigable symptom, not a silent quality loss. Measured raw to see the underlying instability.</span></li>

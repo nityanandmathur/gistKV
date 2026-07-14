@@ -168,10 +168,10 @@
     <span><span class="dot d-done"></span>P0 · complete</span>
     <span><span class="dot d-done"></span>P1 · complete</span>
     <span><span class="dot d-done"></span>P3 · complete</span>
-    <span><span class="dot d-done"></span>P2 · gist — end-to-end demonstrated (partial): gist improves free-running WER</span>
+    <span><span class="dot d-done"></span>P2 · gist — complete: Pareto-dominates pure bounded-KV (0.57 @ 2.8×); parity barrier characterized (needs an architecture change)</span>
   </div>
   <div class="abstract col">
-    The <a href="serving.html">P3 serving result</a> buys <b>1.7–2.8× more concurrent streams</b> via bounded KV — but with a <b>smooth quality frontier</b>: the aggressive <span class="math">W</span>=256 window (the 2.8× point) is <b>broken</b> (WER 0.80 vs full ~0.42). The frontier is not a dead end; it is a <b>well-posed ML target</b>. This phase asks whether we can make the aggressive window quality-safe by <em>supplying</em> the evicted information rather than adapting to its absence. The answer, demonstrated end-to-end: a fixed-size <b>gist</b> recovers it and — read as a bounded correction and DAgger-trained on the model's own generations — <b>Pareto-dominates pure bounded-KV</b>: at W256 (2.8× concurrency, +3% memory) it scores WER <b>0.57</b>, matching-or-beating every pure-windowing operating point (0.63–0.86 at any window) while running at the highest concurrency. So the gist delivers <b>both</b> more concurrency and better quality — not yet parity with full (0.57 vs 0.32), but it dominates the deployable bounded-KV regime. This page is honest about exactly that boundary.
+    The <a href="serving.html">P3 serving result</a> buys <b>1.7–2.8× more concurrent streams</b> via bounded KV — but with a <b>smooth quality frontier</b>: the aggressive <span class="math">W</span>=256 window (the 2.8× point) is <b>broken</b> (WER 0.86 vs full 0.32). The frontier is not a dead end; it is a <b>well-posed ML target</b>. This phase asks whether we can make the aggressive window quality-safe by <em>supplying</em> the evicted information rather than adapting to its absence. The answer, demonstrated end-to-end: a fixed-size <b>gist</b> recovers it and — read as a bounded correction and DAgger-trained on the model's own generations — <b>Pareto-dominates pure bounded-KV</b>: at W256 (2.8× concurrency, +3% memory) it scores WER <b>0.57</b>, matching-or-beating every pure-windowing operating point (0.63–0.86 at any window) while running at the highest concurrency. So the gist delivers <b>both</b> more concurrency and better quality — not yet parity with full (0.57 vs 0.32), but it dominates the deployable bounded-KV regime. This page is honest about exactly that boundary.
   </div>
 </header>
 
@@ -312,9 +312,51 @@
   </div>
 </section>
 
-<!-- ================= 6 THE MOAT ================= -->
+<!-- ================= 6 THE PARITY BARRIER ================= -->
+<section id="parity">
+  <div class="snum">06 · The parity barrier — characterized</div>
+  <h2>Why 0.57 is the robust ceiling, not a tuning gap</h2>
+  <div class="col">
+  <p>0.57 @ W256 dominates pure bounded-KV but stays above full's 0.32. That residual is not a training shortfall — it is a rigorously characterized barrier with <b>two orthogonal negatives</b>: compression is <em>not</em> the limit, but the adaptive read is. Together they fix 0.57 as the ceiling for a bounded-correction gist read on a <b>frozen backbone</b>.</p>
+  <p><b>Compression is sufficient — every gist-state ties ~79%.</b> If the fixed-size state were too small to hold the evicted history, a richer state would close more of the teacher-forced tail gap. It does not: linear, multi-timescale, and faithful softmax-pooled landmark states all tie at ~79% closure.</p>
+  </div>
+
+  <div class="scrollx">
+  <table>
+    <tr><th style="width:52%">gist-state mechanism</th><th>relMSE (tail)</th><th>tail-gap closed</th></tr>
+    <tr><td>linear φ = elu+1 (single γ)</td><td class="num">0.016</td><td class="num">79%</td></tr>
+    <tr><td>multi-timescale multi-γ (K=5)</td><td class="num good">0.0146</td><td class="num good">81%</td></tr>
+    <tr><td>softmax-pooled landmark, N=8</td><td class="num">0.016</td><td class="num">79%</td></tr>
+    <tr><td>softmax-pooled landmark, N=16</td><td class="num">0.016</td><td class="num">79%</td></tr>
+  </table>
+  </div>
+
+  <div class="col">
+  <p>Doubling landmarks (N=8→16) and adding four timescales buy essentially nothing over the single-γ linear state — the information a bounded state <em>can</em> carry saturates at ~79%. So the compression is not the bottleneck.</p>
+  <p><b>The adaptive read is the bottleneck — and can't be robustified.</b> The ceiling is in <em>how</em> the state is read. A full-LoRA read recovers <b>99.9%</b> of the info teacher-forced, but over-relies on the gist and amplifies free-running drift into garbage (WER 0.96–0.99). The gate-only bounded-correction read caps at ~79% but is <em>stable</em> — and every attempt to make a stronger read survive free-running failed:</p>
+  </div>
+
+  <div class="stoploss"><b>Robustifiers tried — none closes the gap</b>
+  <ul>
+    <li><b>Gaussian noise-aug</b> — trivially denoisable i.i.d. noise; WER stayed ~0.99.</li>
+    <li><b>1-step scheduled sampling</b> — no drift signal in one step (loss ≈ 0); no effect.</li>
+    <li><b>Offline DAgger</b> — helps the bounded read (0.70 → 0.57), but round-2 <em>regresses</em> (0.713).</li>
+    <li><b>Differentiable K=5 free-running rollout</b> — drove training loss 1.11 → 0.008, yet WER stayed 0.96.</li>
+    <li><b>Gate-only long-train</b> (2500 steps, higher lr) — no gain (0.693).</li>
+    <li><b>Scaled full-ft on 45 hr</b> — teacher-forced gap 0.028 → 0.023, but free-run WER stayed ~0.81: parity is <em>architecture, not data</em>.</li>
+  </ul>
+  </div>
+
+  <div class="hypo decisive" data-tag="Parity barrier">
+    <div class="verdict">0.57 is the robust ceiling on a frozen backbone</div>
+    <p>Compression saturates at ~79% across every state, and the read is either bounded-and-stable (~79%, WER 0.57) or greedy-and-unstable (99.9%, WER 0.96) — no training tweak crosses between them. Reaching full-attention parity requires an <b>architecture change</b>: the backbone co-trained end-to-end with the bounded cache + gist, not more training or a richer read on a frozen model.</p>
+    <div class="falsify"><b>Why this is a barrier, not a to-do:</b> the negatives are orthogonal — a bigger state doesn't help (compression already saturates) and a stronger read destabilizes (drift amplifies). Both failure modes point at the frozen backbone, which is what the architecture change addresses.</div>
+  </div>
+</section>
+
+<!-- ================= 7 THE MOAT ================= -->
 <section id="moat">
-  <div class="snum">06 · The moat — demonstrated, partial</div>
+  <div class="snum">07 · The moat — demonstrated, partial</div>
   <h2>O(1)-KV streaming TTS: constant per-stream memory at any duration</h2>
   <div class="col">
   <p>P3 showed the concurrency win bites where memory binds — long sessions, because full-attention KV grows <span class="math">O(t)</span> and the aggressive window that would help everywhere is quality-broken. The gist changes that trade. A fixed-size gist makes per-stream KV <b>O(1) in duration</b> — sink + window + gist, independent of how long the stream runs — and — Pareto-dominating pure windowing — it gives <b>both</b> more concurrency and better quality (0.57 @ 2.8× vs 0.63–0.86 for pure windowing at any window, +3% memory). Bounded memory at every length turns streaming-TTS concurrency from <b>memory-bound to compute-bound at constant per-stream cost</b>.</p>
@@ -323,12 +365,12 @@
   Demonstrated end-to-end, and <b>partial</b>. Established: (a) the frontier is a well-posed target; (b) adaptation alone is information-capped; (c) the gist recovers the evicted conditioning (capacity 98%, generalization to held-out relMSE 0.0001, decode exact 1.2e-4); (d) read as a bounded correction + DAgger-trained on its own generations, it <b>Pareto-dominates pure bounded-KV</b> (0.57 @ 2.8× vs 0.63–0.86 any window, +3% memory) — both more concurrency and better quality. It does <b>not</b> yet reach parity with full (0.57 vs 0.32).</p>
   </div>
 
-  <p><b>Closing the remaining gap</b> (characterized, not claimed): more DAgger rounds — the trend is monotonic; more and longer training data; a larger gist; and the window/gist Pareto (a less aggressive window + gist). Read the ladder: the <a href="serving.html">P3 serving frontier</a> that framed the target, the <a href="p1_results.html">P1 sink+window study</a>, and the <a href="index.html">original proposal</a>.</p>
+  <p><b>Why the gap doesn't close with more training/read</b> (characterized, not open): the levers that look promising were all tested and none reaches parity. More DAgger rounds regress (round-2 0.713); more and longer training data — scaled full-ft on 45 hr — leaves free-run WER ~0.81 (parity is architecture, not data); a larger or richer gist saturates the same ~79% ceiling; a full-LoRA read reaches 99.9% of the info but over-relies and amplifies drift (0.96); and the window/gist Pareto is already spent — the gist lifts quality at every window (W256 0.86→0.57, W512 0.72→0.62, W768 0.63→0.59) and W256+gist is the operating point. So <b>0.57 @ W256 is the robust ceiling</b> for a bounded-correction gist read on a frozen backbone (§06); reaching full parity needs an architecture change, not a training tweak. Read the ladder: the <a href="serving.html">P3 serving frontier</a> that framed the target, the <a href="p1_results.html">P1 sink+window study</a>, and the <a href="index.html">original proposal</a>.</p>
   </div>
 </section>
 
 <footer>
-  <span>GistKV · Phase 2 the gist · end-to-end demonstrated (partial): free-running WER 0.86 → 0.64 at 2.8×</span>
+  <span>GistKV · Phase 2 the gist · end-to-end demonstrated (partial): free-running WER 0.86 → 0.57 at 2.8× (Pareto-dominates pure bounded-KV)</span>
   <span>source: results/p2_findings.md · <a href="serving.html">P3 serving ↩</a> · <a href="p1_results.html">P1 results ↩</a> · <a href="index.html">proposal ↩</a></span>
 </footer>
 
