@@ -16,12 +16,14 @@ WER **0.079** (bounded W512) vs **0.024** (full) on the long benchmark, not garb
 
 ## Measured concurrency (long benchmark, ~4-min sessions, util 0.07 → 11.1 GB pool)
 
-| arm | max concurrency @ RTF≤0.5 | N=72: p50 / p95 RTF |
-|-----|---------------------------|---------------------|
-| full attention | **64 streams** | 0.456 / **0.544** (OVER — wide tail) |
-| bounded W512 | **72 streams** | 0.466 / **0.472** (OK — tight) |
+Two N-grids agree (full max 64; bounded max in [80, 88)). Finer grid:
 
-**Bounded admits 72 vs full 64 = 1.13×**, via two effects that both grow with context length:
+| arm | max concurrency @ RTF≤0.5 | N=80: p50 / p95 RTF |
+|-----|---------------------------|---------------------|
+| full attention | **64 streams** | 0.455 / **0.595** (OVER — wide tail) |
+| bounded W512 | **80 streams** | 0.483 / **0.489** (OK — tight) |
+
+**Bounded admits 80 vs full 64 = 1.25×**, via two effects that both grow with context length:
 1. **Memory** — fewer blocks/stream (sink+W vs O(t)) → more streams fit the pool.
 2. **Attention compute** — bounded attends over sink+window, full over all O(t) keys, so bounded
    decodes faster (at N=64: bounded RTF 0.413 vs full 0.476, ~13% faster).
@@ -40,4 +42,6 @@ p50 0.456 — streams queue for blocks), while bounded stays flat (0.472 ≈ 0.4
   is a memory-bound-regime win (memory-constrained / high-density serving), consistent with the whole
   project's finding.
 
-_Longer-session (max_gen 3000) sweep running to show the win growing with length._
+_Note: a max_gen 3000 sweep did not lengthen the sessions — the benchmark text caps generation at
+~238 s regardless — so both grids measure ~4-min sessions. The growth-with-length claim rests on the
+geometry (`results/p4_concurrency.md`), which would need a longer *text* to measure directly._

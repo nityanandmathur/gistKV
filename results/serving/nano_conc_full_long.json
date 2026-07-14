@@ -2,27 +2,45 @@
   "arm": "full_long",
   "window": "0",
   "long": true,
-  "rtf_target": 0.3,
-  "pool_mem_GB": 53.1,
-  "gpu_mem_util": 0.3,
-  "max_concurrency": 0,
+  "rtf_target": 0.5,
+  "pool_mem_GB": 11.1,
+  "gpu_mem_util": 0.07,
+  "max_concurrency": 64,
   "rows": [
     {
-      "N": 1,
-      "wall_s": 125.4,
-      "mean_dur_s": 256.0,
-      "rtf_p50": 0.49,
-      "rtf_p95": 0.49,
-      "mem_GB": 59.9,
-      "ok": false
+      "N": 32,
+      "wall_s": 65.3,
+      "mean_dur_s": 238.6,
+      "rtf_p50": 0.261,
+      "rtf_p95": 0.263,
+      "mem_GB": 13.1,
+      "ok": true
     },
     {
-      "N": 32,
-      "wall_s": 458.4,
-      "mean_dur_s": 252.3,
-      "rtf_p50": 1.791,
-      "rtf_p95": 1.888,
-      "mem_GB": 61.1,
+      "N": 48,
+      "wall_s": 86.2,
+      "mean_dur_s": 235.7,
+      "rtf_p50": 0.333,
+      "rtf_p95": 0.339,
+      "mem_GB": 14.7,
+      "ok": true
+    },
+    {
+      "N": 64,
+      "wall_s": 113.1,
+      "mean_dur_s": 238.3,
+      "rtf_p50": 0.41,
+      "rtf_p95": 0.479,
+      "mem_GB": 16.5,
+      "ok": true
+    },
+    {
+      "N": 80,
+      "wall_s": 138.1,
+      "mean_dur_s": 237.9,
+      "rtf_p50": 0.455,
+      "rtf_p95": 0.595,
+      "mem_GB": 18.8,
       "ok": false
     }
   ]
