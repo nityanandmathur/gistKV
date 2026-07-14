@@ -295,6 +295,7 @@
     <li><b>1-step scheduled sampling</b> — the 1-step prediction given correct conditioning is ~perfect, so training loss ≈ 0: <em>no drift signal</em>.</li>
     <li><b>Offline DAgger</b> — helps the bounded-correction read (0.70→0.57) but a full LoRA still over-relies on a fixed trajectory.</li>
     <li><b>Differentiable K-step free-running rollout</b> (the faithful fix: gradient <em>through</em> the diffusion-head feedback) — drove training loss <b>1.11 → 0.008</b> (it learned the K=5 trajectory) but WER stayed <b>0.96</b>: K=5 cannot capture ~3200-step full-generation compounding, and full-length backprop is prohibitive.</li>
+    <li><b>Scaling full fine-tune to 45&nbsp;hr</b> (1798 long-form segments, all 652M weights) — reduced the <em>teacher-forced</em> held-out gap 0.028 → 0.023 (data <em>does</em> help teacher-forced generalization) but the <em>free-running</em> WER stayed <b>~0.81</b> (n=3): more data does not fix the adaptive read's over-reliance. <b>Parity is an architecture problem, not a data one.</b></li>
   </ul>
   </div>
   <div class="hypo falsified" data-tag="Characterization">
@@ -370,7 +371,7 @@
 
 <footer>
   <span>GistKV · bounded-memory streaming TTS on VoxCPM-0.5B</span>
-  <span>P0 → P1 → P3 → P2 complete · P4 next: VoxCPM2 (native context tokens)</span>
+  <span>P0 → P1 → P3 → P2 complete · P4 in progress: VoxCPM2 (native context tokens)</span>
 </footer>
 
 </div>

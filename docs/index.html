@@ -157,7 +157,7 @@
     <tr><td><b>P2</b> · query-readable gist</td><td>complete — 0.57 @ 2.8×, Pareto-dominant; parity = architecture problem (rigorously characterized)</td><td><a href="p2_gist.html" style="color:var(--teal);font-weight:600">The gist: recovering evicted KV →</a></td></tr>
     <tr><td><b>P3</b> · High-concurrency serving (nanovllm + bounded KV)</td><td>complete — 478 vs 260 streams on one pool (1.84×), grows with length</td><td><a href="serving.html" style="color:var(--teal);font-weight:600">Serving &amp; concurrency results →</a></td></tr>
     <tr><td><b>Context-aware</b> · gist as a context compressor</td><td>open — gist reproduces long-prompt quality at O(1) (+42%); content-continuity unresolved in read-speech → needs expressive data</td><td><a href="results.html#context" style="color:var(--teal);font-weight:600">Context-aware (honest) →</a></td></tr>
-    <tr><td><b>P4</b> · VoxCPM2 port</td><td>in progress — gist ports (diffusion head still reads no KV); 302 MB/stream (4.8× v1), KV batches; payoff larger</td><td><a href="results.html" style="color:var(--teal);font-weight:600">results/voxcpm2_findings.md →</a></td></tr>
+    <tr><td><b>P4</b> · VoxCPM2 port</td><td>in progress — gist ports (diffusion head still reads no KV); 302 MB/stream (4.8× v1), KV batches; payoff larger</td><td><a href="results.html" style="color:var(--teal);font-weight:600">Results overview →</a> <span style="color:var(--muted)">· findings in <code>results/voxcpm2_findings.md</code></span></td></tr>
   </table>
   </div>
 </section>
@@ -270,7 +270,7 @@
   <h2>Why the gist must be query-readable</h2>
   <div class="col">
   <p>A single pooled "summary vector" of old context gives every future query the same coarse signal, gated by one scalar. The linear-attention view fixes this: keep a matrix-valued state that is the decayed sum of outer products of evicted key–values. Readout <span class="math">q<sup>T</sup>S = Σ γ<sup>Δt</sup>(q·k<sub>i</sub>) v<sub>i</sub></span> is <em>associative retrieval</em> — each query pulls out its own weighted mixture of the past, exactly as in Mamba-2/SSD, GLA, and Infini-attention's compressive memory. The gist is a compressed KV cache, not a summary token.</p>
-  <p>Retrofit rather than pretrain: freeze the VoxCPM backbone, add the state branch and per-head gates, and distill against the full-attention teacher on chunked long sequences — with the training chunk length strictly greater than the serving window so the state path carries real gradient signal. VoxCPM's ~0.5B backbone makes this cheap on the available 8×B200 pool. The local diffusion head is per-patch and, pending a conditioning trace, untouched.</p>
+  <p>Retrofit rather than pretrain: freeze the VoxCPM backbone, add the state branch and per-head gates, and distill against the full-attention teacher on chunked long sequences — with the training chunk length strictly greater than the serving window so the state path carries real gradient signal. VoxCPM's ~0.5B backbone makes this cheap on the available 8×B200 pool. The local diffusion head is per-patch and — confirmed by P0's conditioning trace to read no backbone KV history — untouched.</p>
   </div>
 
   <figure>
@@ -426,7 +426,7 @@
       </defs>
     </svg>
     </div>
-    <figcaption><b>Fig. 3</b> Decision tree. Every arrow out of a gate is pre-committed: H1 failure triggers forensics, not more engineering; H2 absence triggers shipping, not mechanism-hunting. The retry loop H1′→P1 runs at most twice before the stop-loss fires.</figcaption>
+    <figcaption><b>Fig. 3</b> Decision tree (the pre-committed plan). Every arrow out of a gate was pre-committed: H1 failure triggers forensics, not more engineering; H2 absence triggers shipping, not mechanism-hunting. <b>Outcome:</b> H2 was falsified (no cache-induced drift), yet P2 was still built — the aggressive-window <em>quality frontier</em>, not H2 drift, is what justified the gist (see §02 and the P2 results). The pre-committed logic is shown as originally drawn.</figcaption>
   </figure>
 
   <div class="col">
@@ -465,10 +465,10 @@
       <rect x="690" y="90" width="70" height="150" fill="#F5E8D6" stroke="#C77D2E" stroke-width="1.5"/>
       <text x="694" y="262" class="lbl-s">sink+win</text>
       <rect x="800" y="82" width="70" height="158" fill="#E0EEED" stroke="#0E7C7B" stroke-width="1.5"/>
-      <text x="796" y="262" class="lbl-s">+ gist (G5 too)</text>
+      <text x="812" y="262" class="lbl-s">+ gist</text>
       <text x="588" y="142" class="lbl">1×</text>
-      <text x="698" y="82" class="lbl">≈3×</text>
-      <text x="806" y="74" class="lbl">≈3×</text>
+      <text x="698" y="82" class="lbl">target 3×</text>
+      <text x="806" y="74" class="lbl">target 3×</text>
     </svg>
     </div>
     <figcaption><b>Fig. 4</b> The original schematic (targets). <b>Measured curves are now in <a href="serving.html">P3 · serving</a></b> — the shape held: full attention grows O(t), GistKV stays flat after warm-up, and the concurrency win (≈1.8× at 5 min, 2.8× at 12 min) grows with session length. The gist adds only <span class="math">d²</span> per head per layer per stream (+3% memory), so it keeps the windowed concurrency while recovering most of the evicted context.</figcaption>
