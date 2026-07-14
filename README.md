@@ -5,11 +5,12 @@ query-readable gist state, retrofit onto VoxCPM for high-concurrency serving.
 
 ## Results & status (start here)
 
+- **[docs/results.html](docs/results.html)** — the paper-ready results overview (start here).
 - **[results/SUMMARY.md](results/SUMMARY.md)** — the full project arc + headline in one page.
 - Findings: `results/p0_audit.md`, `results/p1_findings.md`, `results/serving_findings.md`,
-  **`results/p2_findings.md`** (the gist), `results/concurrency_analysis.md`, `results/DEVIATIONS.md`.
-- Docs (GitHub-Pages ready): `docs/p0_audit.html`, `docs/p1_results.html`, `docs/serving.html`,
-  **`docs/p2_gist.html`**.
+  **`results/p2_findings.md`** (the gist), **`results/voxcpm2_findings.md`** (P4), `results/concurrency_analysis.md`, `results/DEVIATIONS.md`.
+- Docs (GitHub-Pages ready): `docs/index.html`, `docs/results.html`, `docs/p0_audit.html`, `docs/p1_results.html`,
+  `docs/serving.html`, **`docs/p2_gist.html`**.
 - Code: `gistkv/` (cache surgery, eval harness, serving benchmarks, **`gistkv/src/train/`
   windowed self-distillation + gist**); vendored VoxCPM + nanovllm-voxcpm with GistKV
   changes in `vendor/`. Artifacts on private HF dataset `nityanandmathur/gistkv-artifacts`.
@@ -37,8 +38,22 @@ every pure-windowing operating point — W256 0.86, W512 0.72, W768 0.63, W1024 
 running at the *highest* concurrency and adding only 3% memory. So the gist delivers **both
 more concurrency and better quality** than pure bounded KV (≈1.3× more concurrency at equal
 quality, or strictly better quality at the same footprint); best runs (0.33) reach full's
-median. Not yet at full's mean (0.57 vs 0.32) — parity is future work — but it dominates the
-deployable bounded-KV regime. Full arc in `results/p2_findings.md`, `docs/p2_gist.html`.
+median. Not yet at full's mean (0.57 vs 0.32) — and we **rigorously characterized why**:
+compression is sufficient (linear / multi-γ / faithful-landmark gists all tie ~79% teacher-forced),
+but the adaptive *read* is the untamable bottleneck — every robustifier (noise-aug, scheduled
+sampling, DAgger round-2, differentiable K-step rollout) and even a **scaled full fine-tune on
+45 hr** (free-running WER stayed ~0.81) fails to close it. **Parity is an architecture problem, not
+a training one.** The gist dominates the deployable bounded-KV regime. Full arc in
+`results/p2_findings.md`, `docs/p2_gist.html`, `docs/results.html`.
+
+**Where it applies, and what's next.** The gist is a long-form *memory* lever: short utterances
+(≤~15 s) are ~1 KV block and **compute-bound**, so neither the gist nor a smaller window helps them
+(W256 ≈ 20 s is a hard quality floor; block_size 256 is a hard flash-attn kernel floor). Two
+follow-ons: a **context-aware** framing — the gist reproduces long-*prompt* quality at O(1) memory
+(+42%), though content-continuity is unresolved in read audiobook speech (needs expressive data) —
+and a port to **VoxCPM2** (P4, in progress): the diffusion head still reads no KV so the gist ports
+backbone-only, per-stream KV is 302 MB (4.8× v1), and the payoff is larger. See
+`results/voxcpm2_findings.md`, `docs/results.html`.
 
 ## Contents
 

@@ -155,7 +155,10 @@
   <div class="byline">Nityanand — P0 instrumentation of the pinned baseline, feeding the P1 sink+window sweep</div>
   <div class="status">
     <span><span class="dot d-done"></span>P0 · complete</span>
-    <span><span class="dot d-prog"></span>P1 · sink+window sweep — in progress</span>
+    <span><span class="dot d-done"></span>P1 · sink+window — complete</span>
+    <span><span class="dot d-done"></span>P2 · gist — complete (WER 0.57 @ 2.8×)</span>
+    <span><span class="dot d-done"></span>P3 · serving — complete (1.7–2.8×)</span>
+    <span><span class="dot d-prog"></span>P4 · VoxCPM2 — in progress</span>
   </div>
   <div class="abstract col">
     Before compressing anything, we had to find where global context actually flows in vanilla <b>VoxCPM-0.5B</b>. Three questions decided the shape of the surgery: what positional scheme the backbone uses, where the text prompt and reference audio enter, and — the decisive one — whether the per-patch diffusion head reads any KV history. The answer localizes the entire intervention to <b>two backbone KV caches</b>: the diffusion head, local encoder, and VAE are provably untouched. Everything downstream (P1 sink+window, P2 gist) rides on that.
@@ -238,7 +241,7 @@
     <tr><th style="width:30%">Arm</th><th>Per-stream KV</th><th style="width:22%">Growth</th></tr>
     <tr><td><b>Full attention</b></td><td class="mono">5-min stream = 3,750 patches → <b>57.6 MB</b></td><td class="gate">O(t)</td></tr>
     <tr><td><b>Sink + window</b></td><td class="mono">(|sink| + W) × 15,360 — bounded after warm-up</td><td style="color:var(--teal);font-weight:500">O(1)</td></tr>
-    <tr><td><b>+ Gist (P2)</b></td><td class="mono">adds d²·H·L·4 fp32 / stream — checked ≤5% in P2</td><td style="color:var(--teal);font-weight:500">O(1)</td></tr>
+    <tr><td><b>+ Gist (P2)</b></td><td class="mono">adds S=[d,d]+z=[d] per layer/KV-head, bf16 = 0.80 MB/stream — measured +3% in P2</td><td style="color:var(--teal);font-weight:500">O(1)</td></tr>
   </table>
   </div>
 
@@ -284,7 +287,7 @@
       <span><i style="background:#E0EEED;border:1px solid #0E7C7B"></i>sink+window · O(1)</span>
     </div>
     </div>
-    <figcaption><b>Fig. P0·1</b> Per-stream KV memory vs generated audio. <b style="color:var(--amber)">Geometry-derived</b> from the audited 15,360 B/patch figure — <em>not yet measured</em>. P1's <code>bench_memory</code> replaces this with real occupancy curves. Full attention grows O(t) to 57.6 MB at 5 min; sink+window is bounded O(1) once the window fills.</figcaption>
+    <figcaption><b>Fig. P0·1</b> Per-stream KV memory vs generated audio. <b style="color:var(--amber)">Geometry-derived</b> from the audited 15,360 B/patch figure. The bound was subsequently <em>measured</em> in the P3 nanovllm serving stack, in paged KV blocks: full attention grew 17 blocks at 5 min to 45 at 12 min, while sink+window stayed bounded 11→16 — confirming the geometry-derived O(t)→O(1) prediction. Full attention grows O(t) to 57.6 MB at 5 min; sink+window is bounded O(1) once the window fills.</figcaption>
   </figure>
 
   <div class="col">
@@ -301,7 +304,7 @@
   <div class="callout"><b>Localized surgery</b>
   Because global memory lives <em>only</em> in the two backbone KV caches, the intervention is small and provable:
   <ul>
-    <li><b>P1 (in progress).</b> A training-free cache manager patches <code>base_lm</code> and <code>residual_lm</code> only — sink = full prefill prefix, window = last W generated patches, RoPE re-indexed StreamingLLM-style. Implemented and unit-tested; W ∈ {256, 512, 1024} sweep underway to test H1 (short-form neutrality) and H2 (long-form drift).</li>
+    <li><b>P1 (complete).</b> A training-free cache manager patches <code>base_lm</code> and <code>residual_lm</code> only — sink = full prefill prefix, window = last W generated patches, RoPE re-indexed StreamingLLM-style. Implemented and unit-tested; the W ∈ {256…2048} sweep was run. H1 (short-form neutrality) confirmed: ΔWER ≈ 0. H2 (long-form drift) falsified: sink+window adds no drift beyond VoxCPM's intrinsic long-form instability.</li>
     <li><b>P2 (gist).</b> Folds evicted KV per backbone layer into a decayed state; the diffusion head, encoder, and VAE stay frozen and untouched — Q3 guarantees they need no state path.</li>
     <li><b>Memory accounting.</b> Reported as logically-occupied KV, not allocator bytes, so the O(t)→O(1) claim is measured honestly across arms.</li>
   </ul>

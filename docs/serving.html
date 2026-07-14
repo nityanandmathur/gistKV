@@ -166,11 +166,11 @@
   <div class="status">
     <span><span class="dot d-done"></span>P0 · complete</span>
     <span><span class="dot d-done"></span>P1 · complete</span>
-    <span><span class="dot d-stop"></span>P2 · gist not built — H2 falsified</span>
+    <span><span class="dot d-done"></span>P2 · complete — gist Pareto-dominates pure windowing (0.57 @ 2.8×)</span>
     <span><span class="dot d-done"></span>P3 · complete</span>
   </div>
   <div class="abstract col">
-    Phase 1 showed the sink+window cache is memory-flat and short-form-neutral. Phase 3 takes it into the production stack — <b>nanovllm-voxcpm</b> (real paged-KV + continuous batching + flash-attn) — and asks the serving question: <b>how many concurrent long-form streams fit on one GPU?</b> A five-edit patch pins the sink and window blocks and frees the middle back to nanovllm's block pool. In the <b>same fixed 2874-block pool</b>, bounded KV admits <b>478 vs 260</b> concurrent 5-min streams — <b>1.84×</b> — confirmed at scale on a larger pool (<b>896 vs 524</b>, windowed nearing 1000 streams) — and because full attention's cache grows <span class="math">O(t)</span> while the window is bounded, <b>the multiplier grows with session length</b> (2.8× at 12 min). But the quality is a <b>smooth frontier, not free</b>: repeated-seed WER degrades monotonically as the window shrinks, so the operating point is <b>W1024 (1.9×, median WER ≈ 0.52, and — unlike full — never runs away)</b>, not the aggressive W256 (2.8× but broken). Two honest engineering findings ride along: the 7.8× diffusion compile is <b>2× slower inside nanovllm</b> (its cudagraph already captures the diffusion head, and a compiled fn can't be captured), and the memory win only fires in the long-form regime where VoxCPM is intrinsically unstable — so it does <b>not</b> overlap the quality-neutral short-form regime. GistKV is a <b>serving recipe</b> with a clearly-drawn quality/throughput trade.
+    Phase 1 showed the sink+window cache is memory-flat and short-form-neutral. Phase 3 takes it into the production stack — <b>nanovllm-voxcpm</b> (real paged-KV + continuous batching + flash-attn) — and asks the serving question: <b>how many concurrent long-form streams fit on one GPU?</b> A five-edit patch pins the sink and window blocks and frees the middle back to nanovllm's block pool. In the <b>same fixed 2874-block pool</b>, bounded KV admits <b>478 vs 260</b> concurrent 5-min streams — <b>1.84×</b> — confirmed at scale on a larger pool (<b>896 vs 524</b>, windowed nearing 1000 streams) — and because full attention's cache grows <span class="math">O(t)</span> while the window is bounded, <b>the multiplier grows with session length</b> (2.8× at 12 min). But the quality is a <b>smooth frontier, not free</b>: repeated-seed WER degrades monotonically as the window shrinks, so the best <b>pure-windowing</b> point is <b>W1024 (1.9×, median WER ≈ 0.52, and — unlike full — never runs away)</b> — but the <b>P2 gist</b> rehabilitates the aggressive W256 to <b>0.57 @ 2.8× (+3% memory)</b>, Pareto-dominating pure windowing. Two honest engineering findings ride along: the 7.8× diffusion compile is <b>2× slower inside nanovllm</b> (its cudagraph already captures the diffusion head, and a compiled fn can't be captured), and the memory win only fires in the long-form regime where VoxCPM is intrinsically unstable — so it does <b>not</b> overlap the quality-neutral short-form regime. The <b>pure-windowing</b> arm is a serving recipe with a clearly-drawn quality/throughput trade; the <b>P2 gist</b> removes most of the cost — more concurrency <em>and</em> better quality at +3% memory.
   </div>
 </header>
 
@@ -311,7 +311,7 @@
   </figure>
 
   <div class="col">
-  <p><b>Why it asymptotes near 4× for VoxCPM, not <span class="math">∞</span>.</b> The windowed arm is not perfectly flat because VoxCPM's sink <em>is the text prompt</em>, and the text of a longer passage is itself longer (≈ 5 blocks of text for a 5-min item, ≈ 10 for 12-min). The window replaces the <span class="math">O(t)</span> audio with a fixed 6 blocks, so the ratio climbs toward the audio/text ratio plus window (~4× here) rather than growing without bound. A model with a <b>small fixed prompt</b> would give the full <span class="math">O(t)→O(1)</span> reduction — an unbounded win — but even VoxCPM's bounded case is a 1.8–2.8× serving multiplier that costs nothing in quality (see §04).</p>
+  <p><b>Why it asymptotes near 4× for VoxCPM, not <span class="math">∞</span>.</b> The windowed arm is not perfectly flat because VoxCPM's sink <em>is the text prompt</em>, and the text of a longer passage is itself longer (≈ 5 blocks of text for a 5-min item, ≈ 10 for 12-min). The window replaces the <span class="math">O(t)</span> audio with a fixed 6 blocks, so the ratio climbs toward the audio/text ratio plus window (~4× here) rather than growing without bound. A model with a <b>small fixed prompt</b> would give the full <span class="math">O(t)→O(1)</span> reduction — an unbounded win — but even VoxCPM's bounded case is a 1.8–2.8× serving multiplier — at a real, measured quality cost (see §03), which the P2 gist then buys back at +3% memory.</p>
   </div>
 </section>
 
@@ -341,6 +341,9 @@
   </div>
   <div class="stoploss"><b>Structural limit (the honest edge of the moat)</b>
   Eviction fires only when <span class="math">gen &gt; sink + window</span> — the long-form regime, which is exactly where VoxCPM is intrinsically degraded (even full is median 0.33 there). The quality-<em>neutral</em> regime is short-form (P1 H1: ΔWER ≈ 0), but short-form doesn't generate enough to evict. <b>In VoxCPM the memory win and the quality-neutral regime do not overlap.</b> Also: flash-attn forces <code>block_size % 256</code>, so the window can't be finer than one 256-patch (~20 s) block — W64/W128/W256 are identical.
+  </div>
+  <div class="callout"><b>P2 · the gist resolves this trade</b>
+  The completed <b>P2 gist</b> (gate-only + DAgger) rehabilitates the aggressive <b>W256</b> window — broken WER → <b>0.57 @ 2.8× concurrency</b> at just <b>+3% memory</b> (0.80 MB/stream) — and <b>Pareto-dominates pure windowing at every window, including W1024</b>. It is the direct resolution of the quality/throughput trade this section describes. <a href="p2_gist.html">See P2 →</a>
   </div>
   </div>
 </section>
@@ -382,22 +385,22 @@
 <!-- ================= 5 POSITIVE PAPER ================= -->
 <section id="paper">
   <div class="snum">05 · The positive paper</div>
-  <h2>GistKV is a serving recipe with a measured quality/throughput trade</h2>
+  <h2>A serving recipe — and the gist that makes the aggressive window quality-safe</h2>
   <div class="col">
-  <p>Pulling the three phases together, the result is a clean systems contribution — a <b>serving recipe</b>, not a new mechanism:</p>
+  <p>Pulling the three phases together, the result is a clean systems contribution — <b>pure windowing</b> is the serving recipe, and the <b>P2 gist</b> is the mechanism that makes the aggressive window quality-safe (0.57 @ 2.8×):</p>
 
   <div class="callout"><b>GistKV · high-concurrency streaming TTS serving</b>
   <ul>
-    <li><b>The recipe.</b> Bounded KV (sink + window) riding nanovllm's <b>existing cudagraph stack</b> — no new kernels, a five-edit patch validated by paged-KV reconstruction. Operating point <b>W1024</b> (the knee of the quality frontier; Pareto-dominates the larger W1536).</li>
+    <li><b>The recipe.</b> Bounded KV (sink + window) riding nanovllm's <b>existing cudagraph stack</b> — no new kernels, a five-edit patch validated by paged-KV reconstruction. Operating point <b>W1024</b> (the knee of the pure-windowing frontier; Pareto-dominates the larger W1536) — and with the <b>P2 gist</b> the aggressive <b>W256</b> becomes the overall operating point (<b>0.57 @ 2.8×, +3% memory</b>), Pareto-dominating every pure-windowing point including W1024.</li>
     <li><b>The win.</b> <b>1.7–2.8× more concurrent long-form streams on one B200</b> (measured up to 896 concurrent), growing with session length (1.9× at W1024/5 min, 2.8× at 12 min), in the same fixed block pool.</li>
-    <li><b>The cost, stated plainly.</b> Not free: WER degrades monotonically as the window shrinks (W1024 ≈ 0.52 median, W256 ≈ 0.82 broken). What windowing buys back is a <b>bounded worst case</b> — full attention ran away 1/6 runs (WER 1.21); windowed never does. So the trade is throughput + predictability for a worse median.</li>
+    <li><b>The cost, stated plainly.</b> Not free: WER degrades monotonically as the window shrinks (W1024 ≈ 0.52 median, W256 ≈ 0.82 broken). What windowing buys back is a <b>bounded worst case</b> — full attention ran away 1/6 runs (WER 1.21); windowed never does. So the trade is throughput + predictability for a worse median. The <b>P2 gist</b> recovers most of that cost (W256 0.82 broken → <b>0.57</b> at +3% memory), converting the trade into a Pareto win.</li>
     <li><b>The structural limit.</b> Eviction only fires in the long-form regime, which is exactly where VoxCPM is intrinsically unstable; the quality-neutral short-form regime (P1 H1) never evicts. The memory win and the quality-neutral regime <b>do not overlap</b> in this model — confirmed at short/medium length (windows big enough to stay coherent don't evict; windows small enough to evict degrade).</li>
   </ul>
   </div>
 
-  <p>The honest framing is the strong one: GistKV does not claim a latency win it doesn't have, does not claim to <em>fix</em> long-form drift (P1 falsified that the cache causes it), and does not claim the quality is free. It claims exactly what it delivers: a memory-admission multiplier that lets one GPU serve <b>1.7–2.8× more concurrent long-form sessions</b> with a bounded worst case, at a measured and characterized quality cost. That is efficiency/systems in shape (ICASSP / NeurIPS-WS), with the quality frontier as the headline honesty.</p>
+  <p>The honest framing is the strong one: GistKV does not claim a latency win it doesn't have, does not claim to <em>fix</em> long-form drift (P1 falsified that the cache causes it), and does not claim the quality is free. It claims exactly what it delivers: pure windowing gives a memory-admission multiplier that lets one GPU serve <b>1.7–2.8× more concurrent long-form sessions</b> with a bounded worst case, and the <b>P2 gist</b> — the mechanism contribution — makes the aggressive window quality-safe (0.57 @ 2.8×, +3% memory), Pareto-dominating pure windowing on <em>both</em> concurrency and quality. That is efficiency/systems in shape (ICASSP / NeurIPS-WS), with the quality frontier as the headline honesty.</p>
 
-  <p>Read the ladder end to end: the <a href="p0_audit.html">P0 architecture audit</a> that localized the surgery to the two backbone KV caches, the <a href="p1_results.html">P1 sink+window study</a> that established quality-safety and falsified H2, and the <a href="index.html">original proposal</a> for the full hypothesis ladder.</p>
+  <p>Read the ladder end to end: the <a href="p0_audit.html">P0 architecture audit</a> that localized the surgery to the two backbone KV caches, the <a href="p1_results.html">P1 sink+window study</a> that established quality-safety, the <a href="p2_gist.html">P2 gist</a> that rehabilitates the aggressive window and Pareto-dominates pure windowing, and the <a href="index.html">original proposal</a> for the full hypothesis ladder.</p>
   </div>
 </section>
 
