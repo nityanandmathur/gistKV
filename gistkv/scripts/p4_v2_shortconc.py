@@ -52,12 +52,19 @@ def main():
     ap.add_argument("--n_patches", type=int, default=94)   # ~15 s @ 6.25 Hz (10s=62, 20s=125)
     ap.add_argument("--rtf_target", type=float, default=0.3)
     ap.add_argument("--gpu_gb", type=float, default=170.0)  # usable HBM for the stock-cap estimate
+    ap.add_argument("--optimize", type=int, default=1)      # cudagraph the diffusion head
     ap.add_argument("--batches", type=int, nargs="+", default=[1, 4, 16, 32, 64, 96, 128, 192, 256])
     args = ap.parse_args()
     device = "cuda"
 
     vox = VoxCPM.from_pretrained("openbmb/VoxCPM2", load_denoiser=False, optimize=False, device=device)
     tts = vox.tts_model
+    if args.optimize:
+        try:
+            tts.optimize(compile_lm=False)  # cudagraph the diffusion head (the per-patch bottleneck)
+            print("[shortconc] optimize=on (diffusion+VAE compiled)", flush=True)
+        except Exception as e:
+            print(f"[shortconc] optimize failed ({type(e).__name__}); running uncompiled", flush=True)
     dtype = get_dtype(tts.config.dtype)
     audio_s = args.n_patches * SEC_PER_PATCH
     maxlen = args.n_patches + 160                       # right-sized: prompt + gen + margin
@@ -97,7 +104,7 @@ def main():
             print(f"  B={B:>4} wall={wall:5.2f}s RTF={rtf:.3f} {'OK ' if ok else 'over'} "
                   f"throughput={thr:5.1f} streams/s peakmem={mem:.1f}GB", flush=True)
             torch.cuda.reset_peak_memory_stats()
-            if rtf > 1.5 * args.rtf_target and B > 1: break
+            # sweep the full range (bounded list) to trace throughput saturation; stop only on OOM
         except torch.cuda.OutOfMemoryError:
             print(f"  B={B} OOM", flush=True); torch.cuda.empty_cache(); break
 
