@@ -23,8 +23,9 @@ Three-region cache (pinned sink + sliding window + StreamingLLM RoPE re-index),
 - **H2 (long-form drift): FALSIFIED.** Controlled repeats: full attention runs away
   50% (4/8), sink+window 33% (4/12) — the long-form failure is an **intrinsic
   VoxCPM instability** (non-deterministic; even full attention runs away), *not* the
-  cache. sink+window is no worse. So the gist (P2) would fix a non-problem → **P2
-  not built** (per the pre-registered gate).
+  cache. sink+window is no worse. The pre-registered gate said stop here — **but it
+  was overridden**: eviction still costs WER on a smooth quality frontier (see P3), a
+  well-posed target the gist (P2, below) then solved.
 
 **Compile** (`results/concurrency_analysis.md`). `torch.compile(max-autotune)` on the
 diffusion head + VAE = **7.8× decode** on the plain PyTorch stack (RTF 0.83→0.106),
@@ -64,9 +65,13 @@ generations. **Headline (matched, gist pooled n=12): the gist Pareto-DOMINATES p
 At W256 (2.8× concurrency, +3% memory) the gist scores **WER 0.57**, matching-or-beating every
 pure-windowing point (W256 0.86 / W512 0.72 / W768 0.63 / W1024 0.68) at the *highest* concurrency
 — so **both more concurrency and better quality** than pure bounded KV (≈1.3× more concurrency at
-equal quality). Best runs (0.33) reach full's median; not yet full's mean (0.57 vs 0.32) — parity
-is future work — but it dominates the deployable bounded-KV regime. Checkpoints on private HF
-`nityanandmathur/gistkv-checkpoints`.
+equal quality). Best runs (0.33) reach full's median; not yet full's mean (0.57 vs 0.32) — and
+**parity is characterized as an architecture problem, not a training one**: compression is
+sufficient (linear / multi-γ / faithful-landmark gists all tie ~79% teacher-forced) but the
+adaptive *read* is the untamable bottleneck — every robustifier (noise-aug, scheduled sampling,
+DAgger round-2, differentiable K-step rollout) and a **scaled full fine-tune on 45 hr** (free-run
+WER stayed ~0.81) fails to close it. It dominates the deployable bounded-KV regime. Checkpoints on
+private HF `nityanandmathur/gistkv-checkpoints`.
 
 ## Headline
 
@@ -93,6 +98,26 @@ measurement. It does NOT extend the win to *truly short* sessions, which never e
 item: test the quality/window frontier at *medium* (1–2 min) lengths — the frontier
 above is at 4.3 min (the intrinsically-degraded regime); the tradeoff may be gentler
 at medium length, though eviction also fires less there.
+
+## Short-utterance floor + newer directions
+
+**Short-utterance floor.** The gist is a long-form *memory* lever: **W256 (~20 s, one
+paged block) is a hard quality floor** — W128 (0.845) and W64 (0.856) collapse to
+windowing-level — and **block_size 256 is a hard flash-attn kernel floor**. Sub-20 s
+utterances are ~1 block and **compute-bound**, so neither the gist nor a smaller window
+helps them.
+
+**Context-aware (open).** Framed as a context *compressor*, the gist reproduces long-*prompt*
+quality at O(1) memory (2b: +42%, gist-full 0.887 ≈ full-attn 0.901) — the compression
+mechanism is validated on the prompt itself. But a length+speaker-matched control showed
+adjacency is **noise-dominated** (+17% mean, 7/16 wins), so genuine content-continuity is
+**unresolved in read audiobook speech** and needs expressive/conversational data.
+
+**P4 · VoxCPM2 (in progress)** (`results/voxcpm2_findings.md`). The v2 diffusion head still
+reads **no backbone KV**, so the gist ports backbone-only; per-stream KV is **302 MB (4.8× v1)**
+and batches cleanly, so the payoff is larger. v2's native long context makes per-stream
+concurrency *worse*, so the gist is still needed — short/medium is a **lossless buffer
+right-size**, long/multi-turn is where the gist is **load-bearing**.
 
 Caveats: long-form WER is noisy and high for *all* arms (VoxCPM long-form is
 intrinsically unstable — even full is median 0.33 at 4.3 min); preemption + windowed
