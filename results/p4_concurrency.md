@@ -21,13 +21,35 @@ still needed.
 
 ## Outcome
 
-_In progress — this section is updated as each step's result lands. See commits on this branch._
+**Headline: on VoxCPM2, bounding the KV to W512 is QUALITY-FREE — unlike v1.** v2's long-form
+stability (full-attention WER **0.074** vs v1's 0.32) means pure windowing to W512 costs nothing in
+WER (0.072 ≈ 0.074), so the concurrency win comes free with **no gist needed at W512**. W256 breaks
+(0.234). The gist's role on v2 shifts to pushing below W512 and to long/multi-turn context (PR #2).
 
-| step | metric | full attn | bounded / gist | verdict |
-|------|--------|-----------|----------------|---------|
-| 1 · lossless port | max abs err (W≥len) | — | 2.9e-5 / 7.6e-6 | ✅ lossless |
-| 2 · v2 generation wiring | — | — | _pending_ | |
-| 3 · short/medium | WER, spk-sim, KV bytes | _pending_ | _pending_ | |
-| 4 · long-form | past-8192, spk-sim drift | _pending_ | _pending_ | |
-| 5 · gist quality | WER long/multi-turn | _pending_ | _pending_ | |
-| 6 · concurrency | max streams / GPU | _pending_ | _pending_ | |
+### WER frontier (n=4, 923-word / ~3.8-min benchmark, whisper WER)
+
+| arm | WER mean | WER med | occ patches | live KV | vs full quality |
+|-----|----------|---------|-------------|---------|-----------------|
+| full | **0.074** | 0.066 | 2597 | 95.7 MB | — |
+| W1024 | 0.070 | 0.052 | 2196 | 81.0 MB | **matches** |
+| **W512** | **0.072** | 0.048 | 1684 | 62.1 MB | **matches (quality-free)** |
+| W256 | 0.234 | 0.237 | 1428 | 52.6 MB | breaks (3×) |
+
+Contrast with v1 (where W512 = 0.72, broken; only the trained gist recovered W256 to 0.57). On v2,
+pure windowing is already quality-free at W512.
+
+### Memory / concurrency
+At this 923-word benchmark the win is modest (W512 62 MB vs full 96 MB = **1.54×**) because the
+**text sink (~1172 patches) dominates** — the audio is only ~1425 patches. Full is O(t); bounded caps
+at sink+W, so the multiplier **grows with audio length** and is far larger for typical shorter prompts.
+Full also preallocates 302 MB (8192 slots) vs bounded's sink+W — the real paged-server lever.
+
+| step | status |
+|------|--------|
+| 1 · lossless port | ✅ 2.9e-5 / 7.6e-6 |
+| 2 · v2 generation wiring | ✅ generates valid audio |
+| 3 · WER frontier | ✅ **W512 quality-free (0.072≈0.074); W256 breaks** |
+| 3b · tighten (n=8, find floor W384) | 🔄 running |
+| 4 · long-form (past-8192) | ⏭️ |
+| 5 · gist below W512 / long-turn | ⏭️ |
+| 6 · concurrency multiplier vs length | ⏭️ |
