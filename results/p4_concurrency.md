@@ -21,22 +21,24 @@ still needed.
 
 ## Outcome
 
-**Headline: on VoxCPM2, bounding the KV to W512 is QUALITY-FREE — unlike v1.** v2's long-form
-stability (full-attention WER **0.074** vs v1's 0.32) means pure windowing to W512 costs nothing in
-WER (0.072 ≈ 0.074), so the concurrency win comes free with **no gist needed at W512**. W256 breaks
-(0.234). The gist's role on v2 shifts to pushing below W512 and to long/multi-turn context (PR #2).
+**Headline (honest, n=8): on VoxCPM2, W512 matches full's MEDIAN WER but bounding adds a fatter tail
+— and v2 is far more long-form-stable than v1.** Full-attention median WER **0.057** (v1 was 0.32).
+W512 median **0.061** (matches full) but mean 0.106 — 2/8 runs degrade; the tail worsens as W shrinks
+(W384 2/8 runaway, W256 broken at median 0.326). So bounding to W512 is *usually* equal to full but
+adds occasional degradation → **the gist has a clear role on v2: tame the W512/W384 tail and push
+below.** (An earlier n=4 read suggested "quality-free at W512"; the n=8 tail correction is the honest one.)
 
-### WER frontier (n=4, 923-word / ~3.8-min benchmark, whisper WER)
+### WER frontier (n=8, 923-word / ~3.8-min benchmark, whisper WER)
 
-| arm | WER mean | WER med | occ patches | live KV | vs full quality |
-|-----|----------|---------|-------------|---------|-----------------|
-| full | **0.074** | 0.066 | 2597 | 95.7 MB | — |
-| W1024 | 0.070 | 0.052 | 2196 | 81.0 MB | **matches** |
-| **W512** | **0.072** | 0.048 | 1684 | 62.1 MB | **matches (quality-free)** |
-| W256 | 0.234 | 0.237 | 1428 | 52.6 MB | breaks (3×) |
+| arm | WER mean | WER **med** | std | reading |
+|-----|----------|-------------|-----|---------|
+| full | 0.058 | **0.057** | 0.038 | 1/8 elevated (intrinsic VoxCPM instability) |
+| W512 | 0.106 | **0.061** | 0.111 | median matches full; 2/8 elevated (tail) |
+| W384 | 0.174 | **0.060** | 0.215 | median matches; 2/8 runaway |
+| W256 | 0.309 | 0.326 | 0.185 | broken |
 
-Contrast with v1 (where W512 = 0.72, broken; only the trained gist recovered W256 to 0.57). On v2,
-pure windowing is already quality-free at W512.
+Contrast with v1 (W512 = 0.72, fully broken; the trained gist recovered W256 to 0.57). On v2 the
+*median* is already good at W512; the open problem is the **tail**, which the gist should reduce.
 
 ### Memory / concurrency
 At this 923-word benchmark the win is modest (W512 62 MB vs full 96 MB = **1.54×**) because the
