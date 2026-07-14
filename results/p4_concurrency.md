@@ -64,11 +64,11 @@ while bounded runs indefinitely (the long-form capability win, PR #2 territory).
 |------|--------|
 | 1 · lossless port | ✅ 2.9e-5 / 7.6e-6 |
 | 2 · v2 generation wiring | ✅ generates valid audio |
-| 3 · WER frontier | ✅ **W512 quality-free (0.072≈0.074); W256 breaks** |
-| 3b · tighten (n=8, find floor W384) | 🔄 running |
-| 4 · long-form (past-8192) | ⏭️ |
-| 5 · gist below W512 / long-turn | ⏭️ |
-| 6 · concurrency multiplier vs length | ⏭️ |
+| 3 · WER frontier (n=8) | ✅ **W512 matches full MEDIAN (0.061 vs 0.057), fatter tail; W256 breaks** |
+| 4 · concurrency multiplier vs length | ✅ 2.6×→14× (short prompt), grows with length |
+| 5 · short-utterance (10–20 s) | ✅ **compute-bound ~128–256 streams; decode speed is the lever, not memory** |
+| 6 · gist to tame the W512 tail / long-multi-turn | ⏭️ (→ also PR #2) |
+| 7 · long-form past-8192 wall | ⏭️ |
 
 ## Short-utterance (10–20 s) concurrency — the honest answer
 
