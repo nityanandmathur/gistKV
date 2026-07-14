@@ -51,8 +51,7 @@ def _hybrid_step(self, hidden_states, position_emb, position_id, kv_cache):
 def install_hybrid_cache(minicpm_model, window, mode="sink_window", position_mode="compact", evict_factory=None):
     """Patch one MiniCPMModel in place. `evict_factory(attn) -> callback` lets P2
     attach a per-layer gist-fold hook to each layer's cache."""
-    rope_emb = minicpm_model.rope_emb
-    assert rope_emb is not None, "hybrid cache assumes RoPE backbone"
+    rope_emb = minicpm_model.rope_emb  # None for a no-RoPE backbone (VoxCPM2 residual_lm)
     for layer in minicpm_model.layers:
         attn = layer.self_attn
         cb = evict_factory(attn) if evict_factory is not None else None

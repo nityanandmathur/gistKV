@@ -126,6 +126,17 @@ def region_decode_step(
         [B, Hq, 1, d] attention output (pre-o_proj).
     """
     S = cache.S
+    if rope_emb is None:
+        # No-RoPE backbone (e.g. VoxCPM2 residual_lm, residual_lm_no_rope=true):
+        # keys carry no rotary phase, so store/attend raw with no rotation and no
+        # position bookkeeping. Physical compaction is trivially correct here.
+        cache.append_window(k, v)
+        keys_r = torch.cat([cache.sink_k, cache.win_k], dim=2)
+        vals = torch.cat([cache.sink_v, cache.win_v], dim=2)
+        out = F.scaled_dot_product_attention(q, keys_r, vals, enable_gqa=True)
+        if cache.mode == "gist" and cache.gist is not None:
+            out = cache.gist.blend(out, q)
+        return out
     # Sink positions (0..S-1) are fixed -> rotate once and cache.
     if cache._sink_rope_k is None:
         cache._sink_rope_k = apply_rope_single(cache.sink_k, torch.arange(S, device=q.device), rope_emb)
