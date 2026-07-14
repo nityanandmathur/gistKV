@@ -61,7 +61,7 @@ def main():
     tts = vox.tts_model
     if args.optimize:
         try:
-            tts.optimize(compile_lm=False)  # cudagraph the diffusion head (the per-patch bottleneck)
+            tts.optimize()  # v2: cudagraph forward_step + diffusion estimator (the per-patch bottleneck)
             print("[shortconc] optimize=on (diffusion+VAE compiled)", flush=True)
         except Exception as e:
             print(f"[shortconc] optimize failed ({type(e).__name__}); running uncompiled", flush=True)
