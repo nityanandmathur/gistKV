@@ -44,12 +44,16 @@ async def main():
     ap.add_argument("--Ns", type=int, nargs="+", default=[1, 16, 64, 128, 256])
     ap.add_argument("--rtf_target", type=float, default=0.3)
     ap.add_argument("--long", action="store_true", help="use 5-min long-form text")
+    ap.add_argument("--textfile", default=None, help="jsonl whose first line's 'text' overrides the benchmark text (longer sessions)")
     ap.add_argument("--max_gen", type=int, default=2000)
     ap.add_argument("--max_model_len", type=int, default=6144)
     ap.add_argument("--eager", action="store_true", help="enforce_eager (disable nanovllm cudagraphs; needed with compile)")
     ap.add_argument("--model", default="openbmb/VoxCPM-0.5B", help="HF id: VoxCPM-0.5B (v1) or VoxCPM2")
     args = ap.parse_args()
-    text = TEXT_LONG if args.long else TEXT_MID
+    if args.textfile:
+        text = next(json.loads(l) for l in open(args.textfile))["text"]
+    else:
+        text = TEXT_LONG if args.long else TEXT_MID
     win = os.environ.get("GISTKV_WINDOW", "0")
 
     server = VoxCPM.from_pretrained(

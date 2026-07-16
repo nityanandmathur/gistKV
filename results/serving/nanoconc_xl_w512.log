@@ -1,0 +1,14 @@
+/root/gistKV/.venv/lib/python3.12/site-packages/huggingface_hub/constants.py:298: FutureWarning: The `HF_HUB_ENABLE_HF_TRANSFER` environment variable is deprecated as 'hf_transfer' is not used anymore. Please use `HF_XET_HIGH_PERFORMANCE` instead to enable high performance transfer with Xet. Visit https://huggingface.co/docs/huggingface_hub/package_reference/environment_variables#hfxethighperformance for more details.
+  warnings.warn(
+Fetching 9 files:   0%|          | 0/9 [00:00<?, ?it/s]Fetching 9 files: 100%|██████████| 9/9 [00:00<00:00, 159952.27it/s]
+/root/gistKV/.venv/lib/python3.12/site-packages/huggingface_hub/constants.py:298: FutureWarning: The `HF_HUB_ENABLE_HF_TRANSFER` environment variable is deprecated as 'hf_transfer' is not used anymore. Please use `HF_XET_HIGH_PERFORMANCE` instead to enable high performance transfer with Xet. Visit https://huggingface.co/docs/huggingface_hub/package_reference/environment_variables#hfxethighperformance for more details.
+  warnings.warn(
+/root/gistKV/.venv/lib/python3.12/site-packages/torch/nn/utils/weight_norm.py:144: FutureWarning: `torch.nn.utils.weight_norm` is deprecated in favor of `torch.nn.utils.parametrizations.weight_norm`.
+  WeightNorm.apply(module, name, dim)
+ready sr=48000 pool=11.9GB util=0.08 win=512 long=False maxgen=3500
+N=  16 wall= 89.3s dur~466.6s RTF p50=0.159 p95=0.172 mem=12.9GB OK
+N=  32 wall=138.4s dur~488.1s RTF p50=0.247 p95=0.262 mem=13.7GB OK
+N=  48 wall=180.9s dur~492.5s RTF p50=0.323 p95=0.343 mem=14.9GB OK
+N=  64 wall=206.0s dur~455.3s RTF p50=0.368 p95=0.417 mem=16.2GB OK
+
+MAX CONCURRENCY @ RTF<=0.5: 64 streams (pool 11.9GB)
