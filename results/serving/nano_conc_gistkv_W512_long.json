@@ -1,0 +1,47 @@
+{
+  "arm": "gistkv_W512_long",
+  "window": "512",
+  "long": true,
+  "rtf_target": 0.5,
+  "pool_mem_GB": 11.1,
+  "gpu_mem_util": 0.07,
+  "max_concurrency": 80,
+  "rows": [
+    {
+      "N": 32,
+      "wall_s": 66.9,
+      "mean_dur_s": 241.8,
+      "rtf_p50": 0.262,
+      "rtf_p95": 0.263,
+      "mem_GB": 13.1,
+      "ok": true
+    },
+    {
+      "N": 48,
+      "wall_s": 83.7,
+      "mean_dur_s": 237.2,
+      "rtf_p50": 0.336,
+      "rtf_p95": 0.34,
+      "mem_GB": 14.7,
+      "ok": true
+    },
+    {
+      "N": 64,
+      "wall_s": 104.2,
+      "mean_dur_s": 240.3,
+      "rtf_p50": 0.407,
+      "rtf_p95": 0.412,
+      "mem_GB": 16.5,
+      "ok": true
+    },
+    {
+      "N": 80,
+      "wall_s": 124.0,
+      "mean_dur_s": 241.6,
+      "rtf_p50": 0.483,
+      "rtf_p95": 0.489,
+      "mem_GB": 18.8,
+      "ok": true
+    }
+  ]
+}
