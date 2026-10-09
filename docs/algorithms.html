@@ -1,255 +1,531 @@
-<!DOCTYPE html>
+<!doctype html>
 <html lang="en">
 <head>
-<meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>GistKV — the two algorithms, visualized</title>
-<link rel="preconnect" href="https://fonts.googleapis.com">
-<link href="https://fonts.googleapis.com/css2?family=Spectral:ital,wght@0,300;0,400;0,600;1,400&family=IBM+Plex+Sans:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500&display=swap" rel="stylesheet">
-<style>
-  :root{
-    --paper:#F4F6F3;--ink:#1A2422;--ink-soft:#3D4A46;--muted:#6B7A76;--line:#D5DCD8;
-    --teal:#0E7C7B;--teal-soft:#E0EEED;--amber:#C77D2E;--amber-soft:#F5E8D6;
-    --sink:#4A5899;--sink-soft:#E2E5F2;--stop:#A63D40;--stop-soft:#F2DEDE;--maxw:760px;--figw:940px;
-  }
-  *{box-sizing:border-box;margin:0;padding:0}
-  body{background:var(--paper);color:var(--ink);font-family:'IBM Plex Sans',system-ui,sans-serif;font-size:16.5px;line-height:1.62}
-  .page{max-width:var(--figw);margin:0 auto;padding:0 28px 120px}
-  .col{max-width:var(--maxw)}
-  header{padding:60px 0 8px;border-bottom:2px solid var(--ink)}
-  .kicker{font-family:'IBM Plex Mono',monospace;font-size:12px;letter-spacing:.14em;text-transform:uppercase;color:var(--teal)}
-  h1{font-family:'Spectral',serif;font-weight:600;font-size:clamp(28px,4vw,42px);line-height:1.15;margin:16px 0 10px;letter-spacing:-.01em}
-  h1 .lite{font-weight:300;font-style:italic}
-  .lede{font-family:'Spectral',serif;font-size:18px;color:var(--ink-soft);padding:20px 0 6px;max-width:var(--maxw)}
-  section{margin-top:56px}
-  .snum{font-family:'IBM Plex Mono',monospace;font-size:12px;letter-spacing:.12em;color:var(--teal);text-transform:uppercase;display:flex;align-items:center;gap:12px}
-  .snum::after{content:"";flex:1;height:1px;background:var(--line)}
-  h2{font-family:'Spectral',serif;font-weight:600;font-size:27px;margin:10px 0 6px;letter-spacing:-.01em}
-  .tagline{font-family:'IBM Plex Mono',monospace;font-size:12.5px;color:var(--muted);margin-bottom:14px}
-  p{margin:0 0 15px;max-width:var(--maxw)}
-  code{font-family:'IBM Plex Mono',monospace;font-size:.85em;background:#E9EDEA;padding:1px 5px;border-radius:3px}
-  .math{font-family:'Spectral',serif;font-style:italic}
-  figure{margin:26px 0 8px;max-width:var(--figw)}
-  .figframe{background:#fff;border:1px solid var(--line);padding:20px 18px 12px;overflow-x:auto}
-  figcaption{font-size:13.5px;color:var(--muted);margin-top:10px;max-width:var(--maxw)}
-  figcaption b{color:var(--ink-soft);font-family:'IBM Plex Mono',monospace;font-size:12px;letter-spacing:.05em;text-transform:uppercase;margin-right:6px}
-  svg text{font-family:'IBM Plex Mono',monospace}
-  .lbl{font-size:12.5px;fill:var(--ink-soft)}
-  .lbl-s{font-size:10.5px;fill:var(--muted)}
-  .lbl-b{font-size:13.5px;fill:var(--ink);font-weight:600}
-  ol.steps{margin:14px 0 4px 0;max-width:var(--maxw);counter-reset:s;list-style:none}
-  ol.steps li{position:relative;padding:6px 0 6px 40px;margin-bottom:4px;border-bottom:1px dashed var(--line)}
-  ol.steps li::before{counter-increment:s;content:counter(s);position:absolute;left:0;top:6px;width:26px;height:26px;background:var(--ink);color:var(--paper);border-radius:50%;font-family:'IBM Plex Mono',monospace;font-size:13px;display:flex;align-items:center;justify-content:center}
-  .box{border:1.5px solid var(--ink);background:#fff;padding:16px 20px 6px;margin:20px 0;position:relative}
-  .box::before{content:attr(data-tag);position:absolute;top:-11px;left:16px;background:var(--ink);color:var(--paper);font-family:'IBM Plex Mono',monospace;font-size:11px;letter-spacing:.12em;text-transform:uppercase;padding:3px 10px}
-  .box.win{border-color:var(--amber)}.box.win::before{background:var(--amber)}
-  .box.gist{border-color:var(--teal)}.box.gist::before{background:var(--teal)}
-  .box p{font-family:'Spectral',serif;font-size:16.5px}
-  .train{border-left:3px solid var(--sink);background:var(--sink-soft);padding:12px 16px;margin:16px 0;font-size:14.5px;max-width:var(--maxw)}
-  .train b{font-family:'IBM Plex Mono',monospace;font-size:11.5px;letter-spacing:.08em;text-transform:uppercase;color:var(--sink);display:block;margin-bottom:4px}
-  table{border-collapse:collapse;width:100%;max-width:var(--figw);margin:20px 0;background:#fff;border:1px solid var(--line);font-size:14.5px}
-  th{font-family:'IBM Plex Mono',monospace;font-size:11px;letter-spacing:.06em;text-transform:uppercase;text-align:left;color:var(--muted);border-bottom:1.5px solid var(--ink);padding:9px 13px}
-  td{padding:9px 13px;border-bottom:1px solid var(--line);vertical-align:top}
-  tr:last-child td{border-bottom:none}
-  td.a1{color:var(--amber);font-weight:500}td.a2{color:var(--teal);font-weight:500}
-  footer{margin-top:80px;border-top:2px solid var(--ink);padding-top:16px;font-family:'IBM Plex Mono',monospace;font-size:12px;color:var(--muted);display:flex;justify-content:space-between;flex-wrap:wrap;gap:10px}
-  a{color:var(--teal)}
-  @media (max-width:700px){body{font-size:15.5px}.figframe{padding:12px 6px 8px}}
-</style>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="author" content="Nityanand Mathur">
+<meta name="description" content="The implemented GistKV algorithms, equations, tensor shapes, state updates, training, DAgger, and memory accounting.">
+<meta name="color-scheme" content="light"><title>Methods, step by step · GistKV</title>
+<link rel="icon" href="assets/favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="assets/docs.css">
+<script defer src="assets/docs.js">
+</script>
 </head>
-<body>
-<div class="page">
-
-<header>
-  <div class="kicker">GistKV · bounded-memory streaming TTS · explainer</div>
-  <h1>Two ways to bound the KV cache, <span class="lite">visualized</span></h1>
-  <div class="lede col">A streaming-TTS model's KV cache grows with every generated audio frame, so long
-  sessions crowd each other off the GPU. GistKV bounds it. There are two algorithms — the same pinned
-  <b>sink</b> + sliding <b>window</b>, differing only in <b>what happens to the evicted middle</b>:
-  Algorithm&nbsp;1 <b>drops</b> it (training-free); Algorithm&nbsp;2 <b>compresses</b> it into a
-  query-readable <b>gist</b> (needs training). Below is each one, step by step.</div>
-</header>
-
-<!-- ============ ALGO 1 : WINDOWING ONLY ============ -->
-<section id="windowing">
-  <div class="snum">Algorithm 1</div>
-  <h2>Windowing only</h2>
-  <div class="tagline">training-free · memory O(sink + W) · the evicted middle is discarded</div>
-
-  <figure>
-    <div class="figframe">
-    <svg viewBox="0 0 900 320" width="100%" role="img" aria-label="Windowing-only KV cache: sink, dropped middle, window">
-      <text x="20" y="30" class="lbl-b">KV cache for one attention layer (grows left→right with generation)</text>
-      <!-- SINK -->
-      <rect x="20" y="55" width="170" height="72" rx="4" fill="#E2E5F2" stroke="#4A5899" stroke-width="1.6"/>
-      <text x="32" y="80" class="lbl-b" fill="#4A5899">SINK</text>
-      <text x="32" y="100" class="lbl">text prompt +</text>
-      <text x="32" y="116" class="lbl">reference audio</text>
-      <text x="32" y="47" class="lbl-s">pinned · exact · never evicted</text>
-      <!-- EVICTED -->
-      <rect x="210" y="55" width="330" height="72" rx="4" fill="#F4F4F4" stroke="#B9B9B9" stroke-width="1.4" stroke-dasharray="6 5"/>
-      <text x="222" y="80" class="lbl-b" fill="#8a8a8a">EVICTED (old audio)</text>
-      <text x="222" y="102" class="lbl" fill="#9a9a9a">dropped from the cache</text>
-      <line x1="300" y1="62" x2="470" y2="120" stroke="#A63D40" stroke-width="2"/>
-      <line x1="470" y1="62" x2="300" y2="120" stroke="#A63D40" stroke-width="2"/>
-      <text x="345" y="47" class="lbl-s" fill="#A63D40">✗ information lost</text>
-      <!-- WINDOW -->
-      <rect x="560" y="55" width="210" height="72" rx="4" fill="#F5E8D6" stroke="#C77D2E" stroke-width="1.6"/>
-      <text x="572" y="80" class="lbl-b" fill="#a5641f">WINDOW (last W)</text>
-      <text x="572" y="102" class="lbl">recent audio frames</text>
-      <text x="572" y="47" class="lbl-s">exact softmax attention</text>
-      <!-- current query -->
-      <circle cx="820" cy="91" r="22" fill="#1A2422"/>
-      <text x="808" y="88" fill="#fff" font-family="'IBM Plex Mono'" font-size="13">q</text>
-      <text x="800" y="122" class="lbl-s">now</text>
-      <!-- reads -->
-      <path d="M800 82 C 640 20, 300 20, 105 52" fill="none" stroke="#4A5899" stroke-width="1.6" marker-end="url(#a1s)"/>
-      <path d="M802 91 C 780 91, 700 91, 662 91" fill="none" stroke="#C77D2E" stroke-width="1.6" marker-end="url(#a1a)"/>
-      <path d="M805 100 C 700 150, 460 150, 375 128" fill="none" stroke="#A63D40" stroke-width="1.4" stroke-dasharray="5 4"/>
-      <text x="470" y="168" class="lbl-s" fill="#A63D40">q cannot see the evicted middle</text>
-      <!-- formula -->
-      <rect x="20" y="212" width="750" height="74" rx="4" fill="#FAFBFA" stroke="#D5DCD8"/>
-      <text x="34" y="238" class="lbl-b">each decode step</text>
-      <text x="34" y="262" class="lbl">out = softmax( q · [K_sink ; K_window]ᵀ / √d ) · [V_sink ; V_window]</text>
-      <text x="34" y="280" class="lbl-s">on every new frame: append it to the window; if the window is full, the oldest frame is thrown away.</text>
-      <defs>
-        <marker id="a1s" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto"><path d="M0,0 L8,4 L0,8 z" fill="#4A5899"/></marker>
-        <marker id="a1a" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto"><path d="M0,0 L8,4 L0,8 z" fill="#C77D2E"/></marker>
-      </defs>
-    </svg>
-    </div>
-    <figcaption><b>Fig. 1</b> Windowing only. The query attends to the pinned sink and the last W frames; everything older is simply deleted. Per-stream memory is constant at <span class="math">O(sink + W)</span>, no matter how long the generation runs.</figcaption>
-  </figure>
-
-  <ol class="steps col">
-    <li><b>Prefill.</b> Encode the text prompt (+ any reference audio) → pin it as the <b>sink</b>; it is never evicted.</li>
-    <li><b>Generate a frame.</b> Attend over <code>sink ∪ window</code> with normal softmax attention, emit the next audio patch.</li>
-    <li><b>Slide.</b> Append the new frame to the window. If the window already holds W frames, <b>drop the oldest</b> — it is gone forever.</li>
-    <li><b>Repeat.</b> Memory never grows past <code>sink + W</code>.</li>
-  </ol>
-
-  <div class="box win" data-tag="Verdict">
-    <p><b>Simple and free to run</b> — no training, a pure cache-manager change. <b>But not free in quality:</b> the dropped middle carried information the model would have used, so word-error-rate degrades as W shrinks. On VoxCPM-0.5B this frontier is steep (W1024 ≈ 0.52 WER, aggressive W256 ≈ 0.86, broken). Good enough when a large window is affordable; lossy when you push the window small for maximum concurrency.</p>
-  </div>
-</section>
-
-<!-- ============ ALGO 2 : WINDOWING + GIST ============ -->
-<section id="gist">
-  <div class="snum">Algorithm 2</div>
-  <h2>Windowing + gist <span class="lite">(trained: LoRA or fine-tune)</span></h2>
-  <div class="tagline">memory O(sink + W + gist) ≈ +3% · the evicted middle is compressed, not dropped</div>
-
-  <figure>
-    <div class="figframe">
-    <svg viewBox="0 0 900 400" width="100%" role="img" aria-label="Windowing plus gist: evicted middle folded into a query-readable state">
-      <text x="20" y="26" class="lbl-b">Same sink + window — but the evicted middle is folded into a fixed-size gist state</text>
-      <!-- SINK -->
-      <rect x="20" y="48" width="150" height="66" rx="4" fill="#E2E5F2" stroke="#4A5899" stroke-width="1.6"/>
-      <text x="32" y="72" class="lbl-b" fill="#4A5899">SINK</text>
-      <text x="32" y="92" class="lbl">prompt + ref</text>
-      <text x="32" y="108" class="lbl-s">pinned · exact</text>
-      <!-- EVICTED -->
-      <rect x="190" y="48" width="300" height="66" rx="4" fill="#F4F4F4" stroke="#B9B9B9" stroke-width="1.4" stroke-dasharray="6 5"/>
-      <text x="202" y="72" class="lbl-b" fill="#8a8a8a">EVICTED (old audio)</text>
-      <text x="202" y="94" class="lbl" fill="#9a9a9a">leaving the window…</text>
-      <!-- WINDOW -->
-      <rect x="510" y="48" width="190" height="66" rx="4" fill="#F5E8D6" stroke="#C77D2E" stroke-width="1.6"/>
-      <text x="522" y="72" class="lbl-b" fill="#a5641f">WINDOW (last W)</text>
-      <text x="522" y="94" class="lbl">recent audio</text>
-      <!-- current query -->
-      <circle cx="810" cy="81" r="20" fill="#1A2422"/>
-      <text x="799" y="86" fill="#fff" font-family="'IBM Plex Mono'" font-size="13">q</text>
-      <!-- FOLD arrow down to gist -->
-      <path d="M340 116 L 340 176" fill="none" stroke="#0E7C7B" stroke-width="2" marker-end="url(#a2t)"/>
-      <text x="352" y="150" class="lbl-s" fill="#0A5958">fold in (not drop)</text>
-      <!-- GIST state -->
-      <rect x="150" y="180" width="380" height="86" rx="4" fill="#E0EEED" stroke="#0E7C7B" stroke-width="1.8"/>
-      <text x="164" y="205" class="lbl-b" fill="#0A5958">GIST STATE  S  (fixed size, per head)</text>
-      <text x="164" y="228" class="lbl">on eviction:  S ← γ·S + φ(k)·vᵀ</text>
-      <text x="164" y="248" class="lbl">read by a query:  o_gist = qᵀS / (qᵀz + ε)</text>
-      <text x="164" y="262" class="lbl-s">a decayed sum of the evicted key–values — associative memory, O(d²) not O(t)</text>
-      <!-- reads: q -> sink, window (softmax) and gist -->
-      <path d="M792 74 C 500 6, 250 8, 95 46" fill="none" stroke="#4A5899" stroke-width="1.5" marker-end="url(#a2s)"/>
-      <path d="M792 81 C 760 81, 640 81, 602 81" fill="none" stroke="#C77D2E" stroke-width="1.5" marker-end="url(#a2a)"/>
-      <path d="M800 98 C 720 210, 620 224, 534 223" fill="none" stroke="#0E7C7B" stroke-width="1.6" marker-end="url(#a2t)"/>
-      <text x="590" y="150" class="lbl-s" fill="#0A5958">q also reads the gist</text>
-      <!-- gate blend -->
-      <circle cx="700" cy="300" r="26" fill="#fff" stroke="#1A2422" stroke-width="1.6"/>
-      <text x="683" y="298" class="lbl-b">gate</text>
-      <text x="683" y="312" class="lbl-s">σ(β)</text>
-      <path d="M602 90 C 640 240, 690 250, 700 274" fill="none" stroke="#C77D2E" stroke-width="1.4" marker-end="url(#a2a)"/>
-      <path d="M420 266 C 560 300, 640 300, 672 300" fill="none" stroke="#0E7C7B" stroke-width="1.4" marker-end="url(#a2t)"/>
-      <rect x="756" y="278" width="128" height="44" rx="4" fill="#fff" stroke="#1A2422"/>
-      <text x="768" y="298" class="lbl">out = g·softmax</text>
-      <text x="768" y="314" class="lbl">  +(1−g)·o_gist</text>
-      <path d="M726 300 L 754 300" fill="none" stroke="#1A2422" stroke-width="1.5" marker-end="url(#a2k)"/>
-      <!-- formula band -->
-      <rect x="20" y="344" width="864" height="42" rx="4" fill="#FAFBFA" stroke="#D5DCD8"/>
-      <text x="34" y="370" class="lbl">each step:  out = gate · softmax( q·[K_sink;K_win]ᵀ )·[V_sink;V_win]  ⊕  (1−gate) · (qᵀS / qᵀz)   — window stays exact, gist supplies the rest</text>
-      <defs>
-        <marker id="a2s" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto"><path d="M0,0 L8,4 L0,8 z" fill="#4A5899"/></marker>
-        <marker id="a2a" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto"><path d="M0,0 L8,4 L0,8 z" fill="#C77D2E"/></marker>
-        <marker id="a2t" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto"><path d="M0,0 L8,4 L0,8 z" fill="#0E7C7B"/></marker>
-        <marker id="a2k" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto"><path d="M0,0 L8,4 L0,8 z" fill="#1A2422"/></marker>
-      </defs>
-    </svg>
-    </div>
-    <figcaption><b>Fig. 2</b> Windowing + gist. The evicted middle is <b>folded into a fixed-size state S</b> instead of dropped. Each query reads the exact sink+window <em>and</em> the gist <span class="math">qᵀS</span>, blended by a learned per-head gate. Memory is still bounded — the gist is <span class="math">O(d²)</span> per head, ~0.80&nbsp;MB/stream total (+3%).</figcaption>
-  </figure>
-
-  <ol class="steps col">
-    <li><b>Prefill.</b> Same pinned sink as Algorithm 1.</li>
-    <li><b>Generate a frame.</b> Attend over <code>sink ∪ window</code> (exact softmax) <b>and</b> read the gist <span class="math">qᵀS</span>; blend the two with a learned per-head gate.</li>
-    <li><b>Slide + fold.</b> Append the new frame to the window. When a frame leaves the window, <b>fold its key/value into the gist</b>: <span class="math">S ← γ·S + φ(k)vᵀ</span> — a decayed running sum, constant size.</li>
-    <li><b>Repeat.</b> Memory stays at <code>sink + W + gist</code>; the gist keeps a compressed trace of <em>all</em> evicted context.</li>
-  </ol>
-
-  <div class="train" data-tag="why training is required">
-    <b>The gist must be learned</b>
-    A frozen model does not know how to read <span class="math">qᵀS</span>, and reading it naively amplifies
-    drift. So the <b>per-head gate</b> plus a <b>low-rank adapter (LoRA) on the backbone — or a full
-    fine-tune</b> are trained by <b>distillation</b>: the bounded model is taught to match a full-attention
-    teacher on long sequences (chunk length &gt; W so the gist path carries real signal), then hardened with
-    DAgger on the model's own generations. Algorithm 1 needs none of this; Algorithm 2 trades that training
-    cost for quality at a small window.
-  </div>
-
-  <div class="box gist" data-tag="Verdict">
-    <p><b>Recovers most of what windowing drops, at +3% memory.</b> On VoxCPM-0.5B the trained gist takes the
-    aggressive W256 point from 0.86 (broken) to <b>0.57 WER at 2.8× concurrency</b> — Pareto-dominating pure
-    windowing at every window. It does not reach full attention (0.32): a bounded-correction read tops out at
-    ~79% of the evicted information, so full parity needs an architecture co-trained with the cache. On the
-    newer <b>VoxCPM2</b> (far more long-form-stable: full-attention WER 0.06 vs v1's 0.32), windowing to
-    W512 already matches full's <em>median</em> WER but adds a fatter tail (occasional degradation, worse as
-    the window shrinks) — so the gist's role there is to <b>tame that tail</b> and push to smaller windows /
-    long-form <em>context</em>. Short utterances (≤20&nbsp;s) are compute-bound either way, so decode speed —
-    not the cache — sets their concurrency.</p>
-  </div>
-</section>
-
-<!-- ============ COMPARISON ============ -->
-<section id="compare">
-  <div class="snum">Side by side</div>
-  <h2>Which to use</h2>
-  <table>
-    <tr><th style="width:26%">&nbsp;</th><th>Algorithm 1 · windowing only</th><th>Algorithm 2 · windowing + gist</th></tr>
-    <tr><td><b>Evicted middle</b></td><td class="a1">dropped (lost)</td><td class="a2">folded into gist state S</td></tr>
-    <tr><td><b>Query reads</b></td><td class="a1">sink + window</td><td class="a2">sink + window + qᵀS (gated)</td></tr>
-    <tr><td><b>Training</b></td><td class="a1">none (cache-manager only)</td><td class="a2">gate + LoRA / fine-tune, distilled + DAgger</td></tr>
-    <tr><td><b>Per-stream memory</b></td><td class="a1">O(sink + W)</td><td class="a2">O(sink + W) + ~0.80 MB gist (+3%)</td></tr>
-    <tr><td><b>Quality vs window</b></td><td class="a1">degrades as W shrinks</td><td class="a2">recovers most of the loss (~79%)</td></tr>
-    <tr><td><b>Best for</b></td><td class="a1">large affordable window; v2 down to W512</td><td class="a2">aggressive small windows; long/multi-turn context</td></tr>
-  </table>
-  <p class="col" style="margin-top:14px">Full results and the quality/concurrency frontier: <a href="results.html">results overview</a> ·
-  <a href="p2_gist.html">the gist (P2)</a> · <a href="serving.html">serving &amp; concurrency (P3)</a> ·
-  <a href="index.html">project home</a>.</p>
-</section>
-
-<footer>
-  <span>GistKV · algorithm explainer</span>
-  <span>windowing (training-free) vs windowing + gist (trained)</span>
-</footer>
-
+<body class=""><a class="skip" href="#main">Skip to content</a>
+<header class="site-header">
+<div class="header-inner">
+<div class="site-identity"><a class="brand" href="index.html" aria-label="GistKV home">Gist<span>KV</span></a><span class="site-author">Nityanand Mathur</span></div>
+<nav class="primary-nav" aria-label="Main navigation"><a href="index.html">Guide</a><a href="algorithms.html" aria-current="page">Methods</a><a href="results.html">Results</a>
+</nav>
+<div class="header-actions"><button class="print-button" data-print hidden><svg viewBox="0 0 20 20" fill="none" aria-hidden="true"><path d="M5 7V2h10v5M5 14H2V7h16v7h-3M5 11h10v7H5z" stroke="currentColor" stroke-width="1.4"/><path d="M14 9h2" stroke="currentColor"/></svg>Print this page</button>
 </div>
+</div>
+</header>
+<div class="layout">
+<aside class="toc" aria-label="Table of contents">
+<p class="toc-label">In this chapter</p>
+<ol>
+<li><a href="#notation">Notation & tensor shapes</a>
+</li>
+<li><a href="#windowing">Algorithm 1 · windowing</a>
+</li>
+<li><a href="#gist">Algorithm 2 · gist</a>
+</li>
+<li><a href="#walkthrough">Interactive example</a>
+</li>
+<li><a href="#decode">Decode pseudocode</a>
+</li>
+<li><a href="#training">Distillation & gradients</a>
+</li>
+<li><a href="#dagger">DAgger & exposure bias</a>
+</li>
+<li><a href="#memory">Memory accounting</a>
+</li>
+<li><a href="#compare">Method variants</a>
+</li>
+<li><a href="#checks">Implementation checks</a>
+</li>
+</ol>
+<div class="toc-extra"><a href="print.html">Complete reading edition</a><a href="index.html#refs">Sources &amp; appendices</a><small>Research snapshot<br>16 July 2026 · a15afc4</small>
+</div>
+</aside>
+<main id="main">
+<details class="mobile-contents">
+<summary>On this page</summary>
+<ol>
+<li><a href="#notation">Notation & tensor shapes</a>
+</li>
+<li><a href="#windowing">Algorithm 1 · windowing</a>
+</li>
+<li><a href="#gist">Algorithm 2 · gist</a>
+</li>
+<li><a href="#walkthrough">Interactive example</a>
+</li>
+<li><a href="#decode">Decode pseudocode</a>
+</li>
+<li><a href="#training">Distillation & gradients</a>
+</li>
+<li><a href="#dagger">DAgger & exposure bias</a>
+</li>
+<li><a href="#memory">Memory accounting</a>
+</li>
+<li><a href="#compare">Method variants</a>
+</li>
+<li><a href="#checks">Implementation checks</a>
+</li>
+</ol>
+</details>
+<header class="article-header">
+<h1>The methods, step by step</h1>
+<p class="lede">From a growing KV cache to exact windowed attention, recurrent gist state, and the training loop that makes the memory useful.</p>
+<div class="meta"><span>Methods · algorithm & implementation</span><span>VoxCPM-0.5B &amp; VoxCPM2</span><span>Research record · July 2026</span>
+</div>
+</header>
+<div class="abstract">
+<p>There are two cache algorithms. Both pin the prompt and keep recent audio exactly. <strong>Windowing discards the older audio; the gist variant compresses it.</strong> This chapter follows the implemented operations, defines the tensors and equations, and separates the incremental decode path from the parallel training path.</p>
+<p>The primary trained result is a single-timescale linear gist with <code>γ = 1</code>, a W256 exact window, and learned gates on the frozen v1 backbone. Multi-timescale and landmark variants are ablations. The later VoxCPM2 serving results concern bounded eviction; they do not establish a trained v2 gist result.</p>
+</div>
+<section id="notation">
+<div class="section-label">01 · Setup</div>
+<h2>The objects one attention layer stores</h2>
+<div class="table-wrap">
+<table>
+<caption>Notation and shapes · one layer</caption>
+<thead>
+<tr>
+<th scope="col">Symbol</th>
+<th scope="col">Shape / meaning</th>
+<th scope="col">Lifetime</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>B, H<sub>kv</sub>, H<sub>q</sub>, d</td>
+<td>Batch size, KV heads, query heads, head dimension</td>
+<td>Model configuration</td>
+</tr>
+<tr>
+<td>P, W, t</td>
+<td>Prefix length, audio-window length, current position</td>
+<td>P fixed per prompt; t grows</td>
+</tr>
+<tr>
+<td>q<sub>t</sub>
+</td>
+<td><code>[B, Hq, 1, d]</code> current query</td>
+<td>One decode step</td>
+</tr>
+<tr>
+<td>K<sub>exact</sub>, V<sub>exact</sub>
+</td>
+<td><code>[B, Hkv, P + min(audio, W), d]</code>
+</td>
+<td>Pinned prefix + recent window</td>
+</tr>
+<tr>
+<td>S</td>
+<td><code>[B, Hkv, d, d]</code> accumulated key–value outer products</td>
+<td>One state per stream</td>
+</tr>
+<tr>
+<td>z</td>
+<td><code>[B, Hkv, d]</code> normalization accumulator</td>
+<td>One state per stream</td>
+</tr>
+<tr>
+<td>g</td>
+<td><code>[Hq, d]</code> learned readout coefficients for one timescale</td>
+<td>Model parameters; shared across streams</td>
+</tr>
+</tbody>
+</table>
+</div>
+<p>Grouped-query attention shares a KV head across multiple query heads. The stored gist uses KV-head count; the readout expands it to the query heads that share it. Each modified attention layer in both backbones has its own state. Streams never share their audio-history state.</p>
+<p>Keys and queries used by the linear gist are rotated by the model’s position encoding before the feature map is applied. Values are not RoPE-rotated. For the v2 residual backbone, the no-RoPE path must remain distinct from the position-aware base backbone.</p>
+</section>
+<section id="windowing">
+<div class="section-label">02 · Algorithm 1</div>
+<h2>Exact attention over a bounded cache</h2>
+<figure class="architecture-figure" id="windowing-architecture">
+<div class="figure-box" tabindex="0" role="region" aria-label="Windowing architecture diagram; scroll horizontally on small screens">
+<svg class="architecture-diagram" viewBox="0 0 960 502" role="img" aria-labelledby="window-arch-title" aria-describedby="window-arch-desc">
+<title id="window-arch-title">Windowing-only architecture: retain the prefix and recent audio, discard the middle</title>
+<desc id="window-arch-desc">One attention layer in one stream. Each new key and value joins a window of at most W audio positions. The oldest audio pair is discarded when the window is full. The pinned prefix and retained window supply keys and values to exact softmax attention; the current query reads only these two regions. The attention output passes through the output projection. There is no path from discarded audio to the current output. Logical positions remain absolute even after cache compaction.</desc>
+<defs>
+<marker id="window-arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto"><path d="M0 0L10 5L0 10z" fill="#344b49"/></marker>
+<marker id="window-kv-arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto"><path d="M0 0L10 5L0 10z" fill="#526b97"/></marker>
+<marker id="window-drop-arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto"><path d="M0 0L10 5L0 10z" fill="#9d4640"/></marker>
+</defs>
+<text x="0" y="18" class="arch-label">ONE LAYER · ONE STREAM · DECODE STEP t</text>
+<text x="960" y="18" text-anchor="end" class="arch-label">ALGORITHM 1 / WINDOWING</text>
+<!-- Logical history is shown in time order; the middle is not stored. -->
+<rect x="0" y="46" width="182" height="108" rx="5" fill="#edf1f8" stroke="#bccadd"/>
+<text x="18" y="75" class="arch-title">Pinned prefix</text>
+<text x="18" y="102" class="arch-copy">Text + reference</text>
+<text x="18" y="131" class="arch-label">P POSITIONS · EXACT</text>
+<rect x="212" y="46" width="266" height="108" rx="5" fill="#f4f7f5" stroke="#aebbb6" stroke-dasharray="5 5"/>
+<text x="230" y="75" class="arch-title">Older audio</text>
+<text x="230" y="102" class="arch-copy">Outside the recent window</text>
+<text x="230" y="131" class="arch-label">NO LONGER STORED</text>
+<rect x="508" y="46" width="252" height="108" rx="5" fill="#fbf2e2" stroke="#d9bd8c"/>
+<text x="526" y="75" class="arch-title">Recent window</text>
+<text x="526" y="102" class="arch-copy">Append the new (kₜ, vₜ)</text>
+<text x="526" y="131" class="arch-label">AT MOST W · EXACT</text>
+<rect x="800" y="46" width="160" height="108" rx="5" fill="#182c2b"/>
+<text x="880" y="75" text-anchor="middle" class="arch-light-label">CURRENT QUERY</text>
+<text x="880" y="112" text-anchor="middle" class="arch-query">qₜ</text>
+<text x="880" y="137" text-anchor="middle" class="arch-light-label">AFTER POSITIONS</text>
+<!-- Cache update and the three inputs to ordinary attention. -->
+<path d="M345 154V184" fill="none" stroke="#9d4640" stroke-width="2" marker-end="url(#window-drop-arrow)"/>
+<rect x="212" y="184" width="266" height="49" rx="4" fill="#fcf0ee" stroke="#d8a7a2"/>
+<path d="M230 201l13 13m0-13l-13 13" stroke="#9d4640" stroke-width="2"/>
+<text x="254" y="215" class="arch-copy">Discard evicted K and V</text>
+<path d="M91 154V312" fill="none" stroke="#526b97" stroke-width="2" marker-end="url(#window-kv-arrow)"/>
+<text x="108" y="275" class="arch-label">PREFIX K, V</text>
+<path d="M634 154V257H249V312" fill="none" stroke="#526b97" stroke-width="2" marker-end="url(#window-kv-arrow)"/>
+<text x="508" y="244" class="arch-label">WINDOW K, V</text>
+<path d="M880 154V284H346V312" fill="none" stroke="#344b49" stroke-width="2" marker-end="url(#window-arrow)"/>
+<text x="780" y="273" class="arch-label">QUERY qₜ</text>
+<rect x="0" y="312" width="406" height="108" rx="5" fill="#edf1f8" stroke="#526b97"/>
+<text x="20" y="343" class="arch-title">Exact softmax attention</text>
+<text x="20" y="374" class="arch-math">o<tspan baseline-shift="sub" font-size="13">exact</tspan> = softmax(qₜ Kᵀ / √d) V</text>
+<text x="20" y="402" class="arch-copy">K, V = [prefix ; recent window]</text>
+<path d="M406 366H496" fill="none" stroke="#344b49" stroke-width="2" marker-end="url(#window-arrow)"/>
+<text x="451" y="351" text-anchor="middle" class="arch-label">o<tspan baseline-shift="sub">exact</tspan></text>
+<rect x="496" y="328" width="222" height="77" rx="5" fill="#fff" stroke="#aebbb6"/>
+<text x="607" y="358" text-anchor="middle" class="arch-title">Output projection</text>
+<text x="607" y="385" text-anchor="middle" class="arch-copy">Concatenate heads · W<tspan baseline-shift="sub" font-size="12">O</tspan></text>
+<path d="M718 366H790" fill="none" stroke="#344b49" stroke-width="2" marker-end="url(#window-arrow)"/>
+<rect x="790" y="328" width="170" height="77" rx="5" fill="#f4f7f5" stroke="#aebbb6"/>
+<text x="875" y="358" text-anchor="middle" class="arch-title">Layer continues</text>
+<text x="875" y="385" text-anchor="middle" class="arch-copy">Residual + MLP</text>
+<path d="M0 451H960" stroke="#dce4e1"/>
+<text x="0" y="477" class="arch-copy">No read path to evicted audio.</text>
+<text x="480" y="477" text-anchor="middle" class="arch-copy">Exact cache: at most P + W.</text>
+<text x="960" y="477" text-anchor="end" class="arch-copy">Keep absolute positions.</text>
+</svg>
+</div>
+<p class="diagram-pan-hint">Scroll the diagram sideways to follow the complete path.</p>
+<figcaption><b>Figure 1 · Windowing-only attention.</b> Follow the blue keys-and-values paths and the dark query path into softmax attention. The prefix remains pinned while the audio window advances. The discarded middle has no connection to the output. “Exact” refers to the retained subset; after eviction this is no longer full-history attention. Boxes are schematic, not memory measurements.</figcaption>
+</figure>
+<ol class="steps">
+<li><strong>Prefill and pin the prompt.</strong>
+<p>Run the model on the text and reference prefix. Retain its keys and values. The prefix length P is a property of this request, not a global fixed constant.</p>
+</li>
+<li><strong>Append the current audio position.</strong>
+<p>At each decode step, compute the current query, key, and value. Add the key and value to the audio window in each layer.</p>
+</li>
+<li><strong>Evict audio older than W.</strong>
+<p>If the window exceeds its capacity, remove its oldest audio position. Never evict the pinned prefix. In the paged serving implementation, eviction returns eligible middle blocks to the shared pool.</p>
+</li>
+<li><strong>Attend to prefix plus window.</strong>
+<p>Compute ordinary scaled dot-product softmax attention over the retained exact keys and values. This operation is exact for the retained subset, not equivalent to full-history attention after eviction.</p>
+</li>
+</ol>
+<div class="equation">o<sub>exact</sub> = softmax(q<sub>t</sub> K<sub>exact</sub><sup>T</sup> / √d) V<sub>exact</sub><small>For a single query head after the appropriate grouped-query head mapping. K<sub>exact</sub> concatenates the sink and the retained audio window.</small>
+</div>
+<h3>The position policy is part of the algorithm</h3>
+<p>Moving a key in physical memory does not require giving it a new logical time. GistKV’s measured default keeps <strong>absolute positions</strong>, preserving the positional relation between the text and the audio. A compact-position alternative reindexes surviving audio immediately after the sink. On the recorded v1 long-form probe, compact positions produced much worse WER: 1.45 versus 0.49 with absolute positions.</p>
+<p>The cache-manager constructor still has a compact default in the inspected code. Reproduction should set the intended policy explicitly; the generation wrapper and recorded primary experiments use absolute positions. A short source comment or a class default is not sufficient to identify the experimental configuration.</p>
+<p class="source">Source: <a href="https://github.com/nityanandmathur/gistKV/blob/a15afc472fd35093424acff87a7af0a12750e1f8/gistkv/src/cache/manager.py">gistkv/src/cache/manager.py</a>.</p>
+<p class="source">Source: <a href="https://github.com/nityanandmathur/gistKV/blob/a15afc472fd35093424acff87a7af0a12750e1f8/results/DEVIATIONS.md">results/DEVIATIONS.md</a>.</p>
+</section>
+<section id="gist">
+<div class="section-label">03 · Algorithm 2</div>
+<h2>Fold the evicted history into a gist</h2>
+<figure class="architecture-figure" id="gist-architecture">
+<div class="figure-box" tabindex="0" role="region" aria-label="Gist attention architecture diagram; scroll horizontally on small screens">
+<svg class="architecture-diagram" viewBox="0 0 960 706" role="img" aria-labelledby="gist-arch-title" aria-describedby="gist-arch-desc">
+<title id="gist-arch-title">Window plus gist: exact attention and a learned read of evicted history</title>
+<desc id="gist-arch-desc">One attention layer, one stream, with gamma equal to one. Prefix and recent-window keys and values feed exact softmax attention. Each evicted audio pair is folded once: S adds phi of its rotated key times its raw value transpose, and z adds phi of its key. This fixed-size state persists across steps. The same current query feeds exact attention and a normalized gist read, r equals phi(q) transpose S divided by max of phi(q) transpose z and epsilon. A learned per-head, per-channel gate multiplies r. Its correction is added to exact attention before concatenating heads and applying the output projection. The gate is initialized at zero and is not a sigmoid blend. State is reset between requests.</desc>
+<defs>
+<marker id="gist-query-arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto"><path d="M0 0L10 5L0 10z" fill="#344b49"/></marker>
+<marker id="gist-exact-arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto"><path d="M0 0L10 5L0 10z" fill="#526b97"/></marker>
+<marker id="gist-state-arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto"><path d="M0 0L10 5L0 10z" fill="#126c5e"/></marker>
+</defs>
+<text x="0" y="18" class="arch-label">ONE LAYER · ONE STREAM · DECODE STEP t</text>
+<text x="960" y="18" text-anchor="end" class="arch-label">ALGORITHM 2 / WINDOW + GIST · γ = 1</text>
+<!-- Same logical history as Algorithm 1. The old audio now has an output path. -->
+<rect x="0" y="46" width="182" height="108" rx="5" fill="#edf1f8" stroke="#bccadd"/>
+<text x="18" y="75" class="arch-title">Pinned prefix</text>
+<text x="18" y="102" class="arch-copy">Text + reference</text>
+<text x="18" y="131" class="arch-label">P POSITIONS · EXACT</text>
+<rect x="212" y="46" width="266" height="108" rx="5" fill="#e7f3ee" stroke="#82b6a5"/>
+<text x="230" y="75" class="arch-title">Evicted audio</text>
+<text x="230" y="102" class="arch-copy">Fold each (k, v) once</text>
+<text x="230" y="131" class="arch-label">PAIRS REMOVED · STATE KEPT</text>
+<rect x="508" y="46" width="252" height="108" rx="5" fill="#fbf2e2" stroke="#d9bd8c"/>
+<text x="526" y="75" class="arch-title">Recent window</text>
+<text x="526" y="102" class="arch-copy">Append the new (kₜ, vₜ)</text>
+<text x="526" y="131" class="arch-label">AT MOST W · EXACT</text>
+<rect x="800" y="46" width="160" height="108" rx="5" fill="#182c2b"/>
+<text x="880" y="75" text-anchor="middle" class="arch-light-label">CURRENT QUERY</text>
+<text x="880" y="112" text-anchor="middle" class="arch-query">qₜ</text>
+<text x="880" y="137" text-anchor="middle" class="arch-light-label">AFTER POSITIONS</text>
+<!-- Retained K/V flow to exact attention. White gaps mark crossings, not joins. -->
+<path d="M91 154V203H529V246" fill="none" stroke="#526b97" stroke-width="2" marker-end="url(#gist-exact-arrow)"/>
+<text x="108" y="191" class="arch-label">PREFIX K, V</text>
+<path d="M634 154V246" fill="none" stroke="#526b97" stroke-width="2" marker-end="url(#gist-exact-arrow)"/>
+<text x="650" y="211" class="arch-label">WINDOW K, V</text>
+<path d="M345 154V246" fill="none" stroke="#fff" stroke-width="9"/>
+<path d="M345 154V246" fill="none" stroke="#126c5e" stroke-width="2" marker-end="url(#gist-state-arrow)"/>
+<text x="363" y="233" class="arch-label">EVICTION</text>
+<!-- Persistent state is visually distinct from the per-query computations. -->
+<rect x="0" y="246" width="442" height="142" rx="5" fill="#e7f3ee" stroke="#126c5e" stroke-width="1.5"/>
+<text x="20" y="276" class="arch-title">Fold into persistent state</text>
+<text x="20" y="307" class="arch-math">S ← S + φ(k) vᵀ</text>
+<text x="260" y="307" class="arch-math">z ← z + φ(k)</text>
+<text x="20" y="336" class="arch-copy">S: [B, Hkv, d, d];  z: [B, Hkv, d]</text>
+<text x="20" y="365" class="arch-label">FIXED SHAPE · RESET FOR EACH REQUEST</text>
+<rect x="508" y="246" width="286" height="115" rx="5" fill="#edf1f8" stroke="#526b97"/>
+<text x="527" y="276" class="arch-title">Exact softmax attention</text>
+<text x="527" y="307" class="arch-math">softmax(qₜ Kᵀ / √d) V</text>
+<text x="527" y="337" class="arch-copy">K, V = [prefix ; window]</text>
+<path d="M880 154V303H794" fill="none" stroke="#344b49" stroke-width="2" marker-end="url(#gist-query-arrow)"/>
+<!-- The same q_t drives both reads. A dot denotes the actual branch. -->
+<path d="M651 361V575" fill="none" stroke="#526b97" stroke-width="2" marker-end="url(#gist-exact-arrow)"/>
+<text x="668" y="534" class="arch-label">o<tspan baseline-shift="sub">exact</tspan></text>
+<path d="M880 303V458H442" fill="none" stroke="#fff" stroke-width="9"/>
+<path d="M880 303V458H442" fill="none" stroke="#344b49" stroke-width="2" marker-end="url(#gist-query-arrow)"/>
+<circle cx="880" cy="303" r="4" fill="#344b49"/>
+<text x="674" y="442" class="arch-label">SAME QUERY qₜ</text>
+<path d="M221 388V416" fill="none" stroke="#126c5e" stroke-width="2" marker-end="url(#gist-state-arrow)"/>
+<rect x="0" y="416" width="442" height="111" rx="5" fill="#fff" stroke="#126c5e"/>
+<text x="20" y="447" class="arch-title">Query-dependent gist read</text>
+<text x="20" y="479" class="arch-math">rₜ = φ(qₜ)ᵀ S / max(φ(qₜ)ᵀ z, ε)</text>
+<text x="20" y="509" class="arch-copy">φ(x) = ELU(x) + 1;  ε = 10⁻⁶</text>
+<path d="M221 527V553" fill="none" stroke="#126c5e" stroke-width="2" marker-end="url(#gist-state-arrow)"/>
+<rect x="0" y="553" width="442" height="90" rx="5" fill="#fff" stroke="#126c5e"/>
+<text x="20" y="584" class="arch-title">Learned correction: g ⊙ rₜ</text>
+<text x="20" y="614" class="arch-copy">g: [Hq, d] · initialized at zero · unconstrained</text>
+<path d="M442 598H628" fill="none" stroke="#126c5e" stroke-width="2" marker-end="url(#gist-state-arrow)"/>
+<text x="520" y="583" text-anchor="middle" class="arch-label">g ⊙ rₜ</text>
+<circle cx="651" cy="598" r="23" fill="#fff" stroke="#344b49" stroke-width="2"/>
+<text x="651" y="605" text-anchor="middle" class="arch-plus">+</text>
+<path d="M674 598H727" fill="none" stroke="#344b49" stroke-width="2" marker-end="url(#gist-query-arrow)"/>
+<rect x="727" y="553" width="233" height="90" rx="5" fill="#f4f7f5" stroke="#aebbb6"/>
+<text x="746" y="584" class="arch-title">Output projection</text>
+<text x="746" y="614" class="arch-copy">Heads → W<tspan baseline-shift="sub" font-size="12">O</tspan> → output</text>
+<path d="M0 671H960" stroke="#dce4e1"/>
+<text x="0" y="696" class="arch-copy">History updates S, z; training learns g.</text>
+<text x="960" y="696" text-anchor="end" class="arch-copy">oₜ = o<tspan baseline-shift="sub" font-size="12">exact</tspan> + g ⊙ rₜ</text>
+</svg>
+</div>
+<p class="diagram-pan-hint">Scroll the diagram sideways to follow the complete path.</p>
+<figcaption><b>Figure 2 · The full gist attention path.</b> Blue paths carry the exact prefix/window computation; green paths compress and retrieve evicted history. The dark query branches into both reads. Crossing lines are not joined unless marked with a dot. Only S and z persist as the gist memory; the readout is recomputed for each query. This diagram shows the primary γ = 1 configuration. The general decay recurrence follows below.</figcaption>
+</figure>
+<p>Read the diagram within a single attention layer. The same construction is installed in both the base and residual backbones, with separate caches and gist states for every layer and stream. In grouped-query attention, the read uses the KV-head state associated with each query head. In the primary gate-only training configuration, the backbone projections stay frozen and only g is learned; S and z are accumulated from the request’s audio.</p>
+<p>Instead of dropping an evicted pair (k<sub>j</sub>, v<sub>j</sub>), accumulate an outer product. A matrix preserves associations between key features and value features; a future query can therefore retrieve a different combination of values depending on what it asks for.</p>
+<div class="equation">φ(x) = ELU(x) + 1<br>S<sub>t</sub> = ∑<sub>j ∈ evicted(t)</sub> γ<sup>t−j</sup> φ(k<sub>j</sub>) v<sub>j</sub><sup>T</sup><br>z<sub>t</sub> = ∑<sub>j ∈ evicted(t)</sub> γ<sup>t−j</sup> φ(k<sub>j</sub>)<small>Elementwise positive feature map φ. S stores weighted key–value associations; z stores their total feature mass. The reported primary configuration uses γ = 1, so older contributions do not decay.</small>
+</div>
+<h3>Update once when an audio position leaves the window</h3>
+<p>For a regular one-position-per-step sliding window, the evicted key is W steps old. The recurrence in <code>GistState.fold</code> therefore includes γ<sup>W</sup> when introducing it. With γ = 1, these are simple additions.</p>
+<div class="equation">S ← γS + γ<sup>W</sup> φ(k<sub>evicted</sub>) v<sub>evicted</sub><sup>T</sup><br>z ← γz + γ<sup>W</sup> φ(k<sub>evicted</sub>)</div>
+<p>The state starts empty, so the gist contributes nothing before the first eviction. A new request resets S and z while keeping the learned gate parameters. Forgetting this reset would leak one request’s history into another. A changed eviction schedule would also need a correspondingly correct decay schedule; the recurrence above describes the current per-position path.</p>
+<h3>Read with the current query, normalize, then add</h3>
+<div class="equation">r<sub>t</sub> = φ(q<sub>t</sub>)<sup>T</sup>S<sub>t</sub> / max(φ(q<sub>t</sub>)<sup>T</sup>z<sub>t</sub>, ε)<br>o<sub>t</sub> = o<sub>exact</sub> + g ⊙ r<sub>t</sub><small>ε = 10<sup>−6</sup> in the incremental implementation. The denominator is scalar per query head; the numerator is a d-dimensional vector. ⊙ is elementwise multiplication.</small>
+</div>
+<p>Without normalization, accumulating more history could increase the output magnitude simply because the state contains more terms. The z accumulator supplies the corresponding normalization mass. The positive feature map creates nonnegative retrieval weights, but the values and learned correction may be signed.</p>
+<aside class="note"><strong>The gate is additive, not a sigmoid blend.</strong> In this implementation, <code>gist_gate</code> contains unconstrained learned coefficients initialized to zero. “Bounded correction” describes training only this small branch on a fixed backbone; it does not mean the gate is mathematically clipped or that the output has a formal error bound.</aside>
+<p class="source">Source: <a href="https://github.com/nityanandmathur/gistKV/blob/a15afc472fd35093424acff87a7af0a12750e1f8/gistkv/src/cache/gist_state.py">gistkv/src/cache/gist_state.py</a>.</p>
+<p class="source">Source: <a href="https://github.com/nityanandmathur/gistKV/blob/a15afc472fd35093424acff87a7af0a12750e1f8/gistkv/src/train/gist_attn.py">gistkv/src/train/gist_attn.py</a>.</p>
+</section>
+<section id="walkthrough">
+<div class="section-label">04 · An example</div>
+<h2>Watch the history leave the exact cache</h2>
+<div class="simulator" data-cache-demo>
+<h3>A fixed 64-position prefix and W256</h3>
+<p>An illustrative v1 sequence at 12.5 audio positions per second. These are logical positions, not paged-server allocations or measured throughput.</p>
+<div class="sim-controls" hidden><label for="audio-length">Generated audio <output data-duration for="audio-length">81.9 seconds</output></label><input id="audio-length" type="range" min="0" max="2048" step="16" value="1024" aria-label="Generated audio positions">
+</div>
+<div class="sim-track" aria-hidden="true"><span class="sim-sink" data-sink-bar style="flex-grow:64"></span><span class="sim-old" data-old-bar style="flex-grow:768"></span><span class="sim-window" data-window-bar style="flex-grow:256"></span>
+</div>
+<div class="legend"><span><i class="sink"></i>Prefix</span><span><i></i>Evicted audio</span><span><i class="window"></i>Exact recent audio</span>
+</div>
+<div class="sim-summary" aria-live="polite">
+<div>Full-cache positions<output data-full>1088</output>
+</div>
+<div>Bounded exact positions<output data-bounded>320</output>
+</div>
+<div>Positions folded or dropped<output data-evicted>768</output>
+</div>
+</div>
+<p class="sim-description" data-demo-note>64 prefix positions stay exact. 256 recent audio positions stay exact. 768 older positions are discarded by windowing, or folded into the fixed-size gist.</p>
+</div>
+<p>At 128 generated positions, the window has not filled: both algorithms still retain all 64 + 128 positions. At 1,024 generated positions, full attention stores 1,088 positions, while the bounded cache stores 320 exact positions. The gist has absorbed 768 audio positions into the same-sized S and z arrays. Those 768 positions cannot be individually recovered from the state.</p>
+<p>The color strip follows the <em>logical history</em>. Its middle region can grow even though the gist that represents it does not. A paged server additionally rounds retained regions to blocks, so do not convert this illustration directly into a stream-count claim.</p>
+</section>
+<section id="decode">
+<div class="section-label">05 · Execution</div>
+<h2>One decode step in pseudocode</h2>
+<pre><code># For each layer, and independently for each active stream.
+# The prompt cache is pinned; recent_audio holds at most W positions.
+# Primary gist configuration: gamma = 1, absolute positions.
+
+q, k, v = project(current_hidden)
+q_rot, k_rot = apply_position_policy(q, k, absolute_position)
+recent_audio.append(k_rot, v)
+
+if len(recent_audio) > W:
+    old_k, old_v = recent_audio.pop_oldest()
+    if gist_enabled:
+        S += outer(phi(old_k), old_v)
+        z += phi(old_k)
+
+K, V = concatenate(prefix_cache, recent_audio)
+exact = softmax(q_rot @ K.T / sqrt(head_dim)) @ V
+
+if gist_enabled and S is initialized:
+    read = (phi(q_rot) @ S) / max(phi(q_rot) @ z, epsilon)
+    output = exact + learned_gate * read
+else:
+    output = exact
+
+next_hidden = output_projection(output)</code>
+</pre>
+<p>After both backbones compute the current conditioning, the diffusion head predicts the next acoustic patch. Generation then feeds that patch back into the next step. The gist update itself uses ordinary tensor operations; it does not invoke a separate summarization model.</p>
+<p>The implementation distinguishes raw keys from cached, position-rotated keys. The pseudocode shows the conceptual absolute-position path rather than every caching optimization. It also omits grouped-query broadcasting, batch dimensions, and the diffusion loop for readability.</p>
+<p class="source">Source: <a href="https://github.com/nityanandmathur/gistKV/blob/a15afc472fd35093424acff87a7af0a12750e1f8/gistkv/src/model/hybrid_attn.py">gistkv/src/model/hybrid_attn.py</a>.</p>
+</section>
+<section id="training">
+<div class="section-label">06 · Learning</div>
+<h2>What receives a gradient?</h2>
+<p>The student is trained to reproduce the full-attention model’s current diffusion-conditioning representation, called <code>dit_hidden</code>. The diffusion head’s weights and the original backbone remain fixed in the gate-only variant. The target is an internal representation, not a human-rated audio reward.</p>
+<ol class="steps">
+<li><strong>Prepare a long trajectory.</strong>
+<p>Use text with audio features from recorded training audio. The trajectory must extend beyond W; otherwise the gist never receives information unavailable to the exact window.</p>
+</li>
+<li><strong>Compute the full-attention target.</strong>
+<p>With gradients disabled and the gist/window intervention disabled, compute the teacher conditioning on the supplied features.</p>
+</li>
+<li><strong>Compute the student conditioning.</strong>
+<p>Use the same input trajectory, but limit exact attention to sink plus window and enable the gist read. The parallel mask separates retained positions from causally evicted audio.</p>
+</li>
+<li><strong>Match the conditioning on valid positions.</strong>
+<p>Minimize masked mean squared error in FP32. Backpropagate through the student to the enabled trainable parameters. Gate-only training freezes LoRA; the more adaptive variants train LoRA too.</p>
+</li>
+<li><strong>Evaluate twice.</strong>
+<p>Report held-out relative conditioning error and tail error, then generate free-running speech and measure WER. A good reconstruction metric alone is not a deployment result.</p>
+</li>
+</ol>
+<div class="equation">L = [∑<sub>t</sub> m<sub>t</sub> · mean<sub>features</sub>((h<sub>student,t</sub> − h<sub>teacher,t</sub>)²)] / max(1, ∑<sub>t</sub> m<sub>t</sub>)<small>m marks valid training positions. The implementation divides each microbatch loss by the accumulation factor before backward. The optimized loss is MSE; relMSE is a separate validation diagnostic. At each valid position, relMSE divides feature-mean squared error by the teacher’s feature variance (clamped to at least 10⁻⁹), then averages positions. The tail uses the final quarter of valid positions.</small>
+</div>
+<p>The training script uses AdamW with zero weight decay and clips the accumulated gradient norm to 1 before an optimizer step. Its gate-only DAgger recipe records 1,500 microsteps, learning rate 10<sup>−3</sup>, and the default accumulation factor of 4. These are recipe details, not a universal optimum.</p>
+<aside class="note"><strong>How the teacher pass is implemented.</strong> The gist-distillation script reuses one model object: it disables the gist and window for the no-gradient full-attention pass. It does not explicitly disable LoRA in that pass. In the gate-only recipe, LoRA is fixed at its initial zero-effect state. In the adaptive recipe, the full-attention target can therefore use the current adapted weights too. Near-zero reconstruction error in that variant should not be interpreted as comparison to an independently frozen, unadapted teacher.</aside>
+<h3>Why parallel training and recurrent decode need an equivalence test</h3>
+<p>During training, a causal mask constructs the gist read over all relevant evicted keys for each query position. During inference, the recurrence stores only the running S and z. They are two numerical implementations of the same sum. The repository’s layer-level comparison reported a maximum difference of 1.2 × 10<sup>−4</sup> with the gist enabled, at the tested BF16 precision.</p>
+<p>This check rules out that tested parallel-versus-incremental mismatch as the cause of the large WER regression. It does not establish equivalence to full-history softmax attention. Nor does fixed-size inference imply constant training memory: the parallel implementation constructs sequence-dependent attention tensors and masks.</p>
+<p class="source">Source: <a href="https://github.com/nityanandmathur/gistKV/blob/a15afc472fd35093424acff87a7af0a12750e1f8/gistkv/scripts/p2_distill_gist.py">gistkv/scripts/p2_distill_gist.py</a>.</p>
+<p class="source">Source: <a href="https://github.com/nityanandmathur/gistKV/blob/a15afc472fd35093424acff87a7af0a12750e1f8/gistkv/tests/test_gist_decode_equiv.py">gistkv/tests/test_gist_decode_equiv.py</a>.</p>
+</section>
+<section id="dagger">
+<div class="section-label">07 · Distribution shift</div>
+<h2>Why teacher forcing was not enough</h2>
+<p>Teacher forcing gives the student a history that already follows the supplied trajectory. In free generation, its previous audio predictions become its next inputs. Small deviations change the keys entering the gist, which changes subsequent conditioning, which can compound into larger deviations.</p>
+<p>The fully adaptive gate-plus-LoRA model nearly matched held-out teacher conditioning (relMSE about 0.0001) but generated long-form speech with WER near 0.99. Removing that co-adaptation and training only the gate made the gist a correction to the windowed backbone rather than a newly learned dependency.</p>
+<h3>The DAgger-style round used here</h3>
+<ol class="steps">
+<li><strong>Generate with the current gate-only student.</strong>
+<p>Reuse the training texts, generate audio using the current gist checkpoint, and save waveforms and a manifest.</p>
+</li>
+<li><strong>Build a training set from those generations.</strong>
+<p>The subsequent distillation run consumes the student-generated audio. Both teacher and student are evaluated on the resulting audio-feature trajectories, exposing the student to a distribution closer to its own outputs.</p>
+</li>
+<li><strong>Retrain the small correction.</strong>
+<p>Initialize from the gate-only checkpoint and match the full-attention teacher’s conditioning on these inputs, with the backbone and LoRA fixed.</p>
+</li>
+<li><strong>Measure new free-running generations.</strong>
+<p>The final reported pooled gist mean was 0.571 over 12 repeats. A second DAgger round regressed in the recorded experiment; repetition of the procedure was not automatically beneficial.</p>
+</li>
+</ol>
+<p>This is offline dataset aggregation and distillation. It does not backpropagate through the discrete act of generating and saving a complete waveform, and it is not a human-preference optimization loop. The separately tested short differentiable rollout is a different experiment.</p>
+<p class="source">Source: <a href="https://github.com/nityanandmathur/gistKV/blob/a15afc472fd35093424acff87a7af0a12750e1f8/gistkv/scripts/p2_dagger_gen.py">gistkv/scripts/p2_dagger_gen.py</a>.</p>
+<p class="source">Source: <a href="https://github.com/nityanandmathur/gistKV/blob/a15afc472fd35093424acff87a7af0a12750e1f8/gistkv/scripts/p2_dagger_pipeline.sh">gistkv/scripts/p2_dagger_pipeline.sh</a>.</p>
+</section>
+<section id="memory">
+<div class="section-label">08 · Cost model</div>
+<h2>What “constant memory” includes</h2>
+<div class="equation">exact KV bytes = 2 · B · L · H<sub>kv</sub> · d · (P + W) · bytes<sub>KV</sub><br>single-gist bytes = B · L · H<sub>kv</sub> · (d² + d) · bytes<sub>state</sub><small>For uniform layer dimensions and a full recent window. Sum over layers if their shapes differ. The factor 2 accounts for keys and values. Shared model parameters, scratch space, and allocator overhead are excluded.</small>
+</div>
+<p>For fixed P, W, layer configuration, and state precision, both storage terms are independent of generated duration. A K-timescale state multiplies the gist accumulator storage by K. Increasing head dimension has a quadratic effect on the matrix state and a linear effect on each exact KV position.</p>
+<p>The “0.80 MB, about 3%” figure is the footprint reported in the experiment notes. The symbolic formula makes the accounting explicit; the exact allocation depends on enabled layers, state dimensions, dtype, and overhead. Do not infer a new hardware admission number solely from this small-state measurement.</p>
+<h3>Three memory measurements that must not be mixed</h3>
+<dl class="terms">
+<dt>Occupied KV</dt>
+<dd>Logical keys and values currently needed by a stream. Useful for understanding how history grows.</dd>
+<dt>Static allocation</dt>
+<dd>A preallocated buffer sized for a maximum sequence. A mask can reduce attention without returning any of that memory.</dd>
+<dt>Paged allocation</dt>
+<dd>Whole blocks assigned to a stream from a shared pool. Eviction helps admission only when the blocks are actually freed.</dd>
+</dl>
+<p>For the tested paged FlashAttention kernel, block size must be divisible by 256. W64, W128, and W256 therefore occupy the same minimum one window block. Going below W256 in that path cannot buy a smaller block allocation.</p>
+<p class="source">Source: <a href="https://github.com/nityanandmathur/gistKV/blob/a15afc472fd35093424acff87a7af0a12750e1f8/results/serving_findings.md">results/serving_findings.md</a>.</p>
+</section>
+<section id="compare">
+<div class="section-label">09 · Variants</div>
+<h2>What was tested, and what it changes</h2>
+<div class="table-wrap">
+<table>
+<caption>Method comparison</caption>
+<thead>
+<tr>
+<th scope="col">Variant</th>
+<th scope="col">History representation</th>
+<th scope="col">Training / limitation</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Full attention</td>
+<td>All historical K and V</td>
+<td>No cache retrofit; memory grows with history.</td>
+</tr>
+<tr>
+<td>Sink + window</td>
+<td>Exact prefix and recent W</td>
+<td>Training-free; evicted information is unavailable.</td>
+</tr>
+<tr>
+<td>Linear gist</td>
+<td>S and z with positive feature map</td>
+<td>Gate-only or gate + LoRA; primary stable result uses gate-only + DAgger.</td>
+</tr>
+<tr>
+<td>Multi-timescale gist</td>
+<td>Several S, z states with distinct γ</td>
+<td>More decay horizons and state storage; only a small teacher-forced gain in the reported ablation.</td>
+</tr>
+<tr>
+<td>Landmark gist</td>
+<td>Fixed N learned, softmax-pooled key/value pairs</td>
+<td>Exact softmax read over compressed landmarks, not over every original evicted position. Similar measured gate-only error to the linear gist.</td>
+</tr>
+</tbody>
+</table>
+</div>
+<p>Landmarks make the final read exact for the landmark representation, but the compression is still a many-to-few transformation. Similar ablation errors suggest that merely adding these forms of capacity was not sufficient in this setup. They are empirical evidence, not a proof that information is perfectly preserved or that a fixed architecture has a universal WER floor.</p>
+</section>
+<section id="checks">
+<div class="section-label">10 · Verification</div>
+<h2>The invariants to preserve</h2>
+<ul>
+<li><strong>No-eviction equivalence:</strong> when the window covers the sequence, the hybrid path matches full attention within the chosen numerical tolerance.</li>
+<li><strong>Prefix persistence:</strong> no eviction removes prompt positions.</li>
+<li><strong>One fold per eviction:</strong> each evicted position enters the gist once, with the correct position encoding and decay weight.</li>
+<li><strong>State isolation:</strong> reset state between requests and keep every stream’s state separate under batching.</li>
+<li><strong>Training/decode agreement:</strong> compare parallel and recurrent reads on the same keys, values, queries, and gates.</li>
+<li><strong>Model-specific positions:</strong> respect v2’s residual no-RoPE path and validate under the generation configuration, including classifier-free guidance.</li>
+<li><strong>End-to-end quality:</strong> repeat free generation; evaluate WER and other relevant speech metrics rather than substituting reconstruction error.</li>
+</ul>
+<p>Source-level and synthetic equivalence checks establish implementation properties. A deployment claim additionally needs a workload, model and evaluator revision, quality distribution, stream count, and latency threshold. The results chapter identifies which of these the recorded experiments provide.</p>
+<div class="reading-links"><a href="results.html">Continue to the results →</a><a href="index.html#reproduce">Code map &amp; reproduction</a>
+</div>
+</section>
+</main>
+</div>
+<footer class="site-footer"><span>GistKV · Research documentation<br>Evidence from repository revision a15afc4</span>
+<nav aria-label="Footer navigation"><a href="print.html">Print the complete guide</a><a href="https://github.com/nityanandmathur/gistKV">Repository</a><a href="#main">Back to top</a>
+</nav>
+</footer>
 </body>
 </html>

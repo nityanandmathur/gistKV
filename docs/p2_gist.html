@@ -1,160 +1,69 @@
-<!DOCTYPE html>
+<!doctype html>
 <html lang="en">
 <head>
-<meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>GistKV — Phase 2: The Gist (recovering evicted KV context)</title>
-<link rel="preconnect" href="https://fonts.googleapis.com">
-<link href="https://fonts.googleapis.com/css2?family=Spectral:ital,wght@0,300;0,400;0,500;0,600;0,700;1,400&family=IBM+Plex+Sans:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500&display=swap" rel="stylesheet">
-<style>
-  :root{
-    --paper:#F4F6F3;
-    --ink:#1A2422;
-    --ink-soft:#3D4A46;
-    --muted:#6B7A76;
-    --line:#D5DCD8;
-    --teal:#0E7C7B;
-    --teal-soft:#E0EEED;
-    --amber:#C77D2E;
-    --amber-soft:#F5E8D6;
-    --sink:#4A5899;
-    --sink-soft:#E2E5F2;
-    --stop:#A63D40;
-    --stop-soft:#F2DEDE;
-    --maxw:740px;
-    --figw:960px;
-  }
-  *{box-sizing:border-box;margin:0;padding:0}
-  html{scroll-behavior:smooth}
-  @media (prefers-reduced-motion: reduce){html{scroll-behavior:auto}}
-  body{
-    background:var(--paper);
-    color:var(--ink);
-    font-family:'IBM Plex Sans',system-ui,sans-serif;
-    font-size:16.5px;
-    line-height:1.62;
-  }
-  .page{max-width:var(--figw);margin:0 auto;padding:0 28px 120px}
-  .col{max-width:var(--maxw);margin:0 auto}
-
-  /* ---------- masthead ---------- */
-  header{padding:64px 0 8px;border-bottom:2px solid var(--ink)}
-  .kicker{font-family:'IBM Plex Mono',monospace;font-size:12px;letter-spacing:.14em;text-transform:uppercase;color:var(--teal);display:flex;gap:18px;flex-wrap:wrap}
-  .kicker span.dim{color:var(--muted)}
-  h1{font-family:'Spectral',serif;font-weight:600;font-size:clamp(30px,4.4vw,46px);line-height:1.14;margin:18px 0 10px;letter-spacing:-.01em}
-  h1 .lite{font-weight:300;font-style:italic}
-  .byline{font-family:'IBM Plex Mono',monospace;font-size:13px;color:var(--muted);margin-bottom:14px}
-  .status{font-family:'IBM Plex Mono',monospace;font-size:12.5px;color:var(--ink-soft);display:flex;gap:20px;flex-wrap:wrap;align-items:center;margin-bottom:26px}
-  .status .dot{display:inline-block;width:9px;height:9px;border-radius:50%;margin-right:7px;vertical-align:0}
-  .status .d-done{background:var(--teal)}
-  .status .d-stop{background:var(--stop)}
-  .status .d-live{background:var(--amber)}
-  .abstract{
-    border-top:1px solid var(--line);
-    padding:22px 0 30px;
-    font-family:'Spectral',serif;font-size:18px;line-height:1.68;color:var(--ink-soft);
-  }
-  .abstract b{color:var(--ink);font-weight:600}
-
-  /* ---------- sections ---------- */
-  section{margin-top:64px}
-  .snum{
-    font-family:'IBM Plex Mono',monospace;font-size:12px;letter-spacing:.12em;
-    color:var(--teal);text-transform:uppercase;display:flex;align-items:center;gap:12px;
-  }
-  .snum::after{content:"";flex:1;height:1px;background:var(--line)}
-  h2{font-family:'Spectral',serif;font-weight:600;font-size:28px;margin:10px 0 18px;letter-spacing:-.01em}
-  h3{font-family:'Spectral',serif;font-weight:600;font-size:20px;margin:26px 0 8px}
-  p{margin:0 0 16px;max-width:var(--maxw)}
-  p b{font-weight:600}
-  em{font-family:'Spectral',serif}
-  code{font-family:'IBM Plex Mono',monospace;font-size:.86em;background:#E9EDEA;padding:1px 5px;border-radius:3px}
-  .math{font-family:'Spectral',serif;font-style:italic}
-  a{color:var(--teal);text-decoration:none;border-bottom:1px solid var(--teal-soft)}
-  a:hover{border-bottom-color:var(--teal)}
-
-  /* hypothesis / answer card */
-  .hypo{
-    border:1.5px solid var(--ink);
-    background:#fff;
-    padding:22px 26px 8px;margin:26px 0;
-    position:relative;
-  }
-  .hypo.decisive{border-color:var(--teal)}
-  .hypo.falsified{border-color:var(--stop)}
-  .hypo::before{
-    content:attr(data-tag);
-    position:absolute;top:-11px;left:18px;background:var(--ink);color:var(--paper);
-    font-family:'IBM Plex Mono',monospace;font-size:11px;letter-spacing:.14em;text-transform:uppercase;
-    padding:3px 10px;
-  }
-  .hypo.decisive::before{background:var(--teal)}
-  .hypo.falsified::before{background:var(--stop)}
-  .hypo p{font-family:'Spectral',serif;font-size:17.5px}
-  .hypo .verdict{font-family:'IBM Plex Mono',monospace;font-size:12.5px;letter-spacing:.04em;color:var(--teal);text-transform:uppercase;margin-bottom:8px}
-  .hypo.falsified .verdict{color:var(--stop)}
-  .hypo .falsify{font-family:'IBM Plex Sans',sans-serif;font-size:14px;color:var(--muted);border-top:1px dashed var(--line);padding-top:10px;margin-top:4px}
-  .hypo .falsify b{color:var(--teal)}
-  .hypo .falsify code{font-size:.82em}
-
-  /* figures */
-  figure{margin:34px auto;max-width:var(--figw)}
-  .figframe{background:#fff;border:1px solid var(--line);padding:26px 22px 14px;overflow-x:auto}
-  figcaption{font-size:13.5px;color:var(--muted);margin-top:10px;max-width:var(--maxw)}
-  figcaption b{color:var(--ink-soft);font-family:'IBM Plex Mono',monospace;font-size:12px;letter-spacing:.06em;text-transform:uppercase;margin-right:6px}
-  svg text{font-family:'IBM Plex Mono',monospace}
-  svg .lbl{font-size:11.5px;fill:var(--ink-soft)}
-  svg .lbl-s{font-size:10px;fill:var(--muted)}
-  svg .lbl-b{font-size:12.5px;fill:var(--ink);font-weight:500}
-
-  /* tables */
-  .scrollx{overflow-x:auto;max-width:100%;margin:22px 0}
-  table{border-collapse:collapse;width:100%;max-width:var(--figw);margin:0;background:#fff;border:1px solid var(--line);font-size:14.5px}
-  th{font-family:'IBM Plex Mono',monospace;font-size:11.5px;letter-spacing:.08em;text-transform:uppercase;text-align:left;color:var(--muted);border-bottom:1.5px solid var(--ink);padding:10px 14px}
-  td{padding:10px 14px;border-bottom:1px solid var(--line);vertical-align:top}
-  tr:last-child td{border-bottom:none}
-  td.gate{color:var(--stop);font-weight:500}
-  td.good{color:var(--teal);font-weight:500}
-  td.mono{font-family:'IBM Plex Mono',monospace;font-size:13px;white-space:nowrap}
-  td.num{font-family:'IBM Plex Mono',monospace;font-size:13px;text-align:right;white-space:nowrap}
-  tr.total td{border-top:1.5px solid var(--ink);font-weight:600;color:var(--ink)}
-
-  ul,ol{margin:0 0 16px 22px;max-width:var(--maxw)}
-  li{margin-bottom:8px}
-
-  .legend{display:flex;gap:22px;flex-wrap:wrap;font-family:'IBM Plex Mono',monospace;font-size:12px;color:var(--ink-soft);margin:6px 0 0 2px}
-  .legend i{display:inline-block;width:12px;height:12px;margin-right:6px;vertical-align:-1px;border-radius:2px}
-
-  .callout{
-    border-left:3px solid var(--teal);background:var(--teal-soft);
-    padding:14px 18px;margin:18px 0;font-size:14.5px;max-width:var(--maxw)
-  }
-  .callout b{font-family:'IBM Plex Mono',monospace;font-size:11.5px;letter-spacing:.1em;text-transform:uppercase;color:var(--teal);display:block;margin-bottom:4px}
-  .callout ul{margin:8px 0 2px 20px}
-  .callout li{margin-bottom:6px}
-
-  .stoploss{
-    border-left:3px solid var(--stop);background:var(--stop-soft);
-    padding:12px 16px;margin:18px 0;font-size:14.5px;max-width:var(--maxw)
-  }
-  .stoploss b{font-family:'IBM Plex Mono',monospace;font-size:11.5px;letter-spacing:.1em;text-transform:uppercase;color:var(--stop);display:block;margin-bottom:4px}
-
-  .dev{border-left:3px solid var(--amber);background:var(--amber-soft);padding:6px 18px 6px;margin:18px 0;max-width:var(--maxw)}
-  .dev li{font-size:14.5px;margin:12px 0}
-  .dev li b{color:var(--ink)}
-  .dev li .why{color:var(--ink-soft)}
-
-  footer{margin-top:90px;border-top:2px solid var(--ink);padding-top:18px;font-family:'IBM Plex Mono',monospace;font-size:12px;color:var(--muted);display:flex;justify-content:space-between;flex-wrap:wrap;gap:10px}
-
-  @media (max-width:700px){
-    body{font-size:15.5px}
-    header{padding-top:40px}
-    .figframe{padding:14px 8px 8px}
-  }
-</style>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="author" content="Nityanand Mathur">
+<meta name="description" content="The original training ladder, reconstruction diagnostics, and free-running experiments.">
+<meta name="color-scheme" content="light"><title>P2 · Gist experiments · GistKV</title>
+<link rel="icon" href="assets/favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="assets/docs.css">
+<script defer src="assets/docs.js">
+</script>
 </head>
-<body>
-<div class="page">
+<body class="archive"><a class="skip" href="#main">Skip to content</a>
+<header class="site-header">
+<div class="header-inner">
+<div class="site-identity"><a class="brand" href="index.html" aria-label="GistKV home">Gist<span>KV</span></a><span class="site-author">Nityanand Mathur</span></div>
+<nav class="primary-nav" aria-label="Main navigation"><a href="index.html">Guide</a><a href="algorithms.html">Methods</a><a href="results.html">Results</a>
+</nav>
+<div class="header-actions"><button class="print-button" data-print hidden><svg viewBox="0 0 20 20" fill="none" aria-hidden="true"><path d="M5 7V2h10v5M5 14H2V7h16v7h-3M5 11h10v7H5z" stroke="currentColor" stroke-width="1.4"/><path d="M14 9h2" stroke="currentColor"/></svg>Print this page</button>
+</div>
+</div>
+</header>
+<div class="layout">
+<aside class="toc" aria-label="Table of contents">
+<p class="toc-label">In this report</p>
+<ol>
+<li><a href="#target">The evicted KV carries information — and the gap grows with depth</a>
+</li>
+<li><a href="#rung1">You can't fine-tune your way to information that isn't there</a>
+</li>
+<li><a href="#gist">Supply the information instead of adapting to its absence</a>
+</li>
+<li><a href="#capacity">Can the gist even recover the evicted information? — Yes</a>
+</li>
+<li><a href="#freerun">Exact conditioning, wrong deployment: the exposure-bias wall (and its fix)</a>
+</li>
+<li><a href="#parity">Why 0.57 is the robust ceiling, not a tuning gap</a>
+</li>
+<li><a href="#moat">O(1)-KV streaming TTS: constant per-stream memory at any duration</a>
+</li>
+</ol>
+<div class="toc-extra"><a href="print.html">Complete reading edition</a><a href="index.html#refs">Sources &amp; appendices</a><small>Research snapshot<br>16 July 2026 · a15afc4</small>
+</div>
+</aside>
+<main id="main">
+<details class="mobile-contents">
+<summary>On this page</summary>
+<ol>
+<li><a href="#target">The evicted KV carries information — and the gap grows with depth</a>
+</li>
+<li><a href="#rung1">You can't fine-tune your way to information that isn't there</a>
+</li>
+<li><a href="#gist">Supply the information instead of adapting to its absence</a>
+</li>
+<li><a href="#capacity">Can the gist even recover the evicted information? — Yes</a>
+</li>
+<li><a href="#freerun">Exact conditioning, wrong deployment: the exposure-bias wall (and its fix)</a>
+</li>
+<li><a href="#parity">Why 0.57 is the robust ceiling, not a tuning gap</a>
+</li>
+<li><a href="#moat">O(1)-KV streaming TTS: constant per-stream memory at any duration</a>
+</li>
+</ol>
+</details>
+<aside class="note caution"><strong>Historical phase report.</strong> The original training ladder, reconstruction diagnostics, and free-running experiments. The original experimental narrative is retained below. For the consolidated interpretation, newer VoxCPM2 measurements, and the distinction between cache-capacity projections and measured serving, use the <a href="results.html">results chapter</a>. Claims such as an absolute quality ceiling or universal architectural necessity are hypotheses suggested by these experiments, not proven bounds.</aside>
 
 <header>
   <div class="kicker">
@@ -162,7 +71,7 @@
     <span class="dim">VoxCPM-0.5B</span>
     <span class="dim">windowed self-distillation</span>
   </div>
-  <h1>Making an aggressive window quality-safe — <span class="lite">the gist</span></h1>
+  <h1>P2 · Gist experiments</h1>
   <div class="byline">Nityanand — P2: recovering evicted KV context so bounded-memory TTS keeps its quality</div>
   <div class="status">
     <span><span class="dot d-done"></span>P0 · complete</span>
@@ -184,12 +93,35 @@
   </div>
 
   <div class="scrollx">
-  <table>
-    <tr><th style="width:44%">position in the generation</th><th>relMSE (windowed vs full)</th><th>cosine</th></tr>
-    <tr><td>first 25% (pre-/shallow eviction)</td><td class="num good">0.013</td><td class="num">0.993</td></tr>
-    <tr><td>middle</td><td class="num">0.038</td><td class="num">0.981</td></tr>
-    <tr><td><b>last 25% (deep eviction)</b></td><td class="num gate">0.139</td><td class="num gate">0.929</td></tr>
-  </table>
+  <div class="table-wrap">
+<table>
+    <thead>
+<tr>
+<th scope="col" style="width:44%">position in the generation</th>
+<th scope="col">relMSE (windowed vs full)</th>
+<th scope="col">cosine</th>
+</tr>
+</thead>
+<tbody>
+    <tr>
+<td>first 25% (pre-/shallow eviction)</td>
+<td class="num good">0.013</td>
+<td class="num">0.993</td>
+</tr>
+    <tr>
+<td>middle</td>
+<td class="num">0.038</td>
+<td class="num">0.981</td>
+</tr>
+    <tr>
+<td><b>last 25% (deep eviction)</b>
+</td>
+<td class="num gate">0.139</td>
+<td class="num gate">0.929</td>
+</tr>
+  </tbody>
+</table>
+</div>
   </div>
 
   <div class="col">
@@ -206,12 +138,36 @@
   </div>
 
   <div class="scrollx">
-  <table>
-    <tr><th style="width:52%">arm (long item, n=3)</th><th>WER mean</th><th>median</th></tr>
-    <tr><td><b>full attention</b></td><td class="num good">0.418</td><td class="num">0.50</td></tr>
-    <tr><td>training-free W256</td><td class="num gate">0.796</td><td class="num">0.80</td></tr>
-    <tr class="total"><td><b>W256 + adaptation LoRA</b></td><td class="num gate">0.791</td><td class="num">0.79</td></tr>
-  </table>
+  <div class="table-wrap">
+<table>
+    <thead>
+<tr>
+<th scope="col" style="width:52%">arm (long item, n=3)</th>
+<th scope="col">WER mean</th>
+<th scope="col">median</th>
+</tr>
+</thead>
+<tbody>
+    <tr>
+<td><b>full attention</b>
+</td>
+<td class="num good">0.418</td>
+<td class="num">0.50</td>
+</tr>
+    <tr>
+<td>training-free W256</td>
+<td class="num gate">0.796</td>
+<td class="num">0.80</td>
+</tr>
+    <tr class="total">
+<td><b>W256 + adaptation LoRA</b>
+</td>
+<td class="num gate">0.791</td>
+<td class="num">0.79</td>
+</tr>
+  </tbody>
+</table>
+</div>
   </div>
 
   <div class="col">
@@ -249,11 +205,30 @@
   </div>
 
   <div class="scrollx">
-  <table>
-    <tr><th style="width:52%">gist read</th><th>relMSE (overall)</th><th>relMSE (tail 25%)</th></tr>
-    <tr><td>baseline — gate = 0 (= windowed)</td><td class="num gate">0.070</td><td class="num gate">0.139</td></tr>
-    <tr class="total"><td><b>after training the gist</b></td><td class="num good">0.002</td><td class="num good">0.003</td></tr>
-  </table>
+  <div class="table-wrap">
+<table>
+    <thead>
+<tr>
+<th scope="col" style="width:52%">gist read</th>
+<th scope="col">relMSE (overall)</th>
+<th scope="col">relMSE (tail 25%)</th>
+</tr>
+</thead>
+<tbody>
+    <tr>
+<td>baseline — gate = 0 (= windowed)</td>
+<td class="num gate">0.070</td>
+<td class="num gate">0.139</td>
+</tr>
+    <tr class="total">
+<td><b>after training the gist</b>
+</td>
+<td class="num good">0.002</td>
+<td class="num good">0.003</td>
+</tr>
+  </tbody>
+</table>
+</div>
   </div>
 
   <div class="hypo decisive" data-tag="Capacity check">
@@ -268,7 +243,8 @@
     <li><b>Generalization ✓</b> — trained the gist on a long-form corpus and it closed the gap on <em>held-out</em> examples: tail relMSE <b>0.076 → 0.0001</b>. It recovers the evicted context on unseen audio, not just the one it overfit.</li>
     <li><b>Decode exactness ✓</b> — the incremental O(1) decode gist reproduces the parallel training-time gist to bf16 precision (layer-equivalence <b>1.2e-4</b>). The deployed path is provably the trained path.</li>
   </ul>
-  <span style="display:block;margin-top:8px">Which left the real question — does near-exact <em>teacher-forced</em> conditioning survive <em>free-running</em> generation? It did not, at first (§05).</span></p>
+  <span style="display:block;margin-top:8px">Which left the real question — does near-exact <em>teacher-forced</em> conditioning survive <em>free-running</em> generation? It did not, at first (§05).</span>
+</p>
   </div>
   </div>
 </section>
@@ -294,15 +270,51 @@
   </div>
 
   <div class="scrollx">
-  <table>
-    <tr><th style="width:44%">arm (free-running, long benchmark)</th><th>concurrency</th><th>WER</th></tr>
-    <tr><td><b>full attention</b></td><td class="num">1×</td><td class="num good">0.32</td></tr>
-    <tr><td>W256 windowed (no gist)</td><td class="num">2.8×</td><td class="num gate">0.86</td></tr>
-    <tr><td>W512 windowed</td><td class="num">2.4×</td><td class="num">0.72</td></tr>
-    <tr><td>W768 windowed</td><td class="num">2.1×</td><td class="num">0.63</td></tr>
-    <tr><td>W1024 windowed</td><td class="num">1.9×</td><td class="num">0.68</td></tr>
-    <tr class="total"><td><b>W256 + gist (gate-only + DAgger)</b></td><td class="num good">2.8×</td><td class="num good">0.57</td></tr>
-  </table>
+  <div class="table-wrap">
+<table>
+    <thead>
+<tr>
+<th scope="col" style="width:44%">arm (free-running, long benchmark)</th>
+<th scope="col">concurrency</th>
+<th scope="col">WER</th>
+</tr>
+</thead>
+<tbody>
+    <tr>
+<td><b>full attention</b>
+</td>
+<td class="num">1×</td>
+<td class="num good">0.32</td>
+</tr>
+    <tr>
+<td>W256 windowed (no gist)</td>
+<td class="num">2.8×</td>
+<td class="num gate">0.86</td>
+</tr>
+    <tr>
+<td>W512 windowed</td>
+<td class="num">2.4×</td>
+<td class="num">0.72</td>
+</tr>
+    <tr>
+<td>W768 windowed</td>
+<td class="num">2.1×</td>
+<td class="num">0.63</td>
+</tr>
+    <tr>
+<td>W1024 windowed</td>
+<td class="num">1.9×</td>
+<td class="num">0.68</td>
+</tr>
+    <tr class="total">
+<td><b>W256 + gist (gate-only + DAgger)</b>
+</td>
+<td class="num good">2.8×</td>
+<td class="num good">0.57</td>
+</tr>
+  </tbody>
+</table>
+</div>
   </div>
 
   <div class="hypo decisive" data-tag="Free-running result">
@@ -322,13 +334,39 @@
   </div>
 
   <div class="scrollx">
-  <table>
-    <tr><th style="width:52%">gist-state mechanism</th><th>relMSE (tail)</th><th>tail-gap closed</th></tr>
-    <tr><td>linear φ = elu+1 (single γ)</td><td class="num">0.016</td><td class="num">79%</td></tr>
-    <tr><td>multi-timescale multi-γ (K=5)</td><td class="num good">0.0146</td><td class="num good">81%</td></tr>
-    <tr><td>softmax-pooled landmark, N=8</td><td class="num">0.016</td><td class="num">79%</td></tr>
-    <tr><td>softmax-pooled landmark, N=16</td><td class="num">0.016</td><td class="num">79%</td></tr>
-  </table>
+  <div class="table-wrap">
+<table>
+    <thead>
+<tr>
+<th scope="col" style="width:52%">gist-state mechanism</th>
+<th scope="col">relMSE (tail)</th>
+<th scope="col">tail-gap closed</th>
+</tr>
+</thead>
+<tbody>
+    <tr>
+<td>linear φ = elu+1 (single γ)</td>
+<td class="num">0.016</td>
+<td class="num">79%</td>
+</tr>
+    <tr>
+<td>multi-timescale multi-γ (K=5)</td>
+<td class="num good">0.0146</td>
+<td class="num good">81%</td>
+</tr>
+    <tr>
+<td>softmax-pooled landmark, N=8</td>
+<td class="num">0.016</td>
+<td class="num">79%</td>
+</tr>
+    <tr>
+<td>softmax-pooled landmark, N=16</td>
+<td class="num">0.016</td>
+<td class="num">79%</td>
+</tr>
+  </tbody>
+</table>
+</div>
   </div>
 
   <div class="col">
@@ -365,15 +403,17 @@
   Demonstrated end-to-end, and <b>partial</b>. Established: (a) the frontier is a well-posed target; (b) adaptation alone is information-capped; (c) the gist recovers the evicted conditioning (capacity 98%, generalization to held-out relMSE 0.0001, decode exact 1.2e-4); (d) read as a bounded correction + DAgger-trained on its own generations, it <b>Pareto-dominates pure bounded-KV</b> (0.57 @ 2.8× vs 0.63–0.86 any window, +3% memory) — both more concurrency and better quality. It does <b>not</b> yet reach parity with full (0.57 vs 0.32).</p>
   </div>
 
-  <p><b>Why the gap doesn't close with more training/read</b> (characterized, not open): the levers that look promising were all tested and none reaches parity. More DAgger rounds regress (round-2 0.713); more and longer training data — scaled full-ft on 45 hr — leaves free-run WER ~0.81 (parity is architecture, not data); a larger or richer gist saturates the same ~79% ceiling; a full-LoRA read reaches 99.9% of the info but over-relies and amplifies drift (0.96); and the window/gist Pareto is already spent — the gist lifts quality at every window (W256 0.86→0.57, W512 0.72→0.62, W768 0.63→0.59) and W256+gist is the operating point. So <b>0.57 @ W256 is the robust ceiling</b> for a bounded-correction gist read on a frozen backbone (§06); reaching full parity needs an architecture change, not a training tweak. Read the ladder: the <a href="serving.html">P3 serving frontier</a> that framed the target, the <a href="p1_results.html">P1 sink+window study</a>, and the <a href="index.html">original proposal</a>.</p>
+  <p><b>Why the gap doesn't close with more training/read</b> (characterized, not open): the levers that look promising were all tested and none reaches parity. More DAgger rounds regress (round-2 0.713); more and longer training data — scaled full-ft on 45 hr — leaves free-run WER ~0.81 (parity is architecture, not data); a larger or richer gist saturates the same ~79% ceiling; a full-LoRA read reaches 99.9% of the info but over-relies and amplifies drift (0.96); and the window/gist Pareto is already spent — the gist lifts quality at every window (W256 0.86→0.57, W512 0.72→0.62, W768 0.63→0.59) and W256+gist is the operating point. So <b>0.57 @ W256 is the robust ceiling</b> for a bounded-correction gist read on a frozen backbone (§06); reaching full parity needs an architecture change, not a training tweak. Read the ladder: the <a href="serving.html">P3 serving frontier</a> that framed the target, the <a href="p1_results.html">P1 sink+window study</a>, and the <a href="proposal.html">original proposal</a>.</p>
   </div>
 </section>
 
-<footer>
-  <span>GistKV · Phase 2 the gist · end-to-end demonstrated (partial): free-running WER 0.86 → 0.57 at 2.8× (Pareto-dominates pure bounded-KV)</span>
-  <span>source: results/p2_findings.md · <a href="serving.html">P3 serving ↩</a> · <a href="p1_results.html">P1 results ↩</a> · <a href="index.html">proposal ↩</a></span>
-</footer>
 
+
+</main>
 </div>
+<footer class="site-footer"><span>GistKV · Research documentation<br>Evidence from repository revision a15afc4</span>
+<nav aria-label="Footer navigation"><a href="print.html">Print the complete guide</a><a href="https://github.com/nityanandmathur/gistKV">Repository</a><a href="#main">Back to top</a>
+</nav>
+</footer>
 </body>
 </html>

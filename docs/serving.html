@@ -1,159 +1,61 @@
-<!DOCTYPE html>
+<!doctype html>
 <html lang="en">
 <head>
-<meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>GistKV — Phase 3: High-Concurrency Serving (nanovllm + bounded KV)</title>
-<link rel="preconnect" href="https://fonts.googleapis.com">
-<link href="https://fonts.googleapis.com/css2?family=Spectral:ital,wght@0,300;0,400;0,500;0,600;0,700;1,400&family=IBM+Plex+Sans:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500&display=swap" rel="stylesheet">
-<style>
-  :root{
-    --paper:#F4F6F3;
-    --ink:#1A2422;
-    --ink-soft:#3D4A46;
-    --muted:#6B7A76;
-    --line:#D5DCD8;
-    --teal:#0E7C7B;
-    --teal-soft:#E0EEED;
-    --amber:#C77D2E;
-    --amber-soft:#F5E8D6;
-    --sink:#4A5899;
-    --sink-soft:#E2E5F2;
-    --stop:#A63D40;
-    --stop-soft:#F2DEDE;
-    --maxw:740px;
-    --figw:960px;
-  }
-  *{box-sizing:border-box;margin:0;padding:0}
-  html{scroll-behavior:smooth}
-  @media (prefers-reduced-motion: reduce){html{scroll-behavior:auto}}
-  body{
-    background:var(--paper);
-    color:var(--ink);
-    font-family:'IBM Plex Sans',system-ui,sans-serif;
-    font-size:16.5px;
-    line-height:1.62;
-  }
-  .page{max-width:var(--figw);margin:0 auto;padding:0 28px 120px}
-  .col{max-width:var(--maxw);margin:0 auto}
-
-  /* ---------- masthead ---------- */
-  header{padding:64px 0 8px;border-bottom:2px solid var(--ink)}
-  .kicker{font-family:'IBM Plex Mono',monospace;font-size:12px;letter-spacing:.14em;text-transform:uppercase;color:var(--teal);display:flex;gap:18px;flex-wrap:wrap}
-  .kicker span.dim{color:var(--muted)}
-  h1{font-family:'Spectral',serif;font-weight:600;font-size:clamp(30px,4.4vw,46px);line-height:1.14;margin:18px 0 10px;letter-spacing:-.01em}
-  h1 .lite{font-weight:300;font-style:italic}
-  .byline{font-family:'IBM Plex Mono',monospace;font-size:13px;color:var(--muted);margin-bottom:14px}
-  .status{font-family:'IBM Plex Mono',monospace;font-size:12.5px;color:var(--ink-soft);display:flex;gap:20px;flex-wrap:wrap;align-items:center;margin-bottom:26px}
-  .status .dot{display:inline-block;width:9px;height:9px;border-radius:50%;margin-right:7px;vertical-align:0}
-  .status .d-done{background:var(--teal)}
-  .status .d-stop{background:var(--stop)}
-  .abstract{
-    border-top:1px solid var(--line);
-    padding:22px 0 30px;
-    font-family:'Spectral',serif;font-size:18px;line-height:1.68;color:var(--ink-soft);
-  }
-  .abstract b{color:var(--ink);font-weight:600}
-
-  /* ---------- sections ---------- */
-  section{margin-top:64px}
-  .snum{
-    font-family:'IBM Plex Mono',monospace;font-size:12px;letter-spacing:.12em;
-    color:var(--teal);text-transform:uppercase;display:flex;align-items:center;gap:12px;
-  }
-  .snum::after{content:"";flex:1;height:1px;background:var(--line)}
-  h2{font-family:'Spectral',serif;font-weight:600;font-size:28px;margin:10px 0 18px;letter-spacing:-.01em}
-  h3{font-family:'Spectral',serif;font-weight:600;font-size:20px;margin:26px 0 8px}
-  p{margin:0 0 16px;max-width:var(--maxw)}
-  p b{font-weight:600}
-  em{font-family:'Spectral',serif}
-  code{font-family:'IBM Plex Mono',monospace;font-size:.86em;background:#E9EDEA;padding:1px 5px;border-radius:3px}
-  .math{font-family:'Spectral',serif;font-style:italic}
-  a{color:var(--teal);text-decoration:none;border-bottom:1px solid var(--teal-soft)}
-  a:hover{border-bottom-color:var(--teal)}
-
-  /* hypothesis / answer card */
-  .hypo{
-    border:1.5px solid var(--ink);
-    background:#fff;
-    padding:22px 26px 8px;margin:26px 0;
-    position:relative;
-  }
-  .hypo.decisive{border-color:var(--teal)}
-  .hypo.falsified{border-color:var(--stop)}
-  .hypo::before{
-    content:attr(data-tag);
-    position:absolute;top:-11px;left:18px;background:var(--ink);color:var(--paper);
-    font-family:'IBM Plex Mono',monospace;font-size:11px;letter-spacing:.14em;text-transform:uppercase;
-    padding:3px 10px;
-  }
-  .hypo.decisive::before{background:var(--teal)}
-  .hypo.falsified::before{background:var(--stop)}
-  .hypo p{font-family:'Spectral',serif;font-size:17.5px}
-  .hypo .verdict{font-family:'IBM Plex Mono',monospace;font-size:12.5px;letter-spacing:.04em;color:var(--teal);text-transform:uppercase;margin-bottom:8px}
-  .hypo.falsified .verdict{color:var(--stop)}
-  .hypo .falsify{font-family:'IBM Plex Sans',sans-serif;font-size:14px;color:var(--muted);border-top:1px dashed var(--line);padding-top:10px;margin-top:4px}
-  .hypo .falsify b{color:var(--teal)}
-  .hypo .falsify code{font-size:.82em}
-
-  /* figures */
-  figure{margin:34px auto;max-width:var(--figw)}
-  .figframe{background:#fff;border:1px solid var(--line);padding:26px 22px 14px;overflow-x:auto}
-  figcaption{font-size:13.5px;color:var(--muted);margin-top:10px;max-width:var(--maxw)}
-  figcaption b{color:var(--ink-soft);font-family:'IBM Plex Mono',monospace;font-size:12px;letter-spacing:.06em;text-transform:uppercase;margin-right:6px}
-  svg text{font-family:'IBM Plex Mono',monospace}
-  svg .lbl{font-size:11.5px;fill:var(--ink-soft)}
-  svg .lbl-s{font-size:10px;fill:var(--muted)}
-  svg .lbl-b{font-size:12.5px;fill:var(--ink);font-weight:500}
-
-  /* tables */
-  .scrollx{overflow-x:auto;max-width:100%;margin:22px 0}
-  table{border-collapse:collapse;width:100%;max-width:var(--figw);margin:0;background:#fff;border:1px solid var(--line);font-size:14.5px}
-  th{font-family:'IBM Plex Mono',monospace;font-size:11.5px;letter-spacing:.08em;text-transform:uppercase;text-align:left;color:var(--muted);border-bottom:1.5px solid var(--ink);padding:10px 14px}
-  td{padding:10px 14px;border-bottom:1px solid var(--line);vertical-align:top}
-  tr:last-child td{border-bottom:none}
-  td.gate{color:var(--stop);font-weight:500}
-  td.good{color:var(--teal);font-weight:500}
-  td.mono{font-family:'IBM Plex Mono',monospace;font-size:13px;white-space:nowrap}
-  td.num{font-family:'IBM Plex Mono',monospace;font-size:13px;text-align:right;white-space:nowrap}
-  tr.total td{border-top:1.5px solid var(--ink);font-weight:600;color:var(--ink)}
-
-  ul,ol{margin:0 0 16px 22px;max-width:var(--maxw)}
-  li{margin-bottom:8px}
-
-  .legend{display:flex;gap:22px;flex-wrap:wrap;font-family:'IBM Plex Mono',monospace;font-size:12px;color:var(--ink-soft);margin:6px 0 0 2px}
-  .legend i{display:inline-block;width:12px;height:12px;margin-right:6px;vertical-align:-1px;border-radius:2px}
-
-  .callout{
-    border-left:3px solid var(--teal);background:var(--teal-soft);
-    padding:14px 18px;margin:18px 0;font-size:14.5px;max-width:var(--maxw)
-  }
-  .callout b{font-family:'IBM Plex Mono',monospace;font-size:11.5px;letter-spacing:.1em;text-transform:uppercase;color:var(--teal);display:block;margin-bottom:4px}
-  .callout ul{margin:8px 0 2px 20px}
-  .callout li{margin-bottom:6px}
-
-  .stoploss{
-    border-left:3px solid var(--stop);background:var(--stop-soft);
-    padding:12px 16px;margin:18px 0;font-size:14.5px;max-width:var(--maxw)
-  }
-  .stoploss b{font-family:'IBM Plex Mono',monospace;font-size:11.5px;letter-spacing:.1em;text-transform:uppercase;color:var(--stop);display:block;margin-bottom:4px}
-
-  .dev{border-left:3px solid var(--amber);background:var(--amber-soft);padding:6px 18px 6px;margin:18px 0;max-width:var(--maxw)}
-  .dev li{font-size:14.5px;margin:12px 0}
-  .dev li b{color:var(--ink)}
-  .dev li .why{color:var(--ink-soft)}
-
-  footer{margin-top:90px;border-top:2px solid var(--ink);padding-top:18px;font-family:'IBM Plex Mono',monospace;font-size:12px;color:var(--muted);display:flex;justify-content:space-between;flex-wrap:wrap;gap:10px}
-
-  @media (max-width:700px){
-    body{font-size:15.5px}
-    header{padding-top:40px}
-    .figframe{padding:14px 8px 8px}
-  }
-</style>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="author" content="Nityanand Mathur">
+<meta name="description" content="The original paged-KV admission study and training-free quality frontier.">
+<meta name="color-scheme" content="light"><title>P3 · Serving experiments · GistKV</title>
+<link rel="icon" href="assets/favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="assets/docs.css">
+<script defer src="assets/docs.js">
+</script>
 </head>
-<body>
-<div class="page">
+<body class="archive"><a class="skip" href="#main">Skip to content</a>
+<header class="site-header">
+<div class="header-inner">
+<div class="site-identity"><a class="brand" href="index.html" aria-label="GistKV home">Gist<span>KV</span></a><span class="site-author">Nityanand Mathur</span></div>
+<nav class="primary-nav" aria-label="Main navigation"><a href="index.html">Guide</a><a href="algorithms.html">Methods</a><a href="results.html">Results</a>
+</nav>
+<div class="header-actions"><button class="print-button" data-print hidden><svg viewBox="0 0 20 20" fill="none" aria-hidden="true"><path d="M5 7V2h10v5M5 14H2V7h16v7h-3M5 11h10v7H5z" stroke="currentColor" stroke-width="1.4"/><path d="M14 9h2" stroke="currentColor"/></svg>Print this page</button>
+</div>
+</div>
+</header>
+<div class="layout">
+<aside class="toc" aria-label="Table of contents">
+<p class="toc-label">In this report</p>
+<ol>
+<li><a href="#setup">Bounded KV, dropped into a real paged-KV server</a>
+</li>
+<li><a href="#concurrency">Same pool, 478 streams instead of 260 — and it grows with length</a>
+</li>
+<li><a href="#tradeoff">The quality/concurrency frontier — a smooth trade, not a free win</a>
+</li>
+<li><a href="#engineering">Two results that cut against the obvious move</a>
+</li>
+<li><a href="#paper">A serving recipe — and the gist that makes the aggressive window quality-safe</a>
+</li>
+</ol>
+<div class="toc-extra"><a href="print.html">Complete reading edition</a><a href="index.html#refs">Sources &amp; appendices</a><small>Research snapshot<br>16 July 2026 · a15afc4</small>
+</div>
+</aside>
+<main id="main">
+<details class="mobile-contents">
+<summary>On this page</summary>
+<ol>
+<li><a href="#setup">Bounded KV, dropped into a real paged-KV server</a>
+</li>
+<li><a href="#concurrency">Same pool, 478 streams instead of 260 — and it grows with length</a>
+</li>
+<li><a href="#tradeoff">The quality/concurrency frontier — a smooth trade, not a free win</a>
+</li>
+<li><a href="#engineering">Two results that cut against the obvious move</a>
+</li>
+<li><a href="#paper">A serving recipe — and the gist that makes the aggressive window quality-safe</a>
+</li>
+</ol>
+</details>
+<aside class="note caution"><strong>Historical phase report.</strong> The original paged-KV admission study and training-free quality frontier. The original experimental narrative is retained below. For the consolidated interpretation, newer VoxCPM2 measurements, and the distinction between cache-capacity projections and measured serving, use the <a href="results.html">results chapter</a>. Claims such as an absolute quality ceiling or universal architectural necessity are hypotheses suggested by these experiments, not proven bounds.</aside>
 
 <header>
   <div class="kicker">
@@ -161,7 +63,7 @@
     <span class="dim">VoxCPM-0.5B</span>
     <span class="dim">nanovllm-voxcpm</span>
   </div>
-  <h1>How many long-form streams fit on one B200? <span class="lite">1.7–2.8× more</span> once the KV cache stops growing</h1>
+  <h1>P3 · Serving experiments</h1>
   <div class="byline">Nityanand — P3 serving in the real nanovllm-voxcpm stack: bounded KV as a concurrency multiplier</div>
   <div class="status">
     <span><span class="dot d-done"></span>P0 · complete</span>
@@ -207,12 +109,41 @@
   </div>
 
   <div class="scrollx">
-  <table>
-    <tr><th style="width:34%">Arm (5-min streams, N=400)</th><th>Concurrent streams</th><th>Pool used</th><th>Bound by</th></tr>
-    <tr><td><b>full attention</b></td><td class="num">260</td><td class="mono">2864 / 2874 (FULL)</td><td class="gate">KV memory</td></tr>
-    <tr><td><b>sink + window W1536</b></td><td class="num good">478</td><td class="mono">2872 / 2874 (FULL)</td><td class="gate">KV memory</td></tr>
-    <tr class="total"><td>Admission multiple</td><td class="num">1.84×</td><td class="mono">same 2874-block pool</td><td></td></tr>
-  </table>
+  <div class="table-wrap">
+<table>
+    <thead>
+<tr>
+<th scope="col" style="width:34%">Arm (5-min streams, N=400)</th>
+<th scope="col">Concurrent streams</th>
+<th scope="col">Pool used</th>
+<th scope="col">Bound by</th>
+</tr>
+</thead>
+<tbody>
+    <tr>
+<td><b>full attention</b>
+</td>
+<td class="num">260</td>
+<td class="mono">2864 / 2874 (FULL)</td>
+<td class="gate">KV memory</td>
+</tr>
+    <tr>
+<td><b>sink + window W1536</b>
+</td>
+<td class="num good">478</td>
+<td class="mono">2872 / 2874 (FULL)</td>
+<td class="gate">KV memory</td>
+</tr>
+    <tr class="total">
+<td>Admission multiple</td>
+<td class="num">1.84×</td>
+<td class="mono">same 2874-block pool</td>
+<td>
+</td>
+</tr>
+  </tbody>
+</table>
+</div>
   </div>
 
   <figure>
@@ -256,11 +187,36 @@
   </div>
 
   <div class="scrollx">
-  <table>
-    <tr><th style="width:26%">Session</th><th>full blocks</th><th>windowed blocks (W1536)</th><th>peak-block multiple</th></tr>
-    <tr><td><b>5 min</b></td><td class="num gate">17</td><td class="num good">11 &nbsp;<span style="color:var(--muted)">(sink 5 + W 6)</span></td><td class="num">1.55×</td></tr>
-    <tr><td><b>12 min</b></td><td class="num gate">45</td><td class="num good">16 &nbsp;<span style="color:var(--muted)">(sink 10 + W 6)</span></td><td class="num">2.8×</td></tr>
-  </table>
+  <div class="table-wrap">
+<table>
+    <thead>
+<tr>
+<th scope="col" style="width:26%">Session</th>
+<th scope="col">full blocks</th>
+<th scope="col">windowed blocks (W1536)</th>
+<th scope="col">peak-block multiple</th>
+</tr>
+</thead>
+<tbody>
+    <tr>
+<td><b>5 min</b>
+</td>
+<td class="num gate">17</td>
+<td class="num good">11 &nbsp;<span style="color:var(--muted)">(sink 5 + W 6)</span>
+</td>
+<td class="num">1.55×</td>
+</tr>
+    <tr>
+<td><b>12 min</b>
+</td>
+<td class="num gate">45</td>
+<td class="num good">16 &nbsp;<span style="color:var(--muted)">(sink 10 + W 6)</span>
+</td>
+<td class="num">2.8×</td>
+</tr>
+  </tbody>
+</table>
+</div>
   </div>
 
   <figure>
@@ -324,15 +280,63 @@
   </div>
 
   <div class="scrollx">
-  <table>
-    <tr><th style="width:24%">Window <span class="math">W</span></th><th>blocks</th><th>concurrency vs full</th><th>WER median (n=6)</th></tr>
-    <tr><td><b>W256</b> (= W64 = W128)</td><td class="num">6</td><td class="num">2.8×</td><td class="num gate">0.82 — broken</td></tr>
-    <tr><td><b>W512</b></td><td class="num">7</td><td class="num">2.4×</td><td class="num">0.71</td></tr>
-    <tr><td><b>W768</b></td><td class="num">8</td><td class="num">2.1×</td><td class="num">0.65</td></tr>
-    <tr><td><b>W1024</b> <span style="color:var(--teal);font-weight:500">(recommended)</span></td><td class="num">9</td><td class="num good">1.9×</td><td class="num good">0.51</td></tr>
-    <tr><td><b>W1536</b></td><td class="num">11</td><td class="num">1.5×</td><td class="num">0.57</td></tr>
-    <tr><td><b>full</b></td><td class="num">17</td><td class="num">1×</td><td class="num">0.33 <span style="color:var(--gate)">(bimodal: 1/6 → 1.21)</span></td></tr>
-  </table>
+  <div class="table-wrap">
+<table>
+    <thead>
+<tr>
+<th scope="col" style="width:24%">Window <span class="math">W</span>
+</th>
+<th scope="col">blocks</th>
+<th scope="col">concurrency vs full</th>
+<th scope="col">WER median (n=6)</th>
+</tr>
+</thead>
+<tbody>
+    <tr>
+<td><b>W256</b> (= W64 = W128)</td>
+<td class="num">6</td>
+<td class="num">2.8×</td>
+<td class="num gate">0.82 — broken</td>
+</tr>
+    <tr>
+<td><b>W512</b>
+</td>
+<td class="num">7</td>
+<td class="num">2.4×</td>
+<td class="num">0.71</td>
+</tr>
+    <tr>
+<td><b>W768</b>
+</td>
+<td class="num">8</td>
+<td class="num">2.1×</td>
+<td class="num">0.65</td>
+</tr>
+    <tr>
+<td><b>W1024</b> <span style="color:var(--teal);font-weight:500">(recommended)</span>
+</td>
+<td class="num">9</td>
+<td class="num good">1.9×</td>
+<td class="num good">0.51</td>
+</tr>
+    <tr>
+<td><b>W1536</b>
+</td>
+<td class="num">11</td>
+<td class="num">1.5×</td>
+<td class="num">0.57</td>
+</tr>
+    <tr>
+<td><b>full</b>
+</td>
+<td class="num">17</td>
+<td class="num">1×</td>
+<td class="num">0.33 <span style="color:var(--gate)">(bimodal: 1/6 → 1.21)</span>
+</td>
+</tr>
+  </tbody>
+</table>
+</div>
   </div>
 
   <div class="col">
@@ -354,16 +358,39 @@
   <h2>Two results that cut against the obvious move</h2>
   <div class="col">
   <h3>(a) The 7.8× diffusion compile is net-negative <em>inside</em> nanovllm</h3>
-  <p>On the <b>plain PyTorch</b> stack, compiling the decode head is the single biggest lever: <code>torch.compile(mode="max-autotune-no-cudagraphs", fullgraph=True)</code> on <code>feat_decoder</code>, its <code>estimator</code>, and <code>audio_vae</code> takes single-stream RTF from <b>0.830 → 0.106</b> — <b>7.82×</b>, and it is what first gets VoxCPM under a 0.3 SLA. The obvious move is to carry that compile into nanovllm. <b>It backfires.</b></p>
+  <p>On the <b>plain PyTorch</b> stack, compiling the decode head is the single biggest lever: <code>torch.compile(mode="max-autotune-no-cudagraphs", fullgraph=True)</code> on <code>feat_decoder</code>, its <code>estimator</code>, and <code>audio_vae</code> takes single-stream RTF from <b>0.830 → 0.106</b> — <b>7.82×</b>, and it is what first gets VoxCPM under a 0.3 SLA. The obvious move is to carry that compile into nanovllm. <b>It backfires.</b>
+</p>
   </div>
 
   <div class="scrollx">
-  <table>
-    <tr><th style="width:52%">Config (single stream, nanovllm-voxcpm, warm cache, n=3)</th><th>RTF</th><th style="width:16%">verdict</th></tr>
-    <tr><td><b>uncompiled + cudagraph</b> (nanovllm default)</td><td class="num good">0.096</td><td class="good">fastest</td></tr>
-    <tr><td><b>compiled diffusion + cudagraph</b> (<code>enforce_eager=False</code>, warm cache)</td><td class="num gate">0.203</td><td class="gate">2× slower</td></tr>
-    <tr><td><b>compiled diffusion + <code>enforce_eager</code></b> (cudagraphs off)</td><td class="num gate">0.490</td><td class="gate">slowest</td></tr>
-  </table>
+  <div class="table-wrap">
+<table>
+    <thead>
+<tr>
+<th scope="col" style="width:52%">Config (single stream, nanovllm-voxcpm, warm cache, n=3)</th>
+<th scope="col">RTF</th>
+<th scope="col" style="width:16%">verdict</th>
+</tr>
+</thead>
+<tbody>
+    <tr>
+<td><b>uncompiled + cudagraph</b> (nanovllm default)</td>
+<td class="num good">0.096</td>
+<td class="good">fastest</td>
+</tr>
+    <tr>
+<td><b>compiled diffusion + cudagraph</b> (<code>enforce_eager=False</code>, warm cache)</td>
+<td class="num gate">0.203</td>
+<td class="gate">2× slower</td>
+</tr>
+    <tr>
+<td><b>compiled diffusion + <code>enforce_eager</code></b> (cudagraphs off)</td>
+<td class="num gate">0.490</td>
+<td class="gate">slowest</td>
+</tr>
+  </tbody>
+</table>
+</div>
   </div>
 
   <div class="col">
@@ -375,9 +402,12 @@
   <h3>(b) On a big B200, the pool rarely binds for short sessions</h3>
   <p>The §02 measurement used a <em>deliberately</em> memory-bound 2874-block pool to isolate the admission effect. On a full <b>183 GB B200</b>, per-stream full-attention KV is only ~61 MB at 5 min, so ~200 streams need ~12 GB — <b>compute binds first</b>, not memory (the plain-stack ceiling is ≈ 200 concurrent 10-s streams @ RTF ≤ 0.3 on ~4 GB). Bounded KV is not free concurrency on an oversized GPU for short sessions; it is the lever that matters exactly where memory <em>does</em> bind:</p>
   <ul class="dev">
-    <li><b>Long sessions.</b> <span class="why">Full-attention KV grows <span class="math">O(t)</span> (17→45 blocks, 5→12 min; 30-min audiobook ≈ 366 MB/stream, 60-min ≈ 732 MB), so the pool starts binding at high batch — precisely where the 2.8×-and-rising multiple pays off.</span></li>
-    <li><b>Memory-constrained GPUs.</b> <span class="why">On 24–48 GB consumer/edge cards the same pool gates concurrency at far lower stream counts, so the 1.7–2.8× becomes the <em>operative</em> limit (you can't just add HBM). Note: this does <b>not</b> extend the win to <em>truly short</em> sessions — eviction fires only when <code>gen &gt; sink + window</code>, a length threshold; truly-short sessions never evict and are compute-bound. To be confirmed on RunPod.</span></li>
-    <li><b>Paged-KV efficiency.</b> <span class="why">Bounded, uniform per-stream footprints reduce fragmentation in continuous batching exactly when load is highest.</span></li>
+    <li><b>Long sessions.</b> <span class="why">Full-attention KV grows <span class="math">O(t)</span> (17→45 blocks, 5→12 min; 30-min audiobook ≈ 366 MB/stream, 60-min ≈ 732 MB), so the pool starts binding at high batch — precisely where the 2.8×-and-rising multiple pays off.</span>
+</li>
+    <li><b>Memory-constrained GPUs.</b> <span class="why">On 24–48 GB consumer/edge cards the same pool gates concurrency at far lower stream counts, so the 1.7–2.8× becomes the <em>operative</em> limit (you can't just add HBM). Note: this does <b>not</b> extend the win to <em>truly short</em> sessions — eviction fires only when <code>gen &gt; sink + window</code>, a length threshold; truly-short sessions never evict and are compute-bound. To be confirmed on RunPod.</span>
+</li>
+    <li><b>Paged-KV efficiency.</b> <span class="why">Bounded, uniform per-stream footprints reduce fragmentation in continuous batching exactly when load is highest.</span>
+</li>
   </ul>
   </div>
 </section>
@@ -400,15 +430,17 @@
 
   <p>The honest framing is the strong one: GistKV does not claim a latency win it doesn't have, does not claim to <em>fix</em> long-form drift (P1 falsified that the cache causes it), and does not claim the quality is free. It claims exactly what it delivers: pure windowing gives a memory-admission multiplier that lets one GPU serve <b>1.7–2.8× more concurrent long-form sessions</b> with a bounded worst case, and the <b>P2 gist</b> — the mechanism contribution — makes the aggressive window quality-safe (0.57 @ 2.8×, +3% memory), Pareto-dominating pure windowing on <em>both</em> concurrency and quality. That is efficiency/systems in shape (ICASSP / NeurIPS-WS), with the quality frontier as the headline honesty.</p>
 
-  <p>Read the ladder end to end: the <a href="p0_audit.html">P0 architecture audit</a> that localized the surgery to the two backbone KV caches, the <a href="p1_results.html">P1 sink+window study</a> that established quality-safety, the <a href="p2_gist.html">P2 gist</a> that rehabilitates the aggressive window and Pareto-dominates pure windowing, and the <a href="index.html">original proposal</a> for the full hypothesis ladder.</p>
+  <p>Read the ladder end to end: the <a href="p0_audit.html">P0 architecture audit</a> that localized the surgery to the two backbone KV caches, the <a href="p1_results.html">P1 sink+window study</a> that established quality-safety, the <a href="p2_gist.html">P2 gist</a> that rehabilitates the aggressive window and Pareto-dominates pure windowing, and the <a href="proposal.html">original proposal</a> for the full hypothesis ladder.</p>
   </div>
 </section>
 
-<footer>
-  <span>GistKV · Phase 3 serving · generated 2026-07-11</span>
-  <span>source: results/serving_findings.md · concurrency_analysis.md · <a href="p2_gist.html">P2 the gist →</a> · <a href="index.html">proposal ↩</a> · <a href="p0_audit.html">P0 audit ↩</a> · <a href="p1_results.html">P1 results ↩</a></span>
-</footer>
 
+
+</main>
 </div>
+<footer class="site-footer"><span>GistKV · Research documentation<br>Evidence from repository revision a15afc4</span>
+<nav aria-label="Footer navigation"><a href="print.html">Print the complete guide</a><a href="https://github.com/nityanandmathur/gistKV">Repository</a><a href="#main">Back to top</a>
+</nav>
+</footer>
 </body>
 </html>

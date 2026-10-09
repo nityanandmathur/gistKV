@@ -1,169 +1,65 @@
-<!DOCTYPE html>
+<!doctype html>
 <html lang="en">
 <head>
-<meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>GistKV — Phase 1: Sink + Window Results (H2: no added runaway drift)</title>
-<link rel="preconnect" href="https://fonts.googleapis.com">
-<link href="https://fonts.googleapis.com/css2?family=Spectral:ital,wght@0,300;0,400;0,500;0,600;0,700;1,400&family=IBM+Plex+Sans:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500&display=swap" rel="stylesheet">
-<style>
-  :root{
-    --paper:#F4F6F3;
-    --ink:#1A2422;
-    --ink-soft:#3D4A46;
-    --muted:#6B7A76;
-    --line:#D5DCD8;
-    --teal:#0E7C7B;
-    --teal-soft:#E0EEED;
-    --amber:#C77D2E;
-    --amber-soft:#F5E8D6;
-    --sink:#4A5899;
-    --sink-soft:#E2E5F2;
-    --stop:#A63D40;
-    --stop-soft:#F2DEDE;
-    --maxw:740px;
-    --figw:960px;
-  }
-  *{box-sizing:border-box;margin:0;padding:0}
-  html{scroll-behavior:smooth}
-  @media (prefers-reduced-motion: reduce){html{scroll-behavior:auto}}
-  body{
-    background:var(--paper);
-    color:var(--ink);
-    font-family:'IBM Plex Sans',system-ui,sans-serif;
-    font-size:16.5px;
-    line-height:1.62;
-  }
-  .page{max-width:var(--figw);margin:0 auto;padding:0 28px 120px}
-  .col{max-width:var(--maxw);margin:0 auto}
-
-  /* ---------- masthead ---------- */
-  header{padding:64px 0 8px;border-bottom:2px solid var(--ink)}
-  .kicker{font-family:'IBM Plex Mono',monospace;font-size:12px;letter-spacing:.14em;text-transform:uppercase;color:var(--teal);display:flex;gap:18px;flex-wrap:wrap}
-  .kicker span.dim{color:var(--muted)}
-  h1{font-family:'Spectral',serif;font-weight:600;font-size:clamp(30px,4.4vw,46px);line-height:1.14;margin:18px 0 10px;letter-spacing:-.01em}
-  h1 .lite{font-weight:300;font-style:italic}
-  .byline{font-family:'IBM Plex Mono',monospace;font-size:13px;color:var(--muted);margin-bottom:14px}
-  .status{font-family:'IBM Plex Mono',monospace;font-size:12.5px;color:var(--ink-soft);display:flex;gap:20px;flex-wrap:wrap;align-items:center;margin-bottom:26px}
-  .status .dot{display:inline-block;width:9px;height:9px;border-radius:50%;margin-right:7px;vertical-align:0}
-  .status .d-done{background:var(--teal)}
-  .status .d-stop{background:var(--stop)}
-  .abstract{
-    border-top:1px solid var(--line);
-    padding:22px 0 30px;
-    font-family:'Spectral',serif;font-size:18px;line-height:1.68;color:var(--ink-soft);
-  }
-  .abstract b{color:var(--ink);font-weight:600}
-
-  /* ---------- sections ---------- */
-  section{margin-top:64px}
-  .snum{
-    font-family:'IBM Plex Mono',monospace;font-size:12px;letter-spacing:.12em;
-    color:var(--teal);text-transform:uppercase;display:flex;align-items:center;gap:12px;
-  }
-  .snum::after{content:"";flex:1;height:1px;background:var(--line)}
-  h2{font-family:'Spectral',serif;font-weight:600;font-size:28px;margin:10px 0 18px;letter-spacing:-.01em}
-  h3{font-family:'Spectral',serif;font-weight:600;font-size:20px;margin:26px 0 8px}
-  p{margin:0 0 16px;max-width:var(--maxw)}
-  p b{font-weight:600}
-  em{font-family:'Spectral',serif}
-  code{font-family:'IBM Plex Mono',monospace;font-size:.86em;background:#E9EDEA;padding:1px 5px;border-radius:3px}
-  .math{font-family:'Spectral',serif;font-style:italic}
-  a{color:var(--teal);text-decoration:none;border-bottom:1px solid var(--teal-soft)}
-  a:hover{border-bottom-color:var(--teal)}
-
-  /* hypothesis / answer card */
-  .hypo{
-    border:1.5px solid var(--ink);
-    background:#fff;
-    padding:22px 26px 8px;margin:26px 0;
-    position:relative;
-  }
-  .hypo.decisive{border-color:var(--teal)}
-  .hypo.falsified{border-color:var(--stop)}
-  .hypo::before{
-    content:attr(data-tag);
-    position:absolute;top:-11px;left:18px;background:var(--ink);color:var(--paper);
-    font-family:'IBM Plex Mono',monospace;font-size:11px;letter-spacing:.14em;text-transform:uppercase;
-    padding:3px 10px;
-  }
-  .hypo.decisive::before{background:var(--teal)}
-  .hypo.falsified::before{background:var(--stop)}
-  .hypo p{font-family:'Spectral',serif;font-size:17.5px}
-  .hypo .verdict{font-family:'IBM Plex Mono',monospace;font-size:12.5px;letter-spacing:.04em;color:var(--teal);text-transform:uppercase;margin-bottom:8px}
-  .hypo.falsified .verdict{color:var(--stop)}
-  .hypo .falsify{font-family:'IBM Plex Sans',sans-serif;font-size:14px;color:var(--muted);border-top:1px dashed var(--line);padding-top:10px;margin-top:4px}
-  .hypo .falsify b{color:var(--stop)}
-  .hypo .falsify code{font-size:.82em}
-
-  /* figures */
-  figure{margin:34px auto;max-width:var(--figw)}
-  .figframe{background:#fff;border:1px solid var(--line);padding:26px 22px 14px;overflow-x:auto}
-  .figframe img{display:block;width:100%;max-width:100%;height:auto}
-  figcaption{font-size:13.5px;color:var(--muted);margin-top:10px;max-width:var(--maxw)}
-  figcaption b{color:var(--ink-soft);font-family:'IBM Plex Mono',monospace;font-size:12px;letter-spacing:.06em;text-transform:uppercase;margin-right:6px}
-  svg text{font-family:'IBM Plex Mono',monospace}
-  svg .lbl{font-size:11.5px;fill:var(--ink-soft)}
-  svg .lbl-s{font-size:10px;fill:var(--muted)}
-  svg .lbl-b{font-size:12.5px;fill:var(--ink);font-weight:500}
-
-  /* tables */
-  .scrollx{overflow-x:auto;max-width:100%;margin:22px 0}
-  table{border-collapse:collapse;width:100%;max-width:var(--figw);margin:0;background:#fff;border:1px solid var(--line);font-size:14.5px}
-  th{font-family:'IBM Plex Mono',monospace;font-size:11.5px;letter-spacing:.08em;text-transform:uppercase;text-align:left;color:var(--muted);border-bottom:1.5px solid var(--ink);padding:10px 14px}
-  td{padding:10px 14px;border-bottom:1px solid var(--line);vertical-align:top}
-  tr:last-child td{border-bottom:none}
-  td.gate{color:var(--stop);font-weight:500}
-  td.good{color:var(--teal);font-weight:500}
-  td.mono{font-family:'IBM Plex Mono',monospace;font-size:13px;white-space:nowrap}
-  td.num{font-family:'IBM Plex Mono',monospace;font-size:13px;text-align:right;white-space:nowrap}
-  tr.total td{border-top:1.5px solid var(--ink);font-weight:600;color:var(--ink)}
-
-  ul,ol{margin:0 0 16px 22px;max-width:var(--maxw)}
-  li{margin-bottom:8px}
-
-  .callout{
-    border-left:3px solid var(--teal);background:var(--teal-soft);
-    padding:14px 18px;margin:18px 0;font-size:14.5px;max-width:var(--maxw)
-  }
-  .callout b{font-family:'IBM Plex Mono',monospace;font-size:11.5px;letter-spacing:.1em;text-transform:uppercase;color:var(--teal);display:block;margin-bottom:4px}
-  .callout ul{margin:8px 0 2px 20px}
-  .callout li{margin-bottom:6px}
-
-  .stoploss{
-    border-left:3px solid var(--stop);background:var(--stop-soft);
-    padding:12px 16px;margin:18px 0;font-size:14.5px;max-width:var(--maxw)
-  }
-  .stoploss b{font-family:'IBM Plex Mono',monospace;font-size:11.5px;letter-spacing:.1em;text-transform:uppercase;color:var(--stop);display:block;margin-bottom:4px}
-
-  /* transcript quote */
-  .transcript{
-    background:#fff;border:1px solid var(--line);border-left:3px solid var(--sink);
-    padding:14px 18px;margin:18px 0;max-width:var(--maxw);
-    font-family:'IBM Plex Mono',monospace;font-size:12.5px;line-height:1.55;color:var(--ink-soft);
-    overflow-x:auto;
-  }
-  .transcript .lab{color:var(--muted);letter-spacing:.06em;text-transform:uppercase;font-size:10.5px;display:block;margin-bottom:3px}
-  .transcript .spiral{color:var(--stop)}
-  .transcript .row{margin-bottom:10px}
-  .transcript .row:last-child{margin-bottom:0}
-
-  .dev{border-left:3px solid var(--amber);background:var(--amber-soft);padding:6px 18px 6px;margin:18px 0;max-width:var(--maxw)}
-  .dev li{font-size:14.5px;margin:12px 0}
-  .dev li b{color:var(--ink)}
-  .dev li .why{color:var(--ink-soft)}
-
-  footer{margin-top:90px;border-top:2px solid var(--ink);padding-top:18px;font-family:'IBM Plex Mono',monospace;font-size:12px;color:var(--muted);display:flex;justify-content:space-between;flex-wrap:wrap;gap:10px}
-
-  @media (max-width:700px){
-    body{font-size:15.5px}
-    header{padding-top:40px}
-    .figframe{padding:14px 8px 8px}
-  }
-</style>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="author" content="Nityanand Mathur">
+<meta name="description" content="The original short-form, position-policy, and long-form drift experiments.">
+<meta name="color-scheme" content="light"><title>P1 · Windowing study · GistKV</title>
+<link rel="icon" href="assets/favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="assets/docs.css">
+<script defer src="assets/docs.js">
+</script>
 </head>
-<body>
-<div class="page">
+<body class="archive"><a class="skip" href="#main">Skip to content</a>
+<header class="site-header">
+<div class="header-inner">
+<div class="site-identity"><a class="brand" href="index.html" aria-label="GistKV home">Gist<span>KV</span></a><span class="site-author">Nityanand Mathur</span></div>
+<nav class="primary-nav" aria-label="Main navigation"><a href="index.html">Guide</a><a href="algorithms.html">Methods</a><a href="results.html">Results</a>
+</nav>
+<div class="header-actions"><button class="print-button" data-print hidden><svg viewBox="0 0 20 20" fill="none" aria-hidden="true"><path d="M5 7V2h10v5M5 14H2V7h16v7h-3M5 11h10v7H5z" stroke="currentColor" stroke-width="1.4"/><path d="M14 9h2" stroke="currentColor"/></svg>Print this page</button>
+</div>
+</div>
+</header>
+<div class="layout">
+<aside class="toc" aria-label="Table of contents">
+<p class="toc-label">In this report</p>
+<ol>
+<li><a href="#method">A three-region cache, proven equal before it is trusted</a>
+</li>
+<li><a href="#serving">The win is memory, not latency</a>
+</li>
+<li><a href="#h1">Short-form is quality-neutral</a>
+</li>
+<li><a href="#position">Absolute positions strictly beat StreamingLLM compaction</a>
+</li>
+<li><a href="#h2">The headline: H2 is falsified — the drift is VoxCPM's, not the cache's</a>
+</li>
+<li><a href="#caveats">What could move these numbers</a>
+</li>
+</ol>
+<div class="toc-extra"><a href="print.html">Complete reading edition</a><a href="index.html#refs">Sources &amp; appendices</a><small>Research snapshot<br>16 July 2026 · a15afc4</small>
+</div>
+</aside>
+<main id="main">
+<details class="mobile-contents">
+<summary>On this page</summary>
+<ol>
+<li><a href="#method">A three-region cache, proven equal before it is trusted</a>
+</li>
+<li><a href="#serving">The win is memory, not latency</a>
+</li>
+<li><a href="#h1">Short-form is quality-neutral</a>
+</li>
+<li><a href="#position">Absolute positions strictly beat StreamingLLM compaction</a>
+</li>
+<li><a href="#h2">The headline: H2 is falsified — the drift is VoxCPM's, not the cache's</a>
+</li>
+<li><a href="#caveats">What could move these numbers</a>
+</li>
+</ol>
+</details>
+<aside class="note caution"><strong>Historical phase report.</strong> The original short-form, position-policy, and long-form drift experiments. The original experimental narrative is retained below. For the consolidated interpretation, newer VoxCPM2 measurements, and the distinction between cache-capacity projections and measured serving, use the <a href="results.html">results chapter</a>. Claims such as an absolute quality ceiling or universal architectural necessity are hypotheses suggested by these experiments, not proven bounds.</aside>
 
 <header>
   <div class="kicker">
@@ -171,7 +67,7 @@
     <span class="dim">VoxCPM-0.5B</span>
     <span class="dim">GistKV</span>
   </div>
-  <h1>How much memory does streaming TTS need beyond its prompt? <span class="lite">Almost none</span> — and the drift isn't the cache's fault</h1>
+  <h1>P1 · Windowing study</h1>
   <div class="byline">Nityanand — P1 sink+window pilot, the cheap training-free experiment that initially gated P2 but was later overridden; it de-risks the gist</div>
   <div class="status">
     <span><span class="dot d-done"></span>P0 · complete</span>
@@ -203,11 +99,31 @@
   <p>Before measuring anything, the manager is checked against the teacher: with <code>W ≥ len</code> the three-region cache reproduces full attention <b>exactly</b> — <b>max abs error 6.7e-6, cosine 1.0</b> (<code>tests/test_cache_equivalence.py</code>). Every quality delta below is therefore a real eviction effect, not an implementation artifact.</p>
 
   <div class="scrollx">
-  <table>
-    <tr><th style="width:22%">Position mode</th><th>Retained-key positions</th><th style="width:30%">Behavior</th></tr>
-    <tr><td><b>absolute</b> <span style="color:var(--teal);font-weight:500">(shipped)</span></td><td class="mono">keep true positions</td><td>preserves the text→audio RoPE phase; extends the good regime</td></tr>
-    <tr><td><b>compact</b></td><td class="mono">StreamingLLM re-index</td><td>compacts positions; long-form repetition death-spiral (§04)</td></tr>
-  </table>
+  <div class="table-wrap">
+<table>
+    <thead>
+<tr>
+<th scope="col" style="width:22%">Position mode</th>
+<th scope="col">Retained-key positions</th>
+<th scope="col" style="width:30%">Behavior</th>
+</tr>
+</thead>
+<tbody>
+    <tr>
+<td><b>absolute</b> <span style="color:var(--teal);font-weight:500">(shipped)</span>
+</td>
+<td class="mono">keep true positions</td>
+<td>preserves the text→audio RoPE phase; extends the good regime</td>
+</tr>
+    <tr>
+<td><b>compact</b>
+</td>
+<td class="mono">StreamingLLM re-index</td>
+<td>compacts positions; long-form repetition death-spiral (§04)</td>
+</tr>
+  </tbody>
+</table>
+</div>
   </div>
   <p><b>Default = absolute.</b> The task's pre-registered plan assumed StreamingLLM-style compaction; measurement (§04) shows compaction is strictly worse on long-form, so absolute-position windowing is the shipped P1 configuration.</p>
   </div>
@@ -222,13 +138,48 @@
   </div>
 
   <div class="scrollx">
-  <table>
-    <tr><th style="width:26%">Arm</th><th>Per-stream KV</th><th style="width:18%">Growth</th><th style="width:22%">Concurrency (measured)</th></tr>
-    <tr><td><b>full attention</b></td><td class="mono">0.192 MB/s → 61 MB @ 5 min</td><td class="gate">O(t)</td><td class="num">1.0×</td></tr>
-    <tr><td><b>sink + W256</b></td><td class="mono">flat ≈ 7 MB</td><td class="good">O(1)</td><td class="num">2.8×</td></tr>
-    <tr><td><b>sink + W512</b></td><td class="mono">flat ≈ 12 MB</td><td class="good">O(1)</td><td class="num">2.4×</td></tr>
-    <tr><td><b>sink + W1024</b></td><td class="mono">flat ≈ 19 MB</td><td class="good">O(1)</td><td class="num">1.9×</td></tr>
-  </table>
+  <div class="table-wrap">
+<table>
+    <thead>
+<tr>
+<th scope="col" style="width:26%">Arm</th>
+<th scope="col">Per-stream KV</th>
+<th scope="col" style="width:18%">Growth</th>
+<th scope="col" style="width:22%">Concurrency (measured)</th>
+</tr>
+</thead>
+<tbody>
+    <tr>
+<td><b>full attention</b>
+</td>
+<td class="mono">0.192 MB/s → 61 MB @ 5 min</td>
+<td class="gate">O(t)</td>
+<td class="num">1.0×</td>
+</tr>
+    <tr>
+<td><b>sink + W256</b>
+</td>
+<td class="mono">flat ≈ 7 MB</td>
+<td class="good">O(1)</td>
+<td class="num">2.8×</td>
+</tr>
+    <tr>
+<td><b>sink + W512</b>
+</td>
+<td class="mono">flat ≈ 12 MB</td>
+<td class="good">O(1)</td>
+<td class="num">2.4×</td>
+</tr>
+    <tr>
+<td><b>sink + W1024</b>
+</td>
+<td class="mono">flat ≈ 19 MB</td>
+<td class="good">O(1)</td>
+<td class="num">1.9×</td>
+</tr>
+  </tbody>
+</table>
+</div>
   </div>
 
   <figure>
@@ -262,12 +213,43 @@
   </div>
 
   <div class="scrollx">
-  <table>
-    <tr><th style="width:30%">Metric (10 s clips)</th><th>full</th><th>W256 / W512 / W1024</th><th style="width:16%">Δ (hybrid − full)</th><th style="width:18%">In band?</th></tr>
-    <tr><td><b>WER</b> (lower better)</td><td class="num">0.011</td><td class="num">0.011</td><td class="num">0.0 pp</td><td class="good">✅</td></tr>
-    <tr><td><b>spk-sim</b> (higher better)</td><td class="num">0.967</td><td class="num">0.961</td><td class="num">−0.006</td><td class="good">✅ bf16 floor</td></tr>
-    <tr><td><b>SIG-MOS</b></td><td class="num">4.796</td><td class="num">4.758</td><td class="num">−0.038</td><td class="good">✅</td></tr>
-  </table>
+  <div class="table-wrap">
+<table>
+    <thead>
+<tr>
+<th scope="col" style="width:30%">Metric (10 s clips)</th>
+<th scope="col">full</th>
+<th scope="col">W256 / W512 / W1024</th>
+<th scope="col" style="width:16%">Δ (hybrid − full)</th>
+<th scope="col" style="width:18%">In band?</th>
+</tr>
+</thead>
+<tbody>
+    <tr>
+<td><b>WER</b> (lower better)</td>
+<td class="num">0.011</td>
+<td class="num">0.011</td>
+<td class="num">0.0 pp</td>
+<td class="good">✅</td>
+</tr>
+    <tr>
+<td><b>spk-sim</b> (higher better)</td>
+<td class="num">0.967</td>
+<td class="num">0.961</td>
+<td class="num">−0.006</td>
+<td class="good">✅ bf16 floor</td>
+</tr>
+    <tr>
+<td><b>SIG-MOS</b>
+</td>
+<td class="num">4.796</td>
+<td class="num">4.758</td>
+<td class="num">−0.038</td>
+<td class="good">✅</td>
+</tr>
+  </tbody>
+</table>
+</div>
   </div>
 
   <figure>
@@ -287,11 +269,29 @@
   </div>
 
   <div class="scrollx">
-  <table>
-    <tr><th style="width:38%">Position mode @ W512, 5-min item</th><th style="width:18%">pooled WER</th><th>Tail failure mode</th></tr>
-    <tr><td><b>compact</b> (StreamingLLM re-index)</td><td class="num gate">1.45</td><td>repetition death-spiral (tight loop)</td></tr>
-    <tr><td><b>absolute</b> (retained keys keep true positions)</td><td class="num good">0.49</td><td>semantic drift — no tight loop</td></tr>
-  </table>
+  <div class="table-wrap">
+<table>
+    <thead>
+<tr>
+<th scope="col" style="width:38%">Position mode @ W512, 5-min item</th>
+<th scope="col" style="width:18%">pooled WER</th>
+<th scope="col">Tail failure mode</th>
+</tr>
+</thead>
+<tbody>
+    <tr>
+<td><b>compact</b> (StreamingLLM re-index)</td>
+<td class="num gate">1.45</td>
+<td>repetition death-spiral (tight loop)</td>
+</tr>
+    <tr>
+<td><b>absolute</b> (retained keys keep true positions)</td>
+<td class="num good">0.49</td>
+<td>semantic drift — no tight loop</td>
+</tr>
+  </tbody>
+</table>
+</div>
   </div>
 
   <div class="col">
@@ -328,11 +328,34 @@
   </div>
 
   <div class="scrollx">
-  <table>
-    <tr><th style="width:34%">Arm</th><th>n</th><th>Runaway rate (dur ≥ 415 s)</th><th>WER (mean ± std, max)</th></tr>
-    <tr><td><b>full attention</b></td><td class="num">8 (2 seeds)</td><td class="num gate">4/8 = 50%</td><td class="num">0.231 ± 0.176 (max 0.54)</td></tr>
-    <tr><td><b>sink+window W1536 (absolute)</b></td><td class="num">12 (3 seeds)</td><td class="num good">4/12 = 33%</td><td class="num">0.183 ± 0.133 (max 0.51)</td></tr>
-  </table>
+  <div class="table-wrap">
+<table>
+    <thead>
+<tr>
+<th scope="col" style="width:34%">Arm</th>
+<th scope="col">n</th>
+<th scope="col">Runaway rate (dur ≥ 415 s)</th>
+<th scope="col">WER (mean ± std, max)</th>
+</tr>
+</thead>
+<tbody>
+    <tr>
+<td><b>full attention</b>
+</td>
+<td class="num">8 (2 seeds)</td>
+<td class="num gate">4/8 = 50%</td>
+<td class="num">0.231 ± 0.176 (max 0.54)</td>
+</tr>
+    <tr>
+<td><b>sink+window W1536 (absolute)</b>
+</td>
+<td class="num">12 (3 seeds)</td>
+<td class="num good">4/12 = 33%</td>
+<td class="num">0.183 ± 0.133 (max 0.51)</td>
+</tr>
+  </tbody>
+</table>
+</div>
   </div>
 
   <div class="col">
@@ -359,19 +382,25 @@
   <div class="col">
   <p>The direction is clear (the bounded cache never runs away and lowers long-form variance), but the claim is bounded by its pilot scale. Surfaced, not buried:</p>
   <ul class="dev">
-    <li><b>Small n, wide CIs.</b> <span class="why">8 / 12 samples over 4 items and 1 speaker. The ordering is consistent but the runaway <em>rates</em> (50% vs 33%) have wide confidence intervals — this is a pilot, not a powered study.</span></li>
-    <li><b><code>retry_badcase</code> was off for measurement.</b> <span class="why">VoxCPM's production default <em>detects and retries</em> over-long generations, so most runaways are a serving-mitigable symptom, not a silent quality loss. Measured raw to see the underlying instability.</span></li>
-    <li><b>Content- and length-specific.</b> <span class="why">Hard 6-min literary prose sits at the edge of VoxCPM's reliable range; instability may be milder on easier or shorter material.</span></li>
-    <li><b>Long-form is non-deterministic.</b> <span class="why">Same arm/seed/code yields different durations (336 s vs 416 s) via CUDA-kernel non-determinism through a chaotic AR loop — which is <em>why</em> results are reported as distributions over repeated seeds, not single reproducible numbers.</span></li>
+    <li><b>Small n, wide CIs.</b> <span class="why">8 / 12 samples over 4 items and 1 speaker. The ordering is consistent but the runaway <em>rates</em> (50% vs 33%) have wide confidence intervals — this is a pilot, not a powered study.</span>
+</li>
+    <li><b><code>retry_badcase</code> was off for measurement.</b> <span class="why">VoxCPM's production default <em>detects and retries</em> over-long generations, so most runaways are a serving-mitigable symptom, not a silent quality loss. Measured raw to see the underlying instability.</span>
+</li>
+    <li><b>Content- and length-specific.</b> <span class="why">Hard 6-min literary prose sits at the edge of VoxCPM's reliable range; instability may be milder on easier or shorter material.</span>
+</li>
+    <li><b>Long-form is non-deterministic.</b> <span class="why">Same arm/seed/code yields different durations (336 s vs 416 s) via CUDA-kernel non-determinism through a chaotic AR loop — which is <em>why</em> results are reported as distributions over repeated seeds, not single reproducible numbers.</span>
+</li>
   </ul>
   </div>
 </section>
 
-<footer>
-  <span>GistKV · Phase 1 results · generated 2026-07-11</span>
-  <span>source: results/p1_findings.md · DEVIATIONS.md · p1_pilot/ · <a href="index.html">proposal ↩</a> · <a href="p0_audit.html">P0 audit ↩</a></span>
-</footer>
 
+
+</main>
 </div>
+<footer class="site-footer"><span>GistKV · Research documentation<br>Evidence from repository revision a15afc4</span>
+<nav aria-label="Footer navigation"><a href="print.html">Print the complete guide</a><a href="https://github.com/nityanandmathur/gistKV">Repository</a><a href="#main">Back to top</a>
+</nav>
+</footer>
 </body>
 </html>

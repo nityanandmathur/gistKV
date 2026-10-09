@@ -1,0 +1,572 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="author" content="Nityanand Mathur">
+<meta name="description" content="The initial hypotheses, targets, and decision tree. This is a historical proposal, not the current results summary.">
+<meta name="color-scheme" content="light"><title>Original research proposal · GistKV</title>
+<link rel="icon" href="assets/favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="assets/docs.css">
+<script defer src="assets/docs.js">
+</script>
+</head>
+<body class="archive"><a class="skip" href="#main">Skip to content</a>
+<header class="site-header">
+<div class="header-inner">
+<div class="site-identity"><a class="brand" href="index.html" aria-label="GistKV home">Gist<span>KV</span></a><span class="site-author">Nityanand Mathur</span></div>
+<nav class="primary-nav" aria-label="Main navigation"><a href="index.html">Guide</a><a href="algorithms.html">Methods</a><a href="results.html">Results</a>
+</nav>
+<div class="header-actions"><button class="print-button" data-print hidden><svg viewBox="0 0 20 20" fill="none" aria-hidden="true"><path d="M5 7V2h10v5M5 14H2V7h16v7h-3M5 11h10v7H5z" stroke="currentColor" stroke-width="1.4"/><path d="M14 9h2" stroke="currentColor"/></svg>Print this page</button>
+</div>
+</div>
+</header>
+<div class="layout">
+<aside class="toc" aria-label="Table of contents">
+<p class="toc-label">In this report</p>
+<ol>
+<li><a href="#progress">Where the project stands</a>
+</li>
+<li><a href="#need">Why the KV cache is the concurrency ceiling</a>
+</li>
+<li><a href="#hypotheses">Three falsifiable claims, ordered by cost</a>
+</li>
+<li><a href="#mechanism">Why the gist must be query-readable</a>
+</li>
+<li><a href="#goals">What "done" means</a>
+</li>
+<li><a href="#plan">Phases, gates, and stop-losses</a>
+</li>
+<li><a href="#expected">The shape of the win</a>
+</li>
+<li><a href="#risks">Where this breaks, and the pre-committed response</a>
+</li>
+<li><a href="#refs">Closest prior work</a>
+</li>
+</ol>
+<div class="toc-extra"><a href="print.html">Complete reading edition</a><a href="index.html#refs">Sources &amp; appendices</a><small>Research snapshot<br>16 July 2026 · a15afc4</small>
+</div>
+</aside>
+<main id="main">
+<details class="mobile-contents">
+<summary>On this page</summary>
+<ol>
+<li><a href="#progress">Where the project stands</a>
+</li>
+<li><a href="#need">Why the KV cache is the concurrency ceiling</a>
+</li>
+<li><a href="#hypotheses">Three falsifiable claims, ordered by cost</a>
+</li>
+<li><a href="#mechanism">Why the gist must be query-readable</a>
+</li>
+<li><a href="#goals">What "done" means</a>
+</li>
+<li><a href="#plan">Phases, gates, and stop-losses</a>
+</li>
+<li><a href="#expected">The shape of the win</a>
+</li>
+<li><a href="#risks">Where this breaks, and the pre-committed response</a>
+</li>
+<li><a href="#refs">Closest prior work</a>
+</li>
+</ol>
+</details>
+<aside class="note caution"><strong>Historical phase report.</strong> The initial hypotheses, targets, and decision tree. This is a historical proposal, not the current results summary. The original experimental narrative is retained below. For the consolidated interpretation, newer VoxCPM2 measurements, and the distinction between cache-capacity projections and measured serving, use the <a href="results.html">results chapter</a>. Claims such as an absolute quality ceiling or universal architectural necessity are hypotheses suggested by these experiments, not proven bounds.</aside>
+
+<header>
+  <div class="kicker">
+    <span>Vision + live results · P0→P4</span>
+    <span class="dim">Streaming TTS serving</span>
+    <span class="dim">VoxCPM-0.5B → VoxCPM2</span>
+  </div>
+  <h1>Original research proposal</h1>
+  <div class="byline">Nityanand — hybrid attention/SSM cache design for high-concurrency VoxCPM serving</div>
+  <div style="margin:14px 0 4px;padding:13px 18px;background:var(--teal-soft);border-left:3px solid var(--teal);max-width:var(--maxw);font-family:'IBM Plex Mono',monospace;font-size:13.5px">
+    <b style="color:var(--teal)">▶ Active research program.</b> The core result is in — read the <a href="results.html"><b>Results overview →</b></a>: on VoxCPM-0.5B the gist Pareto-dominates pure bounded-KV (<b>WER 0.57 @ 2.8× concurrency, +3% memory</b>), and full-attention parity is shown to be an <b>architecture</b> problem, not a training one. Now extending to <b>VoxCPM2</b> (native context tokens, 4.8× larger per-stream KV). This page is the original <em>vision</em>; the linked pages carry the measured results. New: a <a href="algorithms.html"><b>visual explainer of the two algorithms →</b></a>
+  </div>
+  <div class="abstract col">
+    Streaming TTS concurrency on a GPU is bounded by <b>per-stream KV-cache memory, not FLOPs</b>: cache grows linearly with generated audio, so long-form sessions steadily crowd out streams. We propose replacing the unbounded cache in VoxCPM's LM backbone with a three-region cache — a permanently pinned prompt prefix (text + reference audio), a fixed sliding window of recent acoustic positions, and a constant-size recurrent state <span class="math">S = Σ γ<sup>t</sup> k v<sup>T</sup></span> that absorbs evicted key–values and remains <b>readable by future queries</b> via <span class="math">q<sup>T</sup>S</span>. The core scientific question is not whether this is efficient (it is, by construction) but <b>how much global context streaming TTS actually needs beyond its prompt</b> — and whether a query-addressable gist measurably beats simple eviction on long-form prosody and speaker consistency. Either answer is a result.
+  </div>
+</header>
+
+<!-- ================= RESULTS & PROGRESS ================= -->
+<section id="progress">
+  <div class="snum">Results &amp; progress</div>
+  <h2>Where the project stands</h2>
+  <div class="col">
+  <p>The core arc on <b>VoxCPM-0.5B</b> is complete: bounded KV eviction gives 1.7–2.8× more concurrent long-form streams, and a fixed-size query-readable <em>gist</em> recovers most of the evicted context — Pareto-dominating pure windowing (WER <b>0.57 @ 2.8×</b>, +3% memory). Full-attention parity (0.32) is shown to require an <b>architecture</b> change, not more training. Two follow-ons are underway: a context-aware framing, and a port to <b>VoxCPM2</b>.</p>
+  <div class="table-wrap">
+<table>
+    <thead>
+<tr>
+<th scope="col" style="width:26%">Phase</th>
+<th scope="col" style="width:30%">Status &amp; headline</th>
+<th scope="col">Report</th>
+</tr>
+</thead>
+<tbody>
+    <tr>
+<td><b>P0</b> · Instrument &amp; audit</td>
+<td>complete — diffusion head reads no KV → surgery is backbone-only</td>
+<td><a href="p0_audit.html" style="color:var(--teal);font-weight:600">VoxCPM architecture audit →</a>
+</td>
+</tr>
+    <tr>
+<td><b>P1</b> · sink + window sweep</td>
+<td>complete — H1 held (short-form neutral); H2 <em>falsified</em> (long-form drift is VoxCPM's, not the cache's)</td>
+<td><a href="p1_results.html" style="color:var(--teal);font-weight:600">Sink + window results →</a>
+</td>
+</tr>
+    <tr>
+<td><b>P2</b> · query-readable gist</td>
+<td>complete — 0.57 @ 2.8×, Pareto-dominant; parity = architecture problem (rigorously characterized)</td>
+<td><a href="p2_gist.html" style="color:var(--teal);font-weight:600">The gist: recovering evicted KV →</a>
+</td>
+</tr>
+    <tr>
+<td><b>P3</b> · High-concurrency serving (nanovllm + bounded KV)</td>
+<td>complete — 478 vs 260 streams on one pool (1.84×), grows with length</td>
+<td><a href="serving.html" style="color:var(--teal);font-weight:600">Serving &amp; concurrency results →</a>
+</td>
+</tr>
+    <tr>
+<td><b>Context-aware</b> · gist as a context compressor</td>
+<td>open — gist reproduces long-prompt quality at O(1) (+42%); content-continuity unresolved in read-speech → needs expressive data</td>
+<td><a href="results.html#context" style="color:var(--teal);font-weight:600">Context-aware (honest) →</a>
+</td>
+</tr>
+    <tr>
+<td><b>P4</b> · VoxCPM2 port</td>
+<td>in progress — gist ports (diffusion head still reads no KV); 302 MB/stream (4.8× v1), KV batches; payoff larger</td>
+<td><a href="results.html" style="color:var(--teal);font-weight:600">Results overview →</a> <span style="color:var(--muted)">· findings in <code>results/voxcpm2_findings.md</code></span>
+</td>
+</tr>
+  </tbody>
+</table>
+</div>
+  </div>
+</section>
+
+<!-- ================= 1 NEED ================= -->
+<section id="need">
+  <div class="snum">01 · Need</div>
+  <h2>Why the KV cache is the concurrency ceiling</h2>
+  <div class="col">
+  <p>In autoregressive TTS serving, decode is memory-bandwidth-bound and each live stream holds a KV cache that grows with every generated frame. Three consequences follow:</p>
+  <ul>
+    <li><b>Concurrency decays with session length.</b> A GPU that serves N short utterances serves far fewer long-form (audiobook, agent-call) sessions, because per-stream memory keeps growing.</li>
+    <li><b>Latency creep.</b> Attention cost per decode step grows with cache length, so time-to-next-chunk drifts upward through a multi-minute generation — the worst place for jitter in a streaming product.</li>
+    <li><b>Batch fragmentation.</b> Heterogeneous cache lengths make paged-KV allocation and continuous batching less efficient exactly when load is highest.</li>
+  </ul>
+  <p>TTS, however, has unusually favorable structure for cache compression: the <em>genuinely global</em> information — the text to be spoken and the reference/speaker audio — is a <b>bounded prefix</b>, while the acoustic stream is dominated by local continuity plus slow-moving global statistics (speaker timbre, prosodic register, energy). Exact-recall demands on old <em>audio</em> are weak; exact-recall demands on the <em>text</em> are strong but the text never leaves the prefix.</p>
+  </div>
+
+  <figure>
+    <div class="figframe">
+    <svg viewBox="0 0 920 300" width="100%" role="img" aria-label="Three-region KV cache layout along the token timeline">
+      <!-- timeline axis -->
+      <line x1="40" y1="210" x2="880" y2="210" stroke="#1A2422" stroke-width="1.5"/>
+      <polygon points="880,210 870,205 870,215" fill="#1A2422"/>
+      <text x="860" y="232" class="lbl-s">token position t</text>
+
+      <!-- SINK region -->
+      <rect x="40" y="120" width="150" height="90" fill="#E2E5F2" stroke="#4A5899" stroke-width="1.5"/>
+      <text x="52" y="105" class="lbl-b" fill="#4A5899">PINNED SINK</text>
+      <text x="52" y="145" class="lbl">text prompt</text>
+      <text x="52" y="162" class="lbl">ref / speaker audio</text>
+      <text x="52" y="186" class="lbl-s">exact KV · never evicted</text>
+
+      <!-- GIST region -->
+      <rect x="190" y="120" width="330" height="90" fill="#E0EEED" stroke="#0E7C7B" stroke-width="1.5"/>
+      <text x="202" y="105" class="lbl-b" fill="#0E7C7B">GIST STATE  S ∈ ℝ^(d×d) / head</text>
+      <text x="202" y="150" class="lbl">evicted KVs folded in:</text>
+      <text x="202" y="170" class="lbl">S ← γ·S + k v</text>
+      <text x="285" y="165" class="lbl-s">T</text>
+      <text x="202" y="192" class="lbl-s">constant size · lossy · query-readable</text>
+
+      <!-- WINDOW region -->
+      <rect x="520" y="120" width="280" height="90" fill="#F5E8D6" stroke="#C77D2E" stroke-width="1.5"/>
+      <text x="532" y="105" class="lbl-b" fill="#C77D2E">SLIDING WINDOW (last W)</text>
+      <text x="532" y="150" class="lbl">recent acoustic patches</text>
+      <text x="532" y="170" class="lbl">exact softmax attention</text>
+      <text x="532" y="192" class="lbl-s">W ∈ {256, 512, 1024}</text>
+
+      <!-- current token -->
+      <circle cx="800" cy="210" r="6" fill="#1A2422"/>
+      <text x="778" y="252" class="lbl">q (current)</text>
+
+      <!-- eviction arrow -->
+      <path d="M 528 90 C 480 60, 420 60, 380 88" fill="none" stroke="#0E7C7B" stroke-width="1.5" stroke-dasharray="5 4" marker-end="url(#arrT)"/>
+      <text x="380" y="52" class="lbl" fill="#0E7C7B">on eviction, KV compressed into S</text>
+
+      <!-- reads -->
+      <path d="M 795 200 C 740 150, 700 145, 665 145" fill="none" stroke="#C77D2E" stroke-width="1.5" marker-end="url(#arrA)"/>
+      <path d="M 795 200 C 660 260, 480 262, 360 218" fill="none" stroke="#0E7C7B" stroke-width="1.5" marker-end="url(#arrT)"/>
+      <path d="M 795 200 C 560 290, 230 285, 115 218" fill="none" stroke="#4A5899" stroke-width="1.5" marker-end="url(#arrS)"/>
+      <text x="605" y="286" class="lbl-s">q reads all three regions every step</text>
+
+      <defs>
+        <marker id="arrT" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto"><path d="M0,0 L8,4 L0,8 z" fill="#0E7C7B"/></marker>
+        <marker id="arrA" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto"><path d="M0,0 L8,4 L0,8 z" fill="#C77D2E"/></marker>
+        <marker id="arrS" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto"><path d="M0,0 L8,4 L0,8 z" fill="#4A5899"/></marker>
+      </defs>
+    </svg>
+    <div class="legend">
+      <span><i style="background:#E2E5F2;border:1px solid #4A5899"></i>pinned · exact</span>
+      <span><i style="background:#E0EEED;border:1px solid #0E7C7B"></i>gist · O(1) memory</span>
+      <span><i style="background:#F5E8D6;border:1px solid #C77D2E"></i>window · exact</span>
+    </div>
+    </div>
+    <figcaption><b>Fig. 1</b> The GistKV cache. Total per-stream memory is <span class="math">|sink| + |W| + d²·H·L</span> — constant in generation length. The gist region is not a summary token: it is a decayed outer-product state read associatively by each query.</figcaption>
+  </figure>
+</section>
+
+<!-- ================= 2 HYPOTHESES ================= -->
+<section id="hypotheses">
+  <div class="snum">02 · Hypotheses</div>
+  <h2>Three falsifiable claims, ordered by cost</h2>
+  <div class="col">
+
+  <div class="hypo" data-tag="H1 · sufficiency of the prefix">
+    <p>For utterances ≤ 30 s, a pinned prompt prefix plus a sliding window of W ≤ 1024 acoustic positions is <b>quality-neutral</b> versus full attention (ΔWER ≤ 0.3 abs, Δspeaker-sim ≤ 0.005, A/B win-rate within 45–55%), while raising max concurrent streams ≥ 2×.</p>
+    <p class="falsify">Falsified if any quality metric breaches the band at every W tested. <b>If falsified:</b> VoxCPM routes global conditioning through mid-sequence positions — trace where, then pin those too (H1′) before touching any SSM machinery.</p>
+    <p class="falsify"><b style="color:var(--teal)">Outcome — held, with a caveat.</b> Short-form is quality-neutral (ΔWER ≈ 0). But the quality-neutral regime (short) does not overlap the memory-win regime (long-form, where eviction fires) — so the win and the free-quality zone are disjoint on VoxCPM. See P1.</p>
+  </div>
+
+  <div class="hypo" data-tag="H2 · long-form drift">
+    <p>Under H1's cache, generations ≥ 3 min exhibit measurable <b>drift</b>: late-window speaker similarity (last 30 s vs. reference) and prosody consistency degrade relative to full attention, even when short-form metrics are flat.</p>
+    <p class="falsify">Falsified if late-window metrics stay in the H1 band at 5 min. <b>If falsified:</b> streaming TTS needs no memory beyond its prompt — ship Phase 1, write the negative-result paper, stop.</p>
+    <p class="falsify"><b style="color:var(--teal)">Outcome — falsified as stated.</b> Long-form generations do degrade, but the degradation is VoxCPM's <em>intrinsic</em> instability (full attention is equally bimodal, WER std 0.41), not caused by the bounded cache — bounded KV actually <em>lowers</em> the variance and never runs away. See P1.</p>
+  </div>
+
+  <div class="hypo" data-tag="H3 · query-readable gist beats eviction">
+    <p>Adding the decayed-state branch <span class="math">o = softmax(qK<sub>win</sub><sup>T</sup>)V<sub>win</sub> ⊕<sub>σ(β)</sub> q<sup>T</sup>S</span>, retrofit by distillation with the backbone frozen, recovers ≥ 70% of the H2 drift gap at ≤ 5% memory overhead — and the gate σ(β) learns head-specialization (some heads near-pure local, some gist-heavy).</p>
+    <p class="falsify">Falsified if drift recovery < 30% after the full distillation budget, or if gates collapse to 0 everywhere. <b>If falsified:</b> the drift is not retrievable from a linear gist — escalate to alternatives A1–A3 (multi-resolution window, periodic re-prompting, low-rank landmark tokens) before concluding the information is simply lost at eviction time.</p>
+    <p class="falsify"><b style="color:var(--teal)">Outcome — confirmed, then bounded.</b> The gist recovers ~79% of the evicted information (teacher-forced) and Pareto-dominates windowing (0.57 vs 0.63–0.86 @ 2.8×) — but does not reach full-attention parity (0.32). The ceiling is the adaptive <em>read</em>, not gist capacity (linear, multi-γ, and faithful landmark gists all tie at 79%), so parity needs an architecture change. See P2 + results.</p>
+  </div>
+
+  <p>H1 is the cheap, training-free experiment that de-risks everything downstream. H2 defines the <em>only</em> failure mode H3 is allowed to claim credit for fixing. This ordering prevents the classic trap of building the fancy mechanism first and then hunting for a benchmark it wins.</p>
+  </div>
+</section>
+
+<!-- ================= 3 MECHANISM ================= -->
+<section id="mechanism">
+  <div class="snum">03 · Mechanism</div>
+  <h2>Why the gist must be query-readable</h2>
+  <div class="col">
+  <p>A single pooled "summary vector" of old context gives every future query the same coarse signal, gated by one scalar. The linear-attention view fixes this: keep a matrix-valued state that is the decayed sum of outer products of evicted key–values. Readout <span class="math">q<sup>T</sup>S = Σ γ<sup>Δt</sup>(q·k<sub>i</sub>) v<sub>i</sub></span> is <em>associative retrieval</em> — each query pulls out its own weighted mixture of the past, exactly as in Mamba-2/SSD, GLA, and Infini-attention's compressive memory. The gist is a compressed KV cache, not a summary token.</p>
+  <p>Retrofit rather than pretrain: freeze the VoxCPM backbone, add the state branch and per-head gates, and distill against the full-attention teacher on chunked long sequences — with the training chunk length strictly greater than the serving window so the state path carries real gradient signal. VoxCPM's ~0.5B backbone makes this cheap on the available 8×B200 pool. The local diffusion head is per-patch and — confirmed by P0's conditioning trace to read no backbone KV history — untouched.</p>
+  </div>
+
+  <figure>
+    <div class="figframe">
+    <svg viewBox="0 0 920 340" width="100%" role="img" aria-label="Hybrid attention layer block diagram">
+      <!-- input -->
+      <rect x="40" y="140" width="120" height="52" fill="#fff" stroke="#1A2422" stroke-width="1.5"/>
+      <text x="62" y="162" class="lbl-b">hidden xₜ</text>
+      <text x="62" y="180" class="lbl-s">→ q, k, v proj</text>
+
+      <!-- window attn -->
+      <rect x="260" y="60" width="230" height="70" fill="#F5E8D6" stroke="#C77D2E" stroke-width="1.5"/>
+      <text x="276" y="88" class="lbl-b" fill="#8a5217">local softmax attention</text>
+      <text x="276" y="108" class="lbl">o_loc = softmax(qKᵀ/√d)·V</text>
+      <text x="276" y="122" class="lbl-s">over sink ∪ window (exact)</text>
+
+      <!-- gist branch -->
+      <rect x="260" y="205" width="230" height="82" fill="#E0EEED" stroke="#0E7C7B" stroke-width="1.5"/>
+      <text x="276" y="231" class="lbl-b" fill="#0A5958">gist readout</text>
+      <text x="276" y="252" class="lbl">o_gist = qᵀS / (qᵀz + ε)</text>
+      <text x="276" y="272" class="lbl-s">S ← γ·S + φ(k)vᵀ on eviction</text>
+      <text x="276" y="284" class="lbl-s">z ← γ·z + φ(k)   (normalizer)</text>
+
+      <!-- gate -->
+      <circle cx="600" cy="176" r="34" fill="#fff" stroke="#1A2422" stroke-width="1.5"/>
+      <text x="583" y="172" class="lbl-b">σ(β)</text>
+      <text x="574" y="190" class="lbl-s">per-head</text>
+
+      <!-- output -->
+      <rect x="700" y="150" width="180" height="52" fill="#fff" stroke="#1A2422" stroke-width="1.5"/>
+      <text x="716" y="172" class="lbl-b">o = g·o_loc</text>
+      <text x="716" y="190" class="lbl-b">  + (1−g)·o_gist</text>
+
+      <!-- wires -->
+      <path d="M160 158 C 200 158, 210 95, 258 95" fill="none" stroke="#C77D2E" stroke-width="1.5" marker-end="url(#a2)"/>
+      <path d="M160 176 C 200 176, 210 246, 258 246" fill="none" stroke="#0E7C7B" stroke-width="1.5" marker-end="url(#a1)"/>
+      <path d="M490 95 C 540 95, 550 152, 568 160" fill="none" stroke="#C77D2E" stroke-width="1.5" marker-end="url(#a2)"/>
+      <path d="M490 246 C 540 246, 550 200, 568 192" fill="none" stroke="#0E7C7B" stroke-width="1.5" marker-end="url(#a1)"/>
+      <path d="M634 176 L 698 176" fill="none" stroke="#1A2422" stroke-width="1.5" marker-end="url(#a3)"/>
+
+      <!-- eviction feed -->
+      <path d="M 373 132 L 373 203" fill="none" stroke="#6B7A76" stroke-width="1.2" stroke-dasharray="4 4" marker-end="url(#a4)"/>
+      <text x="384" y="172" class="lbl-s">KV leaving the window</text>
+
+      <!-- training note -->
+      <rect x="700" y="248" width="180" height="66" fill="#fff" stroke="#D5DCD8"/>
+      <text x="712" y="270" class="lbl-s">training: backbone frozen,</text>
+      <text x="712" y="285" class="lbl-s">distill logits+hiddens from</text>
+      <text x="712" y="300" class="lbl-s">full-attn teacher, chunk &gt; W</text>
+
+      <defs>
+        <marker id="a1" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto"><path d="M0,0 L8,4 L0,8 z" fill="#0E7C7B"/></marker>
+        <marker id="a2" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto"><path d="M0,0 L8,4 L0,8 z" fill="#C77D2E"/></marker>
+        <marker id="a3" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto"><path d="M0,0 L8,4 L0,8 z" fill="#1A2422"/></marker>
+        <marker id="a4" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto"><path d="M0,0 L8,4 L0,8 z" fill="#6B7A76"/></marker>
+      </defs>
+    </svg>
+    </div>
+    <figcaption><b>Fig. 2</b> Hybrid layer. Local branch is standard softmax attention over sink∪window; gist branch is a normalized linear-attention readout over the decayed state built from evicted KVs. A learned per-head sigmoid gate blends the two (Infini-attention recipe; Mamba-2/SSD parameterization of the state).</figcaption>
+  </figure>
+</section>
+
+<!-- ================= 4 GOALS ================= -->
+<section id="goals">
+  <div class="snum">04 · Goals &amp; success criteria</div>
+  <h2>What "done" means</h2>
+  <div class="table-wrap">
+<table>
+    <thead>
+<tr>
+<th scope="col" style="width:26%">Goal</th>
+<th scope="col">Metric</th>
+<th scope="col" style="width:34%">Target</th>
+</tr>
+</thead>
+<tbody>
+    <tr>
+<td><b>G1</b> Concurrency</td>
+<td class="mono">max streams @ RTF ≤ 0.3, 1 GPU, 5-min sessions</td>
+<td>≥ 3× full-attention baseline</td>
+</tr>
+    <tr>
+<td><b>G2</b> Flat memory</td>
+<td class="mono">per-stream bytes vs. generated seconds</td>
+<td>constant after warm-up (slope ≈ 0)</td>
+</tr>
+    <tr>
+<td><b>G3</b> Flat latency</td>
+<td class="mono">p95 decode-step time at t = 10s vs. t = 5min</td>
+<td>ratio ≤ 1.1</td>
+</tr>
+    <tr>
+<td><b>G4</b> Short-form quality</td>
+<td class="mono">WER, WavLM spk-sim, SIG-MOS, A/B win-rate (≤30s)</td>
+<td>within H1 band vs. full attention</td>
+</tr>
+    <tr>
+<td><b>G5</b> Long-form consistency</td>
+<td class="mono">spk-sim &amp; prosody stats on <b>last 30s of 5-min</b> sample</td>
+<td>H3: recover ≥70% of drift gap vs. window-only</td>
+</tr>
+    <tr>
+<td><b>G6</b> Scientific claim</td>
+<td class="mono">ablation ladder: full / sink+win / sink+win+gist</td>
+<td>publishable either way (ICASSP / NeurIPS-WS shape)</td>
+</tr>
+  </tbody>
+</table>
+</div>
+  <div class="col">
+  <p>Note the deliberate asymmetry: G1–G4 are achievable by Phase 1 alone; G5 is the only goal that justifies the gist state.</p>
+  <p><b>Where we landed:</b> G1 concurrency <b>2.8×</b> (target ≥3×, close); G2 flat memory <b>✓</b> (bounded by construction); G3 flat latency <b>✓</b>; G4 short-form <b>✓</b> (ΔWER ≈ 0); G5 the gist recovers <b>79%</b> of the evicted information and Pareto-dominates windowing (0.57 vs 0.63–0.86 @ 2.8×) though not full parity (0.32); G6 the ablation ladder is complete and the parity barrier is precisely characterized. See the <a href="results.html">results overview</a>.</p>
+  </div>
+</section>
+
+<!-- ================= 5 PLAN ================= -->
+<section id="plan">
+  <div class="snum">05 · Experimental ladder</div>
+  <h2>Phases, gates, and stop-losses</h2>
+
+  <figure>
+    <div class="figframe">
+    <svg viewBox="0 0 920 430" width="100%" role="img" aria-label="Phase decision tree with gates">
+      <!-- P0 -->
+      <rect x="40" y="30" width="250" height="86" fill="#fff" stroke="#1A2422" stroke-width="1.5"/>
+      <text x="56" y="56" class="lbl-b">P0 · INSTRUMENT</text>
+      <text x="56" y="76" class="lbl">profile vanilla VoxCPM:</text>
+      <text x="56" y="92" class="lbl">mem/stream, latency vs t,</text>
+      <text x="56" y="108" class="lbl">concurrency @ RTF, quality grid</text>
+
+      <!-- P1 -->
+      <rect x="40" y="160" width="250" height="86" fill="#F5E8D6" stroke="#C77D2E" stroke-width="1.5"/>
+      <text x="56" y="186" class="lbl-b">P1 · SINK + WINDOW</text>
+      <text x="56" y="206" class="lbl">training-free cache manager</text>
+      <text x="56" y="222" class="lbl">sweep W ∈ {256,512,1024}</text>
+      <text x="56" y="238" class="lbl">test H1 (short) + H2 (long)</text>
+
+      <!-- gate diamond H1 -->
+      <polygon points="440,203 510,168 580,203 510,238" fill="#fff" stroke="#1A2422" stroke-width="1.5"/>
+      <text x="472" y="199" class="lbl-b">H1 holds?</text>
+      <text x="487" y="216" class="lbl-s">(short-form)</text>
+
+      <!-- H1 fail -->
+      <rect x="640" y="60" width="240" height="80" fill="#F2DEDE" stroke="#A63D40" stroke-width="1.5"/>
+      <text x="654" y="84" class="lbl-b" fill="#A63D40">H1′ · TRACE &amp; RE-PIN</text>
+      <text x="654" y="104" class="lbl">attention-mass forensics:</text>
+      <text x="654" y="120" class="lbl">find mid-seq positions carrying</text>
+      <text x="654" y="134" class="lbl">conditioning; pin them; retry P1</text>
+
+      <!-- gate diamond H2 -->
+      <polygon points="440,330 510,295 580,330 510,365" fill="#fff" stroke="#1A2422" stroke-width="1.5"/>
+      <text x="466" y="326" class="lbl-b">H2: drift @ 5min?</text>
+      <text x="478" y="343" class="lbl-s">(long-form)</text>
+
+      <!-- no drift ship -->
+      <rect x="640" y="360" width="240" height="60" fill="#E2E5F2" stroke="#4A5899" stroke-width="1.5"/>
+      <text x="654" y="384" class="lbl-b" fill="#4A5899">SHIP P1 + negative-result</text>
+      <text x="654" y="402" class="lbl">"TTS needs no memory beyond</text>
+      <text x="654" y="416" class="lbl">its prompt" — stop here</text>
+
+      <!-- P2 -->
+      <rect x="640" y="230" width="240" height="96" fill="#E0EEED" stroke="#0E7C7B" stroke-width="1.5"/>
+      <text x="654" y="254" class="lbl-b" fill="#0A5958">P2 · GIST STATE (H3)</text>
+      <text x="654" y="274" class="lbl">SSD/GLA branch + gates,</text>
+      <text x="654" y="290" class="lbl">backbone frozen, distill on</text>
+      <text x="654" y="306" class="lbl">long-form audio, chunk &gt; W</text>
+      <text x="654" y="320" class="lbl-s">→ P3: full ablation + serving bench</text>
+
+      <!-- wires -->
+      <line x1="165" y1="116" x2="165" y2="158" stroke="#1A2422" stroke-width="1.5" marker-end="url(#b1)"/>
+      <line x1="290" y1="203" x2="438" y2="203" stroke="#1A2422" stroke-width="1.5" marker-end="url(#b1)"/>
+      <path d="M545 185 C 590 160, 600 120, 638 105" fill="none" stroke="#A63D40" stroke-width="1.5" marker-end="url(#b2)"/>
+      <text x="590" y="146" class="lbl-s" fill="#A63D40">no ×2 max</text>
+      <line x1="510" y1="238" x2="510" y2="293" stroke="#1A2422" stroke-width="1.5" marker-end="url(#b1)"/>
+      <text x="520" y="270" class="lbl-s">yes</text>
+      <path d="M563 347 C 600 370, 610 385, 638 390" fill="none" stroke="#4A5899" stroke-width="1.5" marker-end="url(#b3)"/>
+      <text x="575" y="378" class="lbl-s" fill="#4A5899">no drift</text>
+      <path d="M563 313 C 600 300, 610 290, 638 282" fill="none" stroke="#0E7C7B" stroke-width="1.5" marker-end="url(#b4)"/>
+      <text x="580" y="296" class="lbl-s" fill="#0A5958">drift</text>
+      <path d="M760 142 C 760 165, 700 180, 592 200" fill="none" stroke="#A63D40" stroke-width="1.2" stroke-dasharray="4 4" marker-end="url(#b2)"/>
+
+      <defs>
+        <marker id="b1" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto"><path d="M0,0 L8,4 L0,8 z" fill="#1A2422"/></marker>
+        <marker id="b2" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto"><path d="M0,0 L8,4 L0,8 z" fill="#A63D40"/></marker>
+        <marker id="b3" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto"><path d="M0,0 L8,4 L0,8 z" fill="#4A5899"/></marker>
+        <marker id="b4" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto"><path d="M0,0 L8,4 L0,8 z" fill="#0E7C7B"/></marker>
+      </defs>
+    </svg>
+    </div>
+    <figcaption><b>Fig. 3</b> Decision tree (the pre-committed plan). Every arrow out of a gate was pre-committed: H1 failure triggers forensics, not more engineering; H2 absence triggers shipping, not mechanism-hunting. <b>Outcome:</b> H2 was falsified (no cache-induced drift), yet P2 was still built — the aggressive-window <em>quality frontier</em>, not H2 drift, is what justified the gist (see §02 and the P2 results). The pre-committed logic is shown as originally drawn.</figcaption>
+  </figure>
+
+  <div class="col">
+  <div class="stoploss"><b>Global stop-loss</b>
+  If after P2's full distillation budget (cap: 2,000 B200-GPU-hours) H3 shows &lt;30% drift recovery, or if H1′ fails twice, the project converts to a measurement paper on P0/P1 results. No mechanism is worth more than the question it answers.</div>
+  </div>
+</section>
+
+<!-- ================= 6 EXPECTED ================= -->
+<section id="expected">
+  <div class="snum">06 · Expected serving profile</div>
+  <h2>The shape of the win</h2>
+  <figure>
+    <div class="figframe">
+    <svg viewBox="0 0 920 300" width="100%" role="img" aria-label="Schematic memory and concurrency comparison">
+      <!-- left chart: memory vs time -->
+      <line x1="70" y1="240" x2="430" y2="240" stroke="#1A2422" stroke-width="1.5"/>
+      <line x1="70" y1="240" x2="70" y2="50" stroke="#1A2422" stroke-width="1.5"/>
+      <text x="330" y="264" class="lbl-s">generated audio (min)</text>
+      <text x="52" y="46" class="lbl-s">per-stream KV memory</text>
+      <!-- full attention line -->
+      <line x1="70" y1="235" x2="420" y2="70" stroke="#A63D40" stroke-width="2.5"/>
+      <text x="300" y="105" class="lbl" fill="#A63D40">full attention: O(t)</text>
+      <!-- gistkv line -->
+      <path d="M70 235 L 150 190 L 420 188" fill="none" stroke="#0E7C7B" stroke-width="2.5"/>
+      <text x="230" y="178" class="lbl" fill="#0A5958">GistKV: O(1) after warm-up</text>
+      <text x="132" y="212" class="lbl-s">window fills</text>
+      <!-- ticks -->
+      <text x="66" y="256" class="lbl-s">0</text><text x="238" y="256" class="lbl-s">2.5</text><text x="412" y="256" class="lbl-s">5</text>
+
+      <!-- right chart: concurrency bars (schematic) -->
+      <line x1="540" y1="240" x2="880" y2="240" stroke="#1A2422" stroke-width="1.5"/>
+      <text x="560" y="46" class="lbl-s">max concurrent 5-min streams @ RTF ≤ 0.3 (schematic)</text>
+      <rect x="580" y="150" width="70" height="90" fill="#F2DEDE" stroke="#A63D40" stroke-width="1.5"/>
+      <text x="588" y="262" class="lbl-s">full attn</text>
+      <rect x="690" y="90" width="70" height="150" fill="#F5E8D6" stroke="#C77D2E" stroke-width="1.5"/>
+      <text x="694" y="262" class="lbl-s">sink+win</text>
+      <rect x="800" y="82" width="70" height="158" fill="#E0EEED" stroke="#0E7C7B" stroke-width="1.5"/>
+      <text x="812" y="262" class="lbl-s">+ gist</text>
+      <text x="588" y="142" class="lbl">1×</text>
+      <text x="698" y="82" class="lbl">target 3×</text>
+      <text x="806" y="74" class="lbl">target 3×</text>
+    </svg>
+    </div>
+    <figcaption><b>Fig. 4</b> The original schematic (targets). <b>Measured curves are now in <a href="serving.html">P3 · serving</a></b> — the shape held: full attention grows O(t), GistKV stays flat after warm-up, and the concurrency win (≈1.8× at 5 min, 2.8× at 12 min) grows with session length. The gist adds only <span class="math">d²</span> per head per layer per stream (+3% memory), so it keeps the windowed concurrency while recovering most of the evicted context.</figcaption>
+  </figure>
+</section>
+
+<!-- ================= 7 RISKS ================= -->
+<section id="risks">
+  <div class="snum">07 · Known risks</div>
+  <h2>Where this breaks, and the pre-committed response</h2>
+  <div class="table-wrap">
+<table>
+    <thead>
+<tr>
+<th scope="col" style="width:30%">Risk</th>
+<th scope="col">Detection</th>
+<th scope="col" style="width:36%">Response</th>
+</tr>
+</thead>
+<tbody>
+    <tr>
+<td>Diffusion head conditions on more backbone context than assumed</td>
+<td class="mono">conditioning trace in P0 (hook every input to the head)</td>
+<td>widen the "pinned" set; if head reads global summaries, treat those as sinks</td>
+</tr>
+    <tr>
+<td>Positional scheme breaks under sliding</td>
+<td class="mono">P0 code audit: RoPE vs. learned absolute</td>
+<td>RoPE → re-index relative to window; absolute → cache re-rotation shim or gate to P2 with position-free gist</td>
+</tr>
+    <tr>
+<td>Boundary glitches at eviction</td>
+<td class="mono">listening test at transition points; spectral discontinuity metric</td>
+<td>overlapped eviction / ramped decay γ near the boundary</td>
+</tr>
+    <tr>
+<td>Gist branch trains but gates collapse to local-only</td>
+<td class="mono">monitor σ(β) histograms per head during distillation</td>
+<td>gate init bias toward gist; if still collapsed, evidence against H3 — count toward stop-loss</td>
+</tr>
+    <tr>
+<td>Train/serve mismatch (state never sees long-range signal)</td>
+<td class="mono">assert chunk_len &gt; W in dataloader; probe state norm growth</td>
+<td>curriculum: grow chunk length; TBPTT across chunks with detached carry-in state</td>
+</tr>
+    <tr>
+<td>Numerical instability of qᵀS at bf16 over long horizons</td>
+<td class="mono">NaN/inf watch; normalizer z underflow</td>
+<td>fp32 state accumulation; log-space normalizer; γ clamp</td>
+</tr>
+  </tbody>
+</table>
+</div>
+</section>
+
+<!-- ================= 8 REFERENCES ================= -->
+<section id="refs">
+  <div class="snum">08 · Reference points</div>
+  <h2>Closest prior work</h2>
+  <div class="col refs">
+  <ol>
+    <li>Munkhdalai et al., <em>Infini-attention</em> — local attention + compressive memory with qᵀS readout and per-head gate; our Fig. 2 is this recipe specialized to TTS.</li>
+    <li>Dao &amp; Gu, <em>Mamba-2 / SSD</em>; Yang et al., <em>Gated Linear Attention</em> — the state parameterization S = Σ γᵗkvᵀ and its chunk-parallel training.</li>
+    <li>Xiao et al., <em>StreamingLLM</em> — attention sinks; the reason the prompt prefix is pinned rather than compressed.</li>
+    <li>NVIDIA, <em>Hymba</em>; Samba / Jamba / Zamba — hybrid attention+SSM heads/layers; evidence the recency/gist division of labor works at scale.</li>
+    <li><em>MambaInLlama</em>, <em>LoLCATs</em> — the frozen-backbone distillation retrofit path used in P2.</li>
+    <li><em>VoxCPM</em> — target system: MiniCPM LM backbone + per-patch local diffusion head; the hierarchy that localizes the surgery to backbone attention.</li>
+  </ol>
+  <p style="margin-top:14px">Novelty position: not the mechanism (Infini-attention owns that) but the <b>question and the ladder</b> — a controlled measurement of how much global context streaming TTS needs, with pre-registered gates, on a production-shaped hierarchical TTS model.</p>
+  </div>
+</section>
+
+
+
+</main>
+</div>
+<footer class="site-footer"><span>GistKV · Research documentation<br>Evidence from repository revision a15afc4</span>
+<nav aria-label="Footer navigation"><a href="print.html">Print the complete guide</a><a href="https://github.com/nityanandmathur/gistKV">Repository</a><a href="#main">Back to top</a>
+</nav>
+</footer>
+</body>
+</html>
