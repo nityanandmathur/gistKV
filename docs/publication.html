@@ -37,6 +37,8 @@
 </li>
 <li><a href="#optimise">What to optimize</a>
 </li>
+<li><a href="#budget">GPU budget</a>
+</li>
 <li><a href="#hygiene">Record fixes</a>
 </li>
 <li><a href="#sources">Sources</a>
@@ -60,6 +62,8 @@
 <li><a href="#plan">Plan to the deadline</a>
 </li>
 <li><a href="#optimise">What to optimize</a>
+</li>
+<li><a href="#budget">GPU budget</a>
 </li>
 <li><a href="#hygiene">Record fixes</a>
 </li>
@@ -235,8 +239,33 @@
 </ul>
 </section>
 
+<section id="budget">
+<div class="section-label">07 · Budget</div>
+<h2>GPU cost on RunPod (estimate, 3 November 2026)</h2>
+<p>The experiment registry (<a href="experiments.html">GPU experiments</a>) estimates <strong>about 130 GPU-hours</strong>. That figure extrapolates the P4 rate measured on a B200 (plain PyTorch, RTF ≈ 0.5). Generation runs at batch size 1 and was mostly launch-bound in v1 (18–36% GPU utilization), so an H100 should run at a similar speed. An A100 is assumed 1.5–2× slower. E1 measures the real speed for about a dollar; re-estimate after it.</p>
+<div class="table-wrap">
+<table>
+<caption>Compute cost for about 130 GPU-hours of work, RunPod per-GPU prices from third-party trackers (RunPod's pricing page could not be fetched)</caption>
+<thead>
+<tr><th scope="col">GPU (80 GB)</th><th scope="col">$/GPU-h</th><th scope="col">Billed GPU-h (speed assumption)</th><th scope="col">Compute</th><th scope="col">With 40% overhead</th></tr>
+</thead>
+<tbody>
+<tr><td>A100 SXM, Community</td><td><span class="num">1.39</span></td><td>196–261 (1.5–2× slower)</td><td><span class="num">$272–363</span></td><td><span class="num">$381–508</span></td></tr>
+<tr><td>A100 SXM, Secure</td><td><span class="num">1.79</span></td><td>196–261</td><td><span class="num">$350–467</span></td><td><span class="num">$490–654</span></td></tr>
+<tr><td><strong>H100 SXM, Community</strong></td><td><span class="num">2.69</span></td><td>131–157 (1–1.2×)</td><td><span class="num">$351–422</span></td><td><span class="num">$491–591</span></td></tr>
+<tr><td>H100 SXM, Secure</td><td><span class="num">3.99</span></td><td>131–157</td><td><span class="num">$521–625</span></td><td><span class="num">$729–875</span></td></tr>
+<tr><td>B200, Community</td><td><span class="num">5.98</span></td><td>131 (the measured baseline)</td><td><span class="num">$780</span></td><td><span class="num">$1,092</span></td></tr>
+<tr><td>B200, Secure</td><td><span class="num">7.99</span></td><td>131</td><td><span class="num">$1,043</span></td><td><span class="num">$1,460</span></td></tr>
+</tbody>
+</table>
+</div>
+<p><strong>Plan for about $450–600 in total.</strong> Use H100 SXM or A100 80 GB. A B200 costs 2–3× more per hour and does not speed up batch-1 generation. The 40% overhead covers setup, debugging and reruns. Storage for about 100 GB (model caches, about 50 GB of saved audio) is roughly $7 a month on a network volume. Human raters for the CMOS test (E8) are not included.</p>
+<aside class="note caution"><strong>Avoid idle GPUs in E3.</strong> Its training steps use one GPU. On an 8-GPU pod, the other seven sit billed for about 8 hours, adding about $150 at H100 Community prices. Run E3 on a separate 2-GPU pod (<code>--ngpu 2</code>) while E2 runs on the 8-GPU pod. Community Cloud pods can be interrupted. The grid and pipeline scripts resume where they stopped, but a training step restarts from the beginning (at most about 2 hours lost).</aside>
+<p class="source">Prices: <a href="https://flexprice.io/blog/runprod-pricing-guide-with-gpu-costs">flexprice.io</a>, <a href="https://www.usagepricing.com/tools/pricing-calculator/runpod">usagepricing.com calculator</a>, <a href="https://tutorsbot.com/blog/runpod-gpu-pricing-2026-per-hour-cost">tutorsbot.com</a>, <a href="https://computeprices.com/providers/runpod">computeprices.com</a>, <a href="https://www.hivenet.com/post/runpod-pricing-complete-guide-to-gpu-cloud-costs">hivenet.com</a>. Check <a href="https://www.runpod.io/pricing">runpod.io/pricing</a> before renting.</p>
+</section>
+
 <section id="hygiene">
-<div class="section-label">07 · Housekeeping</div>
+<div class="section-label">08 · Housekeeping</div>
 <h2>Inconsistencies in the record to fix before writing</h2>
 <ul>
 <li><code>results/p4_serving.md</code>, “Honest framing”: it said the ratio is “modest here (1.13×)”, but the refined headline in the same file is 80 vs 64 = 1.25× (commit <code>04995bf</code>). <strong>Fixed 3 November 2026</strong> (the line now reads 1.25× and notes the correction).</li>
@@ -247,7 +276,7 @@
 </section>
 
 <section id="sources">
-<div class="section-label">08 · Evidence</div>
+<div class="section-label">09 · Evidence</div>
 <h2>Sources</h2>
 <p>Venue information comes from web searches on 3 November 2026. Some official pages (interspeech2027.org, linguistlist.org) could not be fetched from the analysis environment. Their dates are taken from search-result summaries and must be confirmed.</p>
 <ul>
