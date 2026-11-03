@@ -55,12 +55,31 @@ and a port to **VoxCPM2** (P4, in progress): the diffusion head still reads no K
 backbone-only, per-stream KV is 302 MB (4.8× v1), and the payoff is larger. See
 `results/voxcpm2_findings.md`, `docs/results.html`.
 
+## P5 — the VoxCPM2 paper push (code ready, not yet run)
+
+Target: Interspeech 2027 (`docs/publication.html`). Every GPU experiment, with its exact commands,
+hardware, outputs and pre-registered pass criterion, is in `gistkv/experiments/experiments.yaml`
+(rendered as `docs/experiments.html`; ≈130 GPU-hours estimated). Metric definitions: `EVALS.md`
+§"P5 statistics".
+
+```sh
+python -m pytest gistkv/tests/unit -q                     # CPU: real vendored code on tiny models, no GPU
+python -m pytest gistkv/tests/gpu -q -x                   # GPU gate (experiment E1)
+python gistkv/scripts/run_experiment.py list              # run order, cost, dependencies
+python gistkv/scripts/run_experiment.py run E2 --ngpu 8   # logs + success markers under runs/p5/
+```
+
+New code: `gistkv/src/eval/{stats,runaway,utmos,listening,head_probe,sets}.py`, cache options
+(`kv_quant`, block windows, per-head windows, H2O/TOVA `scored`, spoken-text eviction), the v2 gist
+(`train/windowed_mask.conditioning_forward_v2`, block masks, `scripts/p5_v2_*`), and the in-server
+gist + admission reservation in `vendor/nanovllm-voxcpm` (see `vendor/VENDOR.md`).
+
 ## Contents
 
 | File         | What it is                                                        |
 |--------------|-------------------------------------------------------------------|
 | `docs/index.html` | Research-paper-style page: need, hypotheses (H1/H2/H3), mechanism diagrams, goals, decision tree, risks, references. Open in any browser. |
-| `task.md`    | Implementation plan for Claude Code: phases P0–P3, repo layout, stop-losses, thinking points, fallbacks A0–A3, engineering rules. |
+| `task.md`    | Implementation plan for Claude Code: phases P0–P3, repo layout, stop-losses, thinking points, fallbacks A0–A3, engineering rules. Kept local: it is gitignored, so it is not in the repository. |
 | `EVALS.md`   | Exact metric definitions, fixed eval sets, and pre-registered pass/fail bands. Nothing gets measured that isn't defined here. |
 
 ## How to use

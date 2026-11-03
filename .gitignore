@@ -28,3 +28,6 @@ logs/
 # misc
 .DS_Store
 gistkv/data/p2/wavs/
+
+# P5 run outputs (wavs, checkpoints, logs) — see gistkv/scripts/_paths.py
+runs/

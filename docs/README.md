@@ -11,6 +11,8 @@ framework, package install, remote font, CDN, or client-side content fetch.
   phase reports with their original sections, tables, and figures retained.
 - `proposal.html`: the previous homepage, clearly labeled as a historical proposal.
 - `publication.html`: target venue, reviewer risks, and the plan of next experiments and optimizations.
+- `experiments.html`: every P5 GPU experiment (commands, resources, pass criteria). Generated from
+  `gistkv/experiments/experiments.yaml` by `python3 docs/build_experiments.py` — edit the YAML, not the page.
 - `assets/docs.css`: shared responsive and print styles.
 - `assets/docs.js`: progressive enhancements for printing, section navigation,
   and the illustrative cache-length control. The document works without it.

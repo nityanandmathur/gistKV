@@ -1,0 +1,200 @@
+# P5 experiment registry — the single source of truth for every GPU run of the
+# Interspeech 2027 push. Run with gistkv/scripts/run_experiment.py; rendered to
+# docs/experiments.html by docs/build_experiments.py. Metric definitions and pass
+# bands: EVALS.md §"P5 statistics". Change a definition there first, then here.
+#
+# Placeholders in commands: {RUNS} {NGPU} {gpu} {shard} {nshards} {tag} {arm} {extra}
+# and every key under `paths`. GPU-hour estimates assume the measured P4 rate (plain
+# PyTorch VoxCPM2, uncompiled, RTF ~0.5) on ~4-minute items: ~140 s per generation
+# including Whisper/UTMOS/speaker scoring, i.e. ~4.7 GPU-h per 120-generation arm.
+version: 1
+
+paths:
+  long_set: gistkv/data/p5/long_set.jsonl
+  xl_set: gistkv/data/p5/xl_set.jsonl
+  ckpt: "{RUNS}/p5/ckpt"
+  heads: "{RUNS}/p5/heads"
+
+# GistKVModel kwargs per quality arm (hf_id = openbmb/VoxCPM2; bounded arms use absolute
+# positions). "b" = server-matching block window (block_size 256). `extra` = extra CLI flags.
+arms:
+  full:      {kwargs: {arm: full}}
+  w256:      {kwargs: {arm: sink_window, window: 256}}
+  w384:      {kwargs: {arm: sink_window, window: 384}}
+  w512:      {kwargs: {arm: sink_window, window: 512}}
+  w256b:     {kwargs: {arm: sink_window, window: 256, block_size: 256}}
+  w512b:     {kwargs: {arm: sink_window, window: 512, block_size: 256}}
+  h2o512:    {kwargs: {arm: scored, window: 512, scored_policy: h2o}}
+  tova512:   {kwargs: {arm: scored, window: 512, scored_policy: tova}}
+  q8_full:   {kwargs: {arm: sink_window, window: 100000, kv_quant: int8}}
+  q8_w512:   {kwargs: {arm: sink_window, window: 512, kv_quant: int8}}
+  q4_w1024:  {kwargs: {arm: sink_window, window: 1024, kv_quant: int4}}
+  lg_w512:   {kwargs: {arm: sink_window, window: 512}, extra: "--max_len_ratio 1.6 --words_per_s 4.0"}
+  gist0_w256b: {kwargs: {arm: gist, window: 256, block_size: 256, gist_ckpt: "{ckpt}/gist_v2_W256_b256.pt"}}
+  gist_w256b:  {kwargs: {arm: gist, window: 256, block_size: 256, gist_ckpt: "{ckpt}/gist_v2_W256_b256_dagger.pt"}}
+  gist_w512b:  {kwargs: {arm: gist, window: 512, block_size: 256, gist_ckpt: "{ckpt}/gist_v2_W512_b256_dagger.pt"}}
+  gistlora_w256b: {kwargs: {arm: gist, window: 256, block_size: 256, gist_ckpt: "{ckpt}/gist_v2_W256_b256_lora.pt"}}
+  hw_avg384: {kwargs: {arm: sink_window, window: 2048, head_windows: "{heads}/v2_W256_avg384.json"}}
+  hw_avg512: {kwargs: {arm: sink_window, window: 2048, head_windows: "{heads}/v2_W256_avg512.json"}}
+  te64_w512: {kwargs: {arm: sink_window, window: 512, text_evict_lookback: 64}}
+  te16_w512: {kwargs: {arm: sink_window, window: 512, text_evict_lookback: 16}}
+  full_xl:   {kwargs: {arm: full, max_length: 16384}}
+
+# nanovllm server arms: environment read when the server starts.
+server_arms:
+  srv_full:          {env: {}}
+  srv_full_rsv:      {env: {GISTKV_RESERVE: "1"}}
+  srv_w256b:         {env: {GISTKV_WINDOW: "256"}}
+  srv_w256b_rsv:     {env: {GISTKV_WINDOW: "256", GISTKV_RESERVE: "1"}}
+  srv_w512b:         {env: {GISTKV_WINDOW: "512"}}
+  # gist slots sized to the largest N swept (each slot is charged to the KV pool)
+  srv_gist_w256b:    {env: {GISTKV_WINDOW: "256", GISTKV_GIST_CKPT: "{ckpt}/gist_v2_W256_b256_dagger.pt", GISTKV_GIST_SLOTS: "160"}}
+  srv_gist_w256b_rsv: {env: {GISTKV_WINDOW: "256", GISTKV_GIST_CKPT: "{ckpt}/gist_v2_W256_b256_dagger.pt", GISTKV_GIST_SLOTS: "160", GISTKV_RESERVE: "1"}}
+
+experiments:
+  - id: E0
+    title: Build the evaluation and training sets
+    why: The record used one long text. Every P5 claim uses the pre-registered 40-item long set; XL texts measure 10-20 minute sessions directly instead of projecting them.
+    needs: []
+    resources: {gpu: none, n_gpu: 0, est_gpu_hours: 0, network: "HF datasets, Project Gutenberg, openslr"}
+    steps:
+      - run: python gistkv/scripts/p5_build_sets.py
+    outputs: [gistkv/data/p5/long_set.jsonl, gistkv/data/p5/xl_set.jsonl, gistkv/data/p5/train_texts_x3.jsonl, gistkv/data/p5/reference_clips/]
+    pass: 40 long items, 6 XL items, 41 training texts; training/eval 8-gram overlap is 0 (the script fails otherwise).
+    on_fail: Fix the download or source; never substitute texts silently (EVALS Rule 12).
+
+  - id: E1
+    title: GPU correctness gate
+    why: Proves on real VoxCPM2 weights what the CPU suite proves on tiny models — v2 conditioning replica, parallel-vs-decode gist, every arm generates, the server's paged gist matches its reference.
+    needs: []
+    resources: {gpu: "1x >=40 GB (A100/H100/B200)", n_gpu: 1, est_gpu_hours: 0.5}
+    steps:
+      - run: python -m pytest gistkv/tests/unit -q
+      - run: CUDA_VISIBLE_DEVICES=0 python -m pytest gistkv/tests/gpu -q -x
+    outputs: [pytest output in the experiment log]
+    pass: All CPU and GPU tests pass.
+    on_fail: Stop. Nothing downstream is valid until this passes.
+
+  - id: E2
+    title: Locked training-free baselines on the 40-item set
+    why: Replaces the one-item frontier with CIs, and adds the baselines reviewers will ask for (score-based eviction, KV quantization, server-matching block windows, a length guard).
+    needs: [E0, E1]
+    resources: {gpu: "8x >=40 GB", n_gpu: 8, est_gpu_hours: 56}
+    steps:
+      - grid:
+          arms: [full, w256, w384, w512, w256b, w512b, h2o512, tova512, q8_full, q8_w512, q4_w1024, lg_w512]
+          run: python gistkv/scripts/p5_wer_grid.py --tag {tag} --arm {arm} --set {long_set} --seeds 3 --clone --utmos --save_wavs {RUNS}/p5/wavs/{tag} --shard {shard} --nshards {nshards} --out {RUNS}/p5/grid/e2/{tag} {extra}
+      - run: python gistkv/scripts/p5_summarize.py --name e2_baselines --glob '{RUNS}/p5/grid/e2/*.jsonl' --compare full:w512 full:w512b w512:w512b w512:h2o512 w512:tova512 w512:q8_w512 full:q8_full w512:lg_w512 --out_dir results/p5
+    outputs: [results/p5/e2_baselines.md, results/p5/e2_baselines.json]
+    pass: Full-attention mean-WER CI half-width <= 0.02. Coverage report shows no missing (item, seed) pairs.
+    on_fail: If the CI is wider, add seeds (--seeds 5) before drawing any conclusion.
+
+  - id: E3
+    title: Train the VoxCPM2 gist (teacher data -> gate-only -> one DAgger round)
+    why: The missing headline. v1's recipe (gate-only read, one DAgger round) ported to v2 with the server's block window so the trained gist runs unchanged in nanovllm.
+    needs: [E0, E1]
+    resources: {gpu: "8x >=80 GB (training needs ~60 GB at ~3.5k tokens)", n_gpu: 8, est_gpu_hours: 18}
+    steps:
+      - run: bash gistkv/scripts/p5_v2_gist_pipeline.sh 256 256 {NGPU}
+      - run: bash gistkv/scripts/p5_v2_gist_pipeline.sh 512 256 {NGPU}
+    outputs: ["{RUNS}/p5/ckpt/gist_v2_W256_b256_dagger.pt", "{RUNS}/p5/ckpt/gist_v2_W512_b256_dagger.pt", "*.val.json (held-out relMSE)"]
+    pass: Held-out tail relMSE closes >= 50% of the windowed gap (v1 reached 79%).
+    on_fail: If < 50%, check the teacher data (WER filter kept enough?) and try --steps 3000 before E4.
+
+  - id: E3b
+    title: Gist ablations (state and read)
+    why: Re-establishes on v2 the v1 finding that the read, not the compression, is the bottleneck — needed for the paper's analysis section.
+    needs: [E3]
+    resources: {gpu: "1x >=80 GB", n_gpu: 1, est_gpu_hours: 6}
+    steps:
+      - run: CUDA_VISIBLE_DEVICES=0 python gistkv/scripts/p5_v2_distill_gist.py --window 256 --block_size 256 --mode landmark --nland 16 --train_manifest {RUNS}/p5/data/teacher_train.jsonl --val_manifest {RUNS}/p5/data/teacher_val.jsonl --out {ckpt}/gist_v2_W256_b256_landmark.pt
+      - run: CUDA_VISIBLE_DEVICES=0 python gistkv/scripts/p5_v2_distill_gist.py --window 256 --block_size 256 --gammas 1.0,0.98,0.9 --train_manifest {RUNS}/p5/data/teacher_train.jsonl --val_manifest {RUNS}/p5/data/teacher_val.jsonl --out {ckpt}/gist_v2_W256_b256_multigamma.pt
+      - run: CUDA_VISIBLE_DEVICES=0 python gistkv/scripts/p5_v2_distill_gist.py --window 256 --block_size 256 --gate_only 0 --train_manifest {RUNS}/p5/data/dagger_W256_b256_train.jsonl --init {ckpt}/gist_v2_W256_b256.pt --val_manifest {RUNS}/p5/data/teacher_val.jsonl --out {ckpt}/gist_v2_W256_b256_lora.pt
+    outputs: ["{RUNS}/p5/ckpt/*_landmark.val.json", "*_multigamma.val.json", "*_lora.val.json"]
+    pass: Reported either way (an ablation). Expectation from v1 — landmark ≈ multi-gamma ≈ linear; LoRA lowest teacher-forced error but worst free-running WER (checked in E4).
+    on_fail: n/a — report the numbers.
+
+  - id: E4
+    title: Does the gist tame the v2 tail? (the headline)
+    why: Decides the paper's framing at the 14 December gate.
+    needs: [E2, E3]
+    resources: {gpu: "8x >=40 GB", n_gpu: 8, est_gpu_hours: 19}
+    steps:
+      - grid:
+          arms: [gist0_w256b, gist_w256b, gist_w512b, gistlora_w256b]
+          run: python gistkv/scripts/p5_wer_grid.py --tag {tag} --arm {arm} --set {long_set} --seeds 3 --clone --utmos --save_wavs {RUNS}/p5/wavs/{tag} --shard {shard} --nshards {nshards} --out {RUNS}/p5/grid/e4/{tag} {extra}
+      - run: python gistkv/scripts/p5_summarize.py --name e4_gist --glob '{RUNS}/p5/grid/e2/*.jsonl' '{RUNS}/p5/grid/e4/*.jsonl' --arms full w256b w512b gist0_w256b gist_w256b gist_w512b gistlora_w256b --compare w256b:gist_w256b w512b:gist_w512b gist0_w256b:gist_w256b full:gist_w256b full:gist_w512b --out_dir results/p5
+      - run: python gistkv/scripts/p5_plots.py frontier --summary results/p5/e4_gist.json --out results/p5/figs/frontier.png
+    outputs: [results/p5/e4_gist.md, results/p5/figs/frontier.png]
+    pass: "EVALS.md bands: runaway(gist) <= runaway(full) and paired mean ΔWER(gist − same-window bounded) < 0 with CI excluding 0. 'Matches full' = ΔWER(gist − full) CI includes 0, upper bound <= +0.02."
+    on_fail: Keep Interspeech; frame the paper as the bounded-KV frontier + regime map with the v1 gist as the learned-correction result (publication plan §5 gate).
+
+  - id: E5
+    title: Training-free memory levers — per-head windows and spoken-text eviction
+    why: Two cheap ways to shrink memory further. Per-head windows test whether only some heads need long history; text eviction attacks the text-heavy sink that caps the long-form multiplier at ~1.5x.
+    needs: [E2, E3]
+    resources: {gpu: "8x >=40 GB", n_gpu: 8, est_gpu_hours: 20}
+    steps:
+      - run: CUDA_VISIBLE_DEVICES=0 python gistkv/scripts/p5_head_probe.py --manifest {RUNS}/p5/data/teacher_val.jsonl --window 256 --budgets 384 512 --w_small 256 --w_large 2048 --out {heads}/v2_W256
+      - grid:
+          arms: [hw_avg384, hw_avg512, te64_w512, te16_w512]
+          run: python gistkv/scripts/p5_wer_grid.py --tag {tag} --arm {arm} --set {long_set} --seeds 3 --clone --shard {shard} --nshards {nshards} --out {RUNS}/p5/grid/e5/{tag} {extra}
+      - run: python gistkv/scripts/p5_summarize.py --name e5_levers --glob '{RUNS}/p5/grid/e2/*.jsonl' '{RUNS}/p5/grid/e5/*.jsonl' --arms full w256 w384 w512 hw_avg384 hw_avg512 te64_w512 te16_w512 --compare w384:hw_avg384 w512:hw_avg512 w512:te64_w512 w512:te16_w512 --out_dir results/p5
+    outputs: [results/p5/e5_levers.md, "{RUNS}/p5/heads/*.json"]
+    pass: "A lever is kept if paired ΔWER vs the same-memory plain window has CI upper bound <= +0.01 while kv_mb drops (text eviction) or WER improves at equal average window (per-head)."
+    on_fail: Report as a negative result in the paper's analysis; do not port to the server.
+
+  - id: E6
+    title: Real-server concurrency on VoxCPM2 (memory-bound pool, long sessions)
+    why: Measures the gist IN the serving stack (was only projected), the growth with session length on XL texts, and whether reservation removes preemption and flattens p95.
+    needs: [E0, E1, E3]
+    resources: {gpu: "1 GPU per arm, 80 GB (pool limited to 25%)", n_gpu: 8, est_gpu_hours: 6}
+    steps:
+      - per_arm:
+          arms: [srv_full, srv_full_rsv, srv_w256b, srv_w256b_rsv, srv_w512b, srv_gist_w256b, srv_gist_w256b_rsv]
+          run: python gistkv/scripts/p5_server_bench.py --tag {tag} --set {xl_set} --Ns 8 16 32 48 64 96 128 --gpu_mem 0.25 --max_gen 6000 --max_model_len 12288 --out {RUNS}/p5/server/{tag}.json
+      - per_arm:
+          arms: [srv_full, srv_w256b, srv_gist_w256b]
+          run: python gistkv/scripts/p5_server_bench.py --tag {tag}_wer --set {long_set} --wer 8 --gpu_mem 0.5 --max_gen 2400 --out {RUNS}/p5/server/{tag}_wer.json
+      - run: python gistkv/scripts/p5_plots.py server --bench '{RUNS}/p5/server/*.json' --out results/p5/figs/server.png
+    outputs: ["{RUNS}/p5/server/*.json", results/p5/figs/server.png]
+    pass: srv_gist_w256b max concurrency >= srv_w256b's (the gist costs <= ~5 MB/stream), server-path WER of the gist arm within the E4 CI of gist_w256b, and 0 preemptions in every *_rsv arm.
+    on_fail: If server WER disagrees with E4, the server gist differs from the trained one — rerun E1's paged-gist test and compare per-layer outputs.
+
+  - id: E7
+    title: Quality over 10-20 minute sessions (XL)
+    why: The 8,192-position wall stops full attention; bounded arms must keep going without degrading.
+    needs: [E0, E3]
+    resources: {gpu: "6x >=40 GB", n_gpu: 6, est_gpu_hours: 5}
+    steps:
+      - grid:
+          arms: [full_xl, w512b, gist_w256b]
+          run: python gistkv/scripts/p5_wer_grid.py --tag {tag}_xl --arm {arm} --set {xl_set} --seeds 2 --clone --utmos --max_len 7000 --shard {shard} --nshards {nshards} --out {RUNS}/p5/grid/e7/{tag} {extra}
+      - run: python gistkv/scripts/p5_summarize.py --name e7_xl --glob '{RUNS}/p5/grid/e7/*.jsonl' --out_dir results/p5
+      - run: python gistkv/scripts/p5_plots.py drift --glob '{RUNS}/p5/grid/e7/*.jsonl' --metric wer_curve --out results/p5/figs/drift_xl.png
+    outputs: [results/p5/e7_xl.md, results/p5/figs/drift_xl.png]
+    pass: Bounded arms finish every XL item (no cap hits) and their per-segment WER curve stays flat (last-5-minute mean within +0.05 of the first 5 minutes).
+    on_fail: Report the degradation curve; it bounds the long-session claim.
+
+  - id: E8
+    title: Blinded CMOS listening test
+    why: Perceptual evidence beyond WER/UTMOS. CPU only to build/score; the ratings come from people.
+    needs: [E4]
+    resources: {gpu: none, n_gpu: 0, est_gpu_hours: 0, people: "10 raters x 30 pairs per comparison"}
+    steps:
+      - run: python gistkv/scripts/p5_listening_kit.py build --a_dir {RUNS}/p5/wavs/full --b_dir {RUNS}/p5/wavs/gist_w256b --n 30 --out {RUNS}/p5/cmos/full_vs_gist_w256b
+      - run: python gistkv/scripts/p5_listening_kit.py build --a_dir {RUNS}/p5/wavs/w256b --b_dir {RUNS}/p5/wavs/gist_w256b --n 30 --out {RUNS}/p5/cmos/w256b_vs_gist_w256b
+    outputs: ["{RUNS}/p5/cmos/*/public.csv (send to raters)", "key.json (keep private)"]
+    pass: "After rating: analyze with `p5_listening_kit.py analyze`; CMOS(gist over w256b) > 0 with CI excluding 0, CMOS(gist over full) CI includes 0."
+    on_fail: Report the CMOS as measured.
+
+  - id: E9
+    title: Paper tables and figures
+    why: Every number and figure in the paper comes from a script over committed summaries (EVALS reporting rules).
+    needs: [E2, E4, E5, E6, E7]
+    resources: {gpu: none, n_gpu: 0, est_gpu_hours: 0}
+    steps:
+      - run: python gistkv/scripts/p5_plots.py drift --glob '{RUNS}/p5/grid/e4/*.jsonl' '{RUNS}/p5/grid/e2/full.s*.jsonl' --metric utmos_curve --segment_s 10 --out results/p5/figs/drift_utmos.png
+    outputs: [results/p5/*.md, results/p5/figs/*.png]
+    pass: Tables regenerate from results/p5/*.json without manual edits.
+    on_fail: n/a

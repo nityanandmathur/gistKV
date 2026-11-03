@@ -42,7 +42,7 @@
 <li><a href="#sources">Sources</a>
 </li>
 </ol>
-<div class="toc-extra"><a href="results.html">Results this plan builds on</a><small>Planning note<br>3 November 2026 · ad8174c</small>
+<div class="toc-extra"><a href="experiments.html">GPU experiments (code ready)</a><a href="results.html">Results this plan builds on</a><small>Planning note<br>3 November 2026 · ad8174c</small>
 </div>
 </aside>
 <main id="main">
@@ -239,9 +239,9 @@
 <div class="section-label">07 · Housekeeping</div>
 <h2>Inconsistencies in the record to fix before writing</h2>
 <ul>
-<li><code>results/p4_serving.md</code>, “Honest framing”: it still says the ratio is “modest here (1.13×)”, but the refined headline in the same file is 80 vs 64 = 1.25× (commit <code>04995bf</code>). Pick 1.25× (the finer N grid) and update the stale line.</li>
+<li><code>results/p4_serving.md</code>, “Honest framing”: it said the ratio is “modest here (1.13×)”, but the refined headline in the same file is 80 vs 64 = 1.25× (commit <code>04995bf</code>). <strong>Fixed 3 November 2026</strong> (the line now reads 1.25× and notes the correction).</li>
 <li>v1 window arms differ between runs: W1024 0.519 vs 0.675, W512 0.687 vs 0.716, W256 0.804 vs 0.864, full 0.408/0.418 vs 0.321. Report one matched protocol with CIs. Don't mix tables from different runs in the paper.</li>
-<li><code>README.md</code> refers to <code>task.md</code>, which is not in the repository. Restore it or remove the reference.</li>
+<li><code>README.md</code> refers to <code>task.md</code>, which is not in the repository. It is listed in <code>.gitignore</code>, so it is kept local on purpose; the README now says so.</li>
 <li>The H2 pre-registered gate was overridden (<code>results/SUMMARY.md</code>). The paper should say so openly. Pre-registration with logged deviations is a strength if disclosed.</li>
 </ul>
 </section>

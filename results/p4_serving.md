@@ -33,7 +33,8 @@ p50 0.456 — streams queue for blocks), while bounded stays flat (0.472 ≈ 0.4
 **predictable latency under load**, not just more streams.
 
 ## Honest framing
-- The ratio is **modest here** (1.13×) vs v1's 1.84×, because (a) v2's per-stream KV is 4.8× bigger so
+- The ratio is **modest here** (1.25×, 80 vs 64 on the finer N grid; this line read 1.13× from the earlier
+  N grid until corrected on 2026-11-03) vs v1's 1.84×, because (a) v2's per-stream KV is 4.8× bigger so
   compute and memory limits bind close together (~64–72), and (b) the long benchmark's text sink
   (~1172 patches) dominates, capping the block ratio.
 - **It grows with session length** (both mechanisms scale with context) and with a smaller text prompt
