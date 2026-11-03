@@ -10,6 +10,7 @@ framework, package install, remote font, CDN, or client-side content fetch.
 - `p0_audit.html`, `p1_results.html`, `p2_gist.html`, `serving.html`: historical
   phase reports with their original sections, tables, and figures retained.
 - `proposal.html`: the previous homepage, clearly labeled as a historical proposal.
+- `publication.html`: target venue, reviewer risks, and the plan of next experiments and optimizations.
 - `assets/docs.css`: shared responsive and print styles.
 - `assets/docs.js`: progressive enhancements for printing, section navigation,
   and the illustrative cache-length control. The document works without it.

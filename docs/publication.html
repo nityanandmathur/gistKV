@@ -1,0 +1,272 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="author" content="Nityanand Mathur">
+<meta name="description" content="Where to publish GistKV, what the current evidence supports, the gaps reviewers will find, and a prioritized plan of experiments and optimizations.">
+<meta name="color-scheme" content="light"><title>Publication plan · GistKV</title>
+<link rel="icon" href="assets/favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="assets/docs.css">
+<script defer src="assets/docs.js">
+</script>
+</head>
+<body class=""><a class="skip" href="#main">Skip to content</a>
+<header class="site-header">
+<div class="header-inner">
+<div class="site-identity"><a class="brand" href="index.html" aria-label="GistKV home">Gist<span>KV</span></a><span class="site-author">Nityanand Mathur</span></div>
+<nav class="primary-nav" aria-label="Main navigation"><a href="index.html">Guide</a><a href="algorithms.html">Methods</a><a href="results.html">Results</a>
+</nav>
+<div class="header-actions"><button class="print-button" data-print hidden><svg viewBox="0 0 20 20" fill="none" aria-hidden="true"><path d="M5 7V2h10v5M5 14H2V7h16v7h-3M5 11h10v7H5z" stroke="currentColor" stroke-width="1.4"/><path d="M14 9h2" stroke="currentColor"/></svg>Print this page</button>
+</div>
+</div>
+</header>
+<div class="layout">
+<aside class="toc" aria-label="Table of contents">
+<p class="toc-label">On this page</p>
+<ol>
+<li><a href="#venue">Recommended venue</a>
+</li>
+<li><a href="#landscape">Venue landscape</a>
+</li>
+<li><a href="#story">Paper story</a>
+</li>
+<li><a href="#gaps">Reviewer risks</a>
+</li>
+<li><a href="#plan">Plan to the deadline</a>
+</li>
+<li><a href="#optimise">What to optimize</a>
+</li>
+<li><a href="#hygiene">Record fixes</a>
+</li>
+<li><a href="#sources">Sources</a>
+</li>
+</ol>
+<div class="toc-extra"><a href="results.html">Results this plan builds on</a><small>Planning note<br>3 November 2026 · ad8174c</small>
+</div>
+</aside>
+<main id="main">
+<details class="mobile-contents">
+<summary>On this page</summary>
+<ol>
+<li><a href="#venue">Recommended venue</a>
+</li>
+<li><a href="#landscape">Venue landscape</a>
+</li>
+<li><a href="#story">Paper story</a>
+</li>
+<li><a href="#gaps">Reviewer risks</a>
+</li>
+<li><a href="#plan">Plan to the deadline</a>
+</li>
+<li><a href="#optimise">What to optimize</a>
+</li>
+<li><a href="#hygiene">Record fixes</a>
+</li>
+<li><a href="#sources">Sources</a>
+</li>
+</ol>
+</details>
+<header class="article-header">
+<h1>Publication plan &amp; next steps</h1>
+<p class="lede">Where GistKV should be submitted, which claims the current record can support, and which experiments and optimizations would most strengthen it.</p>
+<div class="meta"><span>Planning note</span><span>VoxCPM-0.5B &amp; VoxCPM2</span><span>3 November 2026</span>
+</div>
+</header>
+<div class="abstract">
+<p><strong>Target Interspeech 2027 (paper deadline 9 February 2027, 14 weeks from this note), and make VoxCPM2 the main result.</strong> The v1 results show how the method works, but its absolute WERs (0.32–0.86) are too high to show the method is usable. On v2, full attention reaches a median WER of 0.057, and W512 roughly matches that median but has a heavier tail. Training the gist on v2 to remove that tail is the one missing experiment that would turn the record into a strong paper.</p>
+<p>This note runs no new experiments. It reads the repository at commit <code>ad8174c</code>, and the venue dates come from web searches on 3 November 2026. Dates marked <em>projected</em> come from deadline trackers, not official calls. Check every date on the official site before planning around it.</p>
+</div>
+
+<section id="venue">
+<div class="section-label">01 · Recommendation</div>
+<h2>Primary target: Interspeech 2027</h2>
+<p><strong>Why it fits.</strong> GistKV is a speech-synthesis systems paper. Its evidence is WER, speaker similarity, drift curves, and serving concurrency for an LLM-based TTS model, which is the kind of evaluation Interspeech reviewers expect. A short-paper format suits one clear mechanism with a focused ablation. The searches found no prior TTS-specific paper that bounds the generation-side KV cache and measures serving concurrency. The nearest work compresses <em>input</em> audio KV for speech-understanding LLMs (WnW, VoxZip). These searches were not exhaustive, so a proper related-work pass is still needed.</p>
+<div class="table-wrap">
+<table>
+<caption>Interspeech 2027 · key facts (verify on the official site)</caption>
+<thead>
+<tr>
+<th scope="col">Item</th>
+<th scope="col">Value</th>
+<th scope="col">Confidence</th>
+</tr>
+</thead>
+<tbody>
+<tr><td>Paper submission</td><td>9 February 2027 (time zone not stated; assume AoE)</td><td>Listed on the official site per search results</td></tr>
+<tr><td>Paper update</td><td>16 February 2027</td><td>Same</td></tr>
+<tr><td>Acceptance notification</td><td>2 June 2027</td><td>Same</td></tr>
+<tr><td>Conference</td><td>São Paulo, Brazil · 29 Aug – 2 Sep 2027 (ISCA page lists 13–17 Sep)</td><td>Sources conflict</td></tr>
+<tr><td>Format</td><td>Recent editions: 4 pages of content + 1 page of references</td><td>Assumed from past years; confirm in the 2027 call</td></tr>
+</tbody>
+</table>
+</div>
+<aside class="note"><strong>Why not wait for a bigger ML venue?</strong> ICML 2027 (projected late January) and NeurIPS 2027 (projected mid-May) would expect results across more than one model family and a credible path to parity with full attention. The record itself concludes that parity needs an architectural change (<code>results/p2_findings.md</code>). With current evidence, the paper is stronger as a focused speech-systems contribution than as a general ML-methods paper.</aside>
+</section>
+
+<section id="landscape">
+<div class="section-label">02 · Alternatives</div>
+<h2>Venue landscape as of 3 November 2026</h2>
+<div class="table-wrap">
+<table>
+<caption>Candidate venues, ordered by fit for the current evidence</caption>
+<thead>
+<tr>
+<th scope="col">Venue</th>
+<th scope="col">Deadline</th>
+<th scope="col">Fit</th>
+<th scope="col">Use it for</th>
+</tr>
+</thead>
+<tbody>
+<tr><td><strong>Interspeech 2027</strong></td><td>9 Feb 2027</td><td>Best</td><td>Main paper: bounded-KV long-form TTS with the v2 gist</td></tr>
+<tr><td>ISCA Speech Synthesis Workshop (SSW14), Maceió</td><td>20 Apr 2027</td><td>Good, synthesis-only audience</td><td>A <em>separate</em>, non-overlapping paper, such as the exposure-bias/co-adaptation analysis or multi-turn contextual gist-append. Its deadline is before Interspeech decisions, so it is not a fallback for the same paper.</td></tr>
+<tr><td>ICML 2027</td><td>Projected ~22–28 Jan 2027 (no official call found)</td><td>Weak now</td><td>Only if a natively trained bounded-cache model closes the gap to full attention</td></tr>
+<tr><td>NeurIPS 2027</td><td>Projected mid-May 2027</td><td>Weak now</td><td>Same condition as ICML. It would overlap the Interspeech review period, so avoid dual submission.</td></tr>
+<tr><td>ACL 2027 via ARR</td><td>Projected January 2027 ARR cycle</td><td>Poor</td><td>Speech synthesis is off-core for ACL reviewers</td></tr>
+<tr><td>ICASSP 2027</td><td>16 Sep 2026 — passed</td><td>Good</td><td>Missed. ICASSP 2028 (likely ~Sep 2027) is a fallback after an Interspeech decision.</td></tr>
+<tr><td>MLSys 2027</td><td>30 Oct 2026 — passed</td><td>Good for a systems version</td><td>Missed. MLSys 2028 suits a systems-heavy version once the gist runs inside the server.</td></tr>
+<tr><td>IEEE/ACM TASLP (journal)</td><td>Rolling</td><td>Good</td><td>The long version with every ablation and negative result, after the conference paper</td></tr>
+</tbody>
+</table>
+</div>
+<p><strong>Suggested sequence.</strong> Interspeech 2027 (February) → if accepted, extend to TASLP; if rejected on 2 June, revise for ICASSP 2028 or, with in-server gist results, MLSys 2028. Post to arXiv at submission time if Interspeech's anonymity policy allows it. Check the 2027 call.</p>
+</section>
+
+<section id="story">
+<div class="section-label">03 · Framing</div>
+<h2>Which story the record supports</h2>
+<ol class="steps">
+<li><strong>Backbone-only surgery is safe.</strong>
+<p>The diffusion head reads no backbone KV history, verified on both v1 and v2. So the cache can be bounded without touching per-patch decoding. This is a clean, reusable observation for next-token-diffusion TTS.</p>
+</li>
+<li><strong>Bounding the KV has a measured quality–memory frontier.</strong>
+<p>In the real paged, continuous-batching server, v1 admits 1.7–2.8× more streams. On v2, 80 vs 64 streams (1.25×), with a flatter p95 RTF. Quality falls as the window shrinks. Present this honestly as a frontier, not a free win.</p>
+</li>
+<li><strong>A gist moves the frontier.</strong>
+<p>On v1, W256 plus a gate-only DAgger gist reaches WER 0.57, against 0.63–0.86 for pure windowing, for +3% memory. <em>The v2 version of this result is the missing headline.</em></p>
+</li>
+<li><strong>Analysis: why the read, not the compression, is the bottleneck.</strong>
+<p>Linear, multi-timescale, and landmark gists all tie at about 79% teacher-forced gap closure. A co-adapted LoRA read amplifies exposure-bias drift (WER 0.96–0.99), and a gate-only read stays stable. This insight is worth a short analysis section.</p>
+</li>
+<li><strong>Regime map.</strong>
+<p>Short utterances are compute-bound: cudagraph decoding gives an 8× speedup, and memory never binds. Long-form and memory-constrained serving is where bounding the KV pays off. Reviewers trust a paper that says plainly where the method does not help.</p>
+</li>
+</ol>
+<p class="source">Sources: <code>results/p0_audit.md</code>, <code>results/voxcpm2_findings.md</code>, <code>results/serving_findings.md</code>, <code>results/p4_serving.md</code>, <code>results/p2_findings.md</code>, <code>results/p4_concurrency.md</code>.</p>
+</section>
+
+<section id="gaps">
+<div class="section-label">04 · Weaknesses</div>
+<h2>What reviewers will flag, ranked</h2>
+<div class="table-wrap">
+<table>
+<caption>Gaps in the current record and how to close them</caption>
+<thead>
+<tr>
+<th scope="col">#</th>
+<th scope="col">Risk</th>
+<th scope="col">Evidence in the repository</th>
+<th scope="col">Fix</th>
+</tr>
+</thead>
+<tbody>
+<tr><td>1</td><td><strong>No trained gist on v2</strong></td><td>v2 results are training-free windowing only. W256 has median WER 0.326 and is broken, and W384/W512 have a heavier tail. No v2 gist training script exists (the <code>p4_v2_*</code> scripts generate, evaluate, and benchmark only).</td><td>Port <code>gist_attn.py</code> and <code>GistState</code> to v2 and train with the gate-only + one-round DAgger recipe (Plan, step 2)</td></tr>
+<tr><td>2</td><td><strong>One long text, few repeats</strong></td><td>The v1 matched frontier uses n=4 per window arm, and the v2 frontier uses one 923-word item, n=8. The same arms move between runs: W1024 scores 0.519 (n=6, <code>serving_findings.md</code>) and 0.675 (n=4, <code>p2_findings.md</code>), and W1024 is worse than W768 in the matched run. With noise this large, “Pareto-dominates” is fragile.</td><td>Evaluate on the pre-registered 40-item long set (<code>EVALS.md</code>) with ≥3 seeds per item. Report bootstrap 95% CIs, the runaway rate, and p90 WER.</td></tr>
+<tr><td>3</td><td><strong>The gist is not in the serving stack</strong></td><td>Measured concurrency covers sink+window eviction in nanovllm. The gist's concurrency is derived from memory geometry, not measured.</td><td>Implement the per-sequence gist state in nanovllm and measure admission and p95 RTF with the gist on</td></tr>
+<tr><td>4</td><td><strong>Missing baselines</strong></td><td>Only StreamingLLM-style sink+window is compared</td><td>Add score-based eviction (H2O/SnapKV/TOVA-style), KV quantization (FP8/INT4), and a DuoAttention-style per-head split. Show that the gist works alongside quantization.</td></tr>
+<tr><td>5</td><td><strong>No perceptual evaluation</strong></td><td>SIG-MOS is a SQUIM proxy, and speaking rate is also a proxy (<code>DEVIATIONS.md</code>)</td><td>A small CMOS/MOS test (e.g., 30 long items × 10 raters) or at least UTMOS, plus speaker-similarity drift curves</td></tr>
+<tr><td>6</td><td><strong>One model family</strong></td><td>VoxCPM v1 and v2 only</td><td>If time allows, a second autoregressive TTS model, after first checking whether its decoder also avoids reading the backbone KV. Otherwise, state the limit.</td></tr>
+<tr><td>7</td><td><strong>Reproducibility</strong></td><td>Checkpoints and artifacts are on <em>private</em> Hugging Face repositories, and scripts contain hard-coded paths</td><td>Release checkpoints, eval manifests, and a one-command reproduction script with the camera-ready version</td></tr>
+</tbody>
+</table>
+</div>
+</section>
+
+<section id="plan">
+<div class="section-label">05 · Schedule</div>
+<h2>14-week plan to 9 February 2027</h2>
+<div class="table-wrap">
+<table>
+<caption>Steps, each with a verifiable exit check</caption>
+<thead>
+<tr>
+<th scope="col">Weeks</th>
+<th scope="col">Step</th>
+<th scope="col">Verify</th>
+</tr>
+</thead>
+<tbody>
+<tr><td>1–2<br>3–16 Nov</td><td><strong>Lock the evaluation.</strong> Fix the multi-item long set, seeds, metrics, and CIs. Re-run v2 full/W512/W384/W256 on it. Add the training-free baselines from risk 4.</td><td>Full-attention CI width under ±0.02 WER. Baseline table complete.</td></tr>
+<tr><td>3–6<br>17 Nov – 14 Dec</td><td><strong>v2 gist.</strong> Port the gist to both v2 backbones. The residual LM has no RoPE (easier), and the base LM uses longrope. Train gate-only, then one DAgger round, at W256 and W384. Evaluate under CFG 2.0, as <code>voxcpm2_findings.md</code> requires.</td><td>Decode-equivalence test (as <code>test_gist_decode_equiv.py</code>). W384+gist tail runaway rate ≤ full's. W256+gist median moves toward 0.06.</td></tr>
+<tr><td>7–9<br>15 Dec – 4 Jan</td><td><strong>Gist in the server, and longer sessions.</strong> Implement the gist in nanovllm. Measure concurrency on a memory-bound pool with texts long enough for 10–20 min sessions, so the growth with length is measured rather than projected.</td><td>Measured multiplier at ≥10 min. p95 RTF curve, full vs bounded vs gist.</td></tr>
+<tr><td>10–11<br>5–18 Jan</td><td><strong>Perceptual evaluation and ablations.</strong> CMOS/UTMOS, speaker-similarity drift, gist-state ablation (linear/multi-γ/landmark), read ablation (gate-only vs LoRA).</td><td>Every number in the paper traces to <code>EVALS.md</code></td></tr>
+<tr><td>12–14<br>19 Jan – 9 Feb</td><td><strong>Writing and release prep.</strong> Abstract, figures (frontier, regime map, drift curves), related work, internal review, arXiv.</td><td>Draft frozen by 2 Feb. One week of buffer.</td></tr>
+</tbody>
+</table>
+</div>
+<aside class="note caution"><strong>Decision gate on 14 December.</strong> If the v2 gist does not reduce the W384/W512 tail, keep the Interspeech target. Reframe the paper as the bounded-KV frontier and serving regime map, with the v1 gist as the learned-correction result and the read-bottleneck analysis. Do not start ICML work in parallel; the timelines collide. Budget: the earlier agreed cap was 2,000 B200-GPU-hours for P2. Set a fresh cap for this push before step 2.</aside>
+</section>
+
+<section id="optimise">
+<div class="section-label">06 · Levers</div>
+<h2>What to optimize, and how</h2>
+<p>These levers are ordered by expected effect on the paper's headline numbers. Each is a hypothesis to test, not a measured result.</p>
+<h3>Quality at a bounded footprint</h3>
+<ul>
+<li><strong>Train the v2 gist on the tail.</strong> The v1 lesson was that the read must be a bounded correction. Keep gate-only, warm-start from zero gates, and use DAgger on v2's own long generations. Weight the DAgger set toward the runs that degrade, since the tail is the target.</li>
+<li><strong>Allocate the window per head.</strong> v2 has 28 base layers × 2 KV heads. If only some heads need long-range history (as DuoAttention found for text LLMs), give those heads a long window or full KV and keep the rest at W256. Probe this with attention-mass statistics first, which is cheap and needs no training.</li>
+<li><strong>Detect and recover from runaway generation.</strong> Both full and bounded runs sometimes run away. A cheap online detector, such as repetition in the latent stream or a stop-probability anomaly, could trigger a re-anchor and would cut the tail for every arm.</li>
+</ul>
+<h3>Memory per stream</h3>
+<ul>
+<li><strong>Evict text that has already been spoken.</strong> In long-form, the text sink dominates (about 1,172 text patches against 1,425 audio patches on the v2 benchmark). That is why the measured multiplier is only 1.54× there, against 2.6× with a short prompt. Feeding text in sentence chunks and evicting spoken text beyond a short look-back would bound the sink too. This could be the largest single memory lever for long-form. Test it carefully, because the model aligns to text through attention.</li>
+<li><strong>Quantize the KV.</strong> FP8 or INT4 KV is orthogonal to windowing and roughly halves or quarters bytes again. Measure its effect on WER alongside eviction.</li>
+<li><strong>Right-size the preallocated buffer.</strong> v2 preallocates 302 MB (8,192 slots) per stream. A physically bounded buffer of sink + window + gist is what actually frees memory; attention masking alone does not.</li>
+</ul>
+<h3>Compute: short utterances</h3>
+<ul>
+<li>Short utterances are compute-bound (about 128–256 streams), so memory work will not raise their concurrency. The levers are fewer diffusion timesteps, distilling CFG into one pass (CFG runs the head twice), consistency distillation of the local DiT, and graph capture. In nanovllm, compiling was net-negative, so keep cudagraphs there. These are product optimizations. In the paper, they belong in the regime map, not the headline.</li>
+</ul>
+<h3>Serving</h3>
+<ul>
+<li><strong>Admission control from a known footprint.</strong> A bounded stream's maximum block count is known when it is admitted. The scheduler can reserve it exactly, avoiding preemption and keeping p95 flat. Make the predictable tail latency a headline serving claim.</li>
+<li><strong>Handle preemption with windowed re-prefill.</strong> The summary notes this as an unhandled edge case. Fix it before reporting load-test results.</li>
+</ul>
+</section>
+
+<section id="hygiene">
+<div class="section-label">07 · Housekeeping</div>
+<h2>Inconsistencies in the record to fix before writing</h2>
+<ul>
+<li><code>results/p4_serving.md</code>, “Honest framing”: it still says the ratio is “modest here (1.13×)”, but the refined headline in the same file is 80 vs 64 = 1.25× (commit <code>04995bf</code>). Pick 1.25× (the finer N grid) and update the stale line.</li>
+<li>v1 window arms differ between runs: W1024 0.519 vs 0.675, W512 0.687 vs 0.716, W256 0.804 vs 0.864, full 0.408/0.418 vs 0.321. Report one matched protocol with CIs. Don't mix tables from different runs in the paper.</li>
+<li><code>README.md</code> refers to <code>task.md</code>, which is not in the repository. Restore it or remove the reference.</li>
+<li>The H2 pre-registered gate was overridden (<code>results/SUMMARY.md</code>). The paper should say so openly. Pre-registration with logged deviations is a strength if disclosed.</li>
+</ul>
+</section>
+
+<section id="sources">
+<div class="section-label">08 · Evidence</div>
+<h2>Sources</h2>
+<p>Venue information comes from web searches on 3 November 2026. Some official pages (interspeech2027.org, linguistlist.org) could not be fetched from the analysis environment. Their dates are taken from search-result summaries and must be confirmed.</p>
+<ul>
+<li><a href="https://interspeech2027.org/">Interspeech 2027 home page</a> · <a href="https://mldeadlines.com/conference/interspeech-2027/">mldeadlines: Interspeech 2027</a> · <a href="https://www.isca-speech.org/Upcoming-Interspeech">ISCA upcoming Interspeech</a></li>
+<li><a href="https://linguistlist.org/issues/37/2247/">SSW14 @ Interspeech 2027 call (LINGUIST List)</a></li>
+<li><a href="https://2027.ieeeicassp.org/?p=3718">ICASSP 2027 call for papers</a></li>
+<li><a href="https://mlsys.org/Conferences/2027/Dates">MLSys 2027 dates</a></li>
+<li><a href="https://reviewpaper.ai/deadlines/icml-2027">ICML 2027 projected dates</a> · <a href="https://www.opencurious.com/ai-conference-deadlines/neurips-2027">NeurIPS 2027 projected dates</a> · <a href="https://www.opencurious.com/ai-conference-deadlines/acl-2027">ACL 2027 projected dates</a></li>
+<li>Related work to read in full: <a href="https://arxiv.org/pdf/2608.22704">WnW (long-form speech-LLM KV)</a>, <a href="https://arxiv.org/pdf/2608.08569">VoxZip (audio KV compression)</a>, <a href="https://arxiv.org/pdf/2607.06827">KV compression for speech LLMs</a>, <a href="https://arxiv.org/abs/2602.01801">temporal cache compression for autoregressive video</a>, <a href="https://proceedings.iclr.cc/paper_files/paper/2025/file/5c1ddd2e59df46fd2aa85c833b1b36ed-Paper-Conference.pdf">DuoAttention</a></li>
+</ul>
+<p class="source">Repository evidence: <code>results/SUMMARY.md</code>, <code>p2_findings.md</code>, <code>serving_findings.md</code>, <code>voxcpm2_findings.md</code>, <code>p4_concurrency.md</code>, <code>p4_serving.md</code>, <code>p4_contextual.md</code>, <code>DEVIATIONS.md</code>, <code>EVALS.md</code>.</p>
+<div class="reading-links"><a href="results.html">Read the complete results →</a><a href="index.html">Back to the guide →</a>
+</div>
+</section>
+</main>
+</div>
+<footer class="site-footer"><span>GistKV · Research documentation<br>Planning note on repository revision ad8174c</span>
+<nav aria-label="Footer navigation"><a href="print.html">Print the complete guide</a><a href="https://github.com/nityanandmathur/gistKV">Repository</a><a href="#main">Back to top</a>
+</nav>
+</footer>
+</body>
+</html>
