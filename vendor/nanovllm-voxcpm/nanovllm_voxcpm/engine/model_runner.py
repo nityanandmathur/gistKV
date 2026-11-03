@@ -127,6 +127,8 @@ class RunnerTask(Generic[PlayloadType]):
         block_size: int,
         custom_payload: PlayloadType = None,
         adapter_id: int | None = None,
+        gist_slot: int = -1,
+        gist_fold_blocks: list[int] | None = None,
     ):
         self.block_table = block_table
         self.seq_length = seq_length
@@ -134,6 +136,8 @@ class RunnerTask(Generic[PlayloadType]):
         self.custom_payload = custom_payload
         self.block_size = block_size
         self.adapter_id = adapter_id
+        self.gist_slot = gist_slot                      # GistKV: GistPool slot (-1 = no gist)
+        self.gist_fold_blocks = gist_fold_blocks or []  # GistKV: evicted blocks to fold first
 
     @property
     def num_blocks(self):
@@ -225,6 +229,7 @@ class BaseModelRunner:
         torch.set_default_device("cuda")
         self.init_model(self._config.model_config, self._config.model)
         self.warmup_model()
+        self.gist_pool = self._init_gist_pool()   # before the KV budget is computed, so it is charged
         self.allocate_kv_cache()
         if not self.enforce_eager:
             self.capture_cudagraph()
@@ -243,6 +248,23 @@ class BaseModelRunner:
     @property
     def dtype(self) -> torch.dtype:
         raise NotImplementedError()
+
+    def _init_gist_pool(self):
+        """GistKV server gist (GISTKV_GIST_CKPT): one GistPool over the causal attention layers."""
+        from nanovllm_voxcpm.engine.gist_pool import ENV_CKPT, GistPool, gist_enabled, load_gates, num_gist_slots
+        if not gist_enabled():
+            return None
+        if self.world_size != 1:
+            raise ValueError("GistKV server gist supports tensor_parallel_size=1 only")
+        window = int(os.environ.get("GISTKV_WINDOW", "0"))
+        if window <= 0:
+            raise ValueError("GISTKV_GIST_CKPT needs GISTKV_WINDOW > 0 (the gist reads evicted KV)")
+        layers = [m for m in self.model.modules() if isinstance(m, Attention) and m.is_causal]
+        gates = load_gates(os.environ[ENV_CKPT], window, self.block_size)
+        pool = GistPool(layers, [g.to(self.dtype) for g in gates], num_gist_slots(self._config.max_num_seqs))
+        print(f"[GistKV] server gist on {len(layers)} layers, {pool.n_slots} slots, "
+              f"{pool.bytes_per_slot() / 1e6:.2f} MB/slot", flush=True)
+        return pool
 
     def init_model(self, model_config, model_path: str):
         raise NotImplementedError()
@@ -593,6 +615,8 @@ class BaseModelRunner:
         return torch.tensor(block_tables_list, dtype=torch.int32, pin_memory=True).cuda(non_blocking=True)
 
     def prepare_prefill_context(self, seqs: list[RunnerTask]):
+        if self.gist_pool is not None:   # a (re)prefill starts the stream's gist from zero
+            self.gist_pool.reset([s.gist_slot for s in seqs if s.gist_slot >= 0])
         positions_list: list[int] = []
         cu_seqlens_q_list: list[int] = [0]
         cu_seqlens_k_list: list[int] = [0]
@@ -654,11 +678,20 @@ class BaseModelRunner:
         slot_mapping = torch.tensor(slot_mapping_list, dtype=torch.int32, pin_memory=True).cuda(non_blocking=True)
         context_lens = torch.tensor(context_lens_list, dtype=torch.int32, pin_memory=True).cuda(non_blocking=True)
         block_tables = self.prepare_block_tables(seqs)
+        gist_slots = None
+        if self.gist_pool is not None:
+            # Fold the blocks the scheduler evicted for this step BEFORE the forward can
+            # overwrite them (see engine/gist_pool.py "Ordering contract").
+            pairs = [(s.gist_slot, b) for s in seqs if s.gist_slot >= 0 for b in s.gist_fold_blocks]
+            self.gist_pool.fold([p[0] for p in pairs], [p[1] for p in pairs])
+            gist_slots = torch.tensor([s.gist_slot if s.gist_slot >= 0 else self.gist_pool.dummy for s in seqs],
+                                      dtype=torch.int64, pin_memory=True).cuda(non_blocking=True)
         set_context(
             False,
             slot_mapping=slot_mapping,
             context_lens=context_lens,
             block_tables=block_tables,
+            gist_slots=gist_slots,
         )
         for domain, lora_context in self._build_lora_contexts(seqs, [1 for _ in seqs]).items():
             set_lora_context(lora_context, domain=domain)
@@ -780,6 +813,8 @@ class BaseModelRunner:
         slot_mapping = torch.zeros(max_bs, dtype=torch.int32)
         context_lens = torch.zeros(max_bs, dtype=torch.int32)
         block_tables = torch.zeros(max_bs, max_num_blocks, dtype=torch.int32)
+        gist_slots = (torch.full((max_bs,), self.gist_pool.dummy, dtype=torch.int64)
+                      if self.gist_pool is not None else None)
         max_lora_buckets = self.max_loras + 1
         lora_domains = {
             LM_LORA_DOMAIN: self._make_graph_domain_buffers(max_bs, max_lora_buckets),
@@ -805,6 +840,7 @@ class BaseModelRunner:
                 slot_mapping=slot_mapping[:bs],
                 context_lens=context_lens[:bs],
                 block_tables=block_tables[:bs],
+                gist_slots=None if gist_slots is None else gist_slots[:bs],
             )
             self._set_graph_lora_contexts(
                 {"lora_domains": lora_domains},
@@ -845,6 +881,7 @@ class BaseModelRunner:
                     slot_mapping=slot_mapping[:bs],
                     context_lens=context_lens[:bs],
                     block_tables=block_tables[:bs],
+                    gist_slots=None if gist_slots is None else gist_slots[:bs],
                 )
                 self._set_graph_lora_contexts({"lora_domains": lora_domains}, dummy_contexts)
                 if isinstance(outputs, torch.Tensor):
@@ -868,6 +905,7 @@ class BaseModelRunner:
             block_tables=block_tables,
             lora_domains=lora_domains,
             outputs=outputs,
+            gist_slots=gist_slots,
         )
 
     @torch.inference_mode()
@@ -900,6 +938,9 @@ class BaseModelRunner:
             graph_vars["context_lens"].zero_()
             graph_vars["context_lens"][:bs] = context.context_lens
             graph_vars["block_tables"][:bs, : context.block_tables.size(1)] = context.block_tables
+            if graph_vars["gist_slots"] is not None:
+                graph_vars["gist_slots"].fill_(self.gist_pool.dummy)
+                graph_vars["gist_slots"][:bs] = context.gist_slots
             self._set_graph_lora_contexts(graph_vars, lora_contexts)
             graph.replay()
             if isinstance(graph_vars["outputs"], torch.Tensor):

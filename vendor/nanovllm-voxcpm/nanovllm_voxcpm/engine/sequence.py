@@ -97,6 +97,14 @@ class Sequence(Generic[PlayloadType]):
         # sink_blocks: pinned prefix blocks; window_blocks: retained trailing blocks.
         self.sink_blocks = 0
         self.window_blocks = 0
+        # GistKV gist (GISTKV_GIST_CKPT): slot in the runner's GistPool (-1 = none) and the
+        # blocks evicted while building this step, folded by the runner before the forward.
+        self.gist_eligible = False
+        self.gist_slot = -1
+        self.gist_pending: list[int] = []
+        # GistKV admission reservation (GISTKV_RESERVE=1): the most blocks this sequence can
+        # ever hold (0 = unknown -> reserve only what it holds now).
+        self.max_blocks = 0
 
     def __len__(self):
         return self.num_tokens

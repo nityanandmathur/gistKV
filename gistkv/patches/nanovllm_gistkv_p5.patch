@@ -1,0 +1,471 @@
+diff --git a/nanovllm_voxcpm/engine/block_manager.py b/nanovllm_voxcpm/engine/block_manager.py
+index 82c5dc4..aff2c06 100644
+--- a/nanovllm_voxcpm/engine/block_manager.py
++++ b/nanovllm_voxcpm/engine/block_manager.py
+@@ -197,6 +197,8 @@ class BlockManager:
+         keep = seq.sink_blocks + seq.window_blocks
+         while len(seq.block_table) > keep:
+             block_id = seq.block_table.pop(seq.sink_blocks)  # oldest non-sink block
++            if seq.gist_slot >= 0:
++                seq.gist_pending.append(block_id)            # folded by the runner before reuse
+             block = self.blocks[block_id]
+             if block.hash != -1 and self.hash_to_block_id.get(block.hash) == block_id:
+                 del self.hash_to_block_id[block.hash]
+diff --git a/nanovllm_voxcpm/engine/gist_pool.py b/nanovllm_voxcpm/engine/gist_pool.py
+new file mode 100644
+index 0000000..8628370
+--- /dev/null
++++ b/nanovllm_voxcpm/engine/gist_pool.py
+@@ -0,0 +1,118 @@
++"""GistKV gist inside the paged server (VoxCPM2 / nanovllm), enabled by GISTKV_GIST_CKPT.
++
++The bounded cache already frees middle KV blocks (BlockManager.evict_middle). With the
++gist, every freed block is first FOLDED into a fixed-size per-sequence state, per
++causal attention layer and KV head:
++
++    S += Σ_t φ(k_t) v_tᵀ      z += Σ_t φ(k_t)        φ = elu + 1
++
++and every decode step adds the trained, gated readout to the window attention:
++
++    o += gate ⊙ φ(q)ᵀ S / (φ(q)ᵀ z)
++
++This is the server twin of gistkv/src/cache/gist_state.py (same math; keys and queries
++are post-RoPE in both). State lives in a slot pool [n_slots + 1, Hkv, d, d] (fp32);
++slot n_slots is an all-zero dummy used by padded CUDA-graph rows and non-gist streams.
++
++Ordering contract (why folding is safe): the scheduler frees blocks while it builds a
++decode batch; the runner folds them in prepare_decode_context, BEFORE the model forward
++writes any new KV. A freed block can only be overwritten by that forward, so the fold
++always reads the evicted sequence's data.
++"""
++import os
++
++import torch
++import torch.nn.functional as F
++
++ENV_CKPT = "GISTKV_GIST_CKPT"
++ENV_SLOTS = "GISTKV_GIST_SLOTS"
++
++
++def gist_enabled() -> bool:
++    return bool(os.environ.get(ENV_CKPT))
++
++
++def num_gist_slots(max_num_seqs: int) -> int:
++    # Streams can outnumber max_num_seqs (decode round-robins over all running streams),
++    # so the slot count is its own knob; admission waits when every slot is taken.
++    return int(os.environ.get(ENV_SLOTS, 2 * max_num_seqs))
++
++
++def phi(x: torch.Tensor) -> torch.Tensor:
++    return F.elu(x) + 1.0
++
++
++def fold_blocks(k_blocks: torch.Tensor, v_blocks: torch.Tensor):
++    """[n, block, Hkv, d] post-RoPE keys / values -> (dS [n,Hkv,d,d], dz [n,Hkv,d]) in fp32."""
++    kf = phi(k_blocks.float())
++    return torch.einsum("nthd,nthe->nhde", kf, v_blocks.float()), kf.sum(1)
++
++
++def gist_read(q: torch.Tensor, S: torch.Tensor, z: torch.Tensor, gate: torch.Tensor, eps: float = 1e-6):
++    """q [B,Hq,d] post-RoPE; S [B,Hkv,d,d], z [B,Hkv,d] fp32; gate [Hq,d] -> gated readout [B,Hq,d]."""
++    B, hq, d = q.shape
++    hkv = S.shape[1]
++    rep = hq // hkv
++    qf = phi(q.float()).view(B, hkv, rep, d)              # query head h reads kv head h // rep
++    num = torch.einsum("bgrd,bgde->bgre", qf, S)
++    den = (qf * z.unsqueeze(2)).sum(-1, keepdim=True).clamp(min=eps)
++    return (gate.float().view(1, hkv, rep, d) * num / den).reshape(B, hq, d).to(q.dtype)
++
++
++class GistPool:
++    """Per-slot gist state for a list of causal Attention layers (base_lm then residual_lm)."""
++
++    def __init__(self, layers, gates, n_slots: int, device="cuda"):
++        if len(layers) != len(gates):
++            raise ValueError(f"{len(gates)} gates for {len(layers)} causal attention layers")
++        self.n_slots = n_slots
++        self.dummy = n_slots
++        self.layers = list(layers)
++        self.S, self.z, self.gate = [], [], []
++        for i, (attn, g) in enumerate(zip(self.layers, gates)):
++            if g.numel() != attn.num_heads * attn.head_dim:
++                raise ValueError(f"layer {i}: gate {tuple(g.shape)} does not match {attn.num_heads}x{attn.head_dim}")
++            self.S.append(torch.zeros(n_slots + 1, attn.num_kv_heads, attn.head_dim, attn.head_dim,
++                                      dtype=torch.float32, device=device))
++            self.z.append(torch.zeros(n_slots + 1, attn.num_kv_heads, attn.head_dim, dtype=torch.float32, device=device))
++            self.gate.append(g.reshape(attn.num_heads, attn.head_dim).to(device))
++            attn.gist, attn.gist_idx = self, i
++
++    def bytes_per_slot(self) -> int:
++        return sum(s[0].numel() * s.element_size() + z[0].numel() * z.element_size() for s, z in zip(self.S, self.z))
++
++    def reset(self, slots):
++        if not slots:
++            return
++        idx = torch.tensor(slots, dtype=torch.long, device=self.S[0].device)
++        for S, z in zip(self.S, self.z):
++            S.index_fill_(0, idx, 0.0)
++            z.index_fill_(0, idx, 0.0)
++
++    def fold(self, slots, block_ids):
++        """Fold whole evicted blocks (block_ids[i] belongs to slots[i]) into every layer."""
++        if not block_ids:
++            return
++        dev = self.S[0].device
++        sl = torch.tensor(slots, dtype=torch.long, device=dev)
++        bl = torch.tensor(block_ids, dtype=torch.long, device=dev)
++        for attn, S, z in zip(self.layers, self.S, self.z):
++            dS, dz = fold_blocks(attn.k_cache.index_select(0, bl), attn.v_cache.index_select(0, bl))
++            S.index_add_(0, sl, dS)
++            z.index_add_(0, sl, dz)
++
++    def read(self, layer_idx: int, q: torch.Tensor, slots: torch.Tensor) -> torch.Tensor:
++        return gist_read(q, self.S[layer_idx].index_select(0, slots), self.z[layer_idx].index_select(0, slots),
++                         self.gate[layer_idx])
++
++
++def load_gates(path: str, window: int, block_size: int):
++    """Gate list from a p5_v2_distill_gist.py checkpoint; refuses mismatched training geometry."""
++    ck = torch.load(path, map_location="cpu")
++    meta = ck.get("meta", {})
++    if meta.get("mode", "linear") != "linear":
++        raise ValueError("server gist supports the single-timescale linear gist only")
++    for key, want in (("window", window), ("block_size", block_size)):
++        if key in meta and meta[key] != want:   # an exact-window gist (block_size None) is a mismatch too
++            raise ValueError(f"gist trained with {key}={meta[key]} but the server runs {key}={want}")
++    return ck["gate"]
+diff --git a/nanovllm_voxcpm/engine/model_runner.py b/nanovllm_voxcpm/engine/model_runner.py
+index 88065b9..bb5962f 100644
+--- a/nanovllm_voxcpm/engine/model_runner.py
++++ b/nanovllm_voxcpm/engine/model_runner.py
+@@ -127,6 +127,8 @@ class RunnerTask(Generic[PlayloadType]):
+         block_size: int,
+         custom_payload: PlayloadType = None,
+         adapter_id: int | None = None,
++        gist_slot: int = -1,
++        gist_fold_blocks: list[int] | None = None,
+     ):
+         self.block_table = block_table
+         self.seq_length = seq_length
+@@ -134,6 +136,8 @@ class RunnerTask(Generic[PlayloadType]):
+         self.custom_payload = custom_payload
+         self.block_size = block_size
+         self.adapter_id = adapter_id
++        self.gist_slot = gist_slot                      # GistKV: GistPool slot (-1 = no gist)
++        self.gist_fold_blocks = gist_fold_blocks or []  # GistKV: evicted blocks to fold first
+ 
+     @property
+     def num_blocks(self):
+@@ -225,6 +229,7 @@ class BaseModelRunner:
+         torch.set_default_device("cuda")
+         self.init_model(self._config.model_config, self._config.model)
+         self.warmup_model()
++        self.gist_pool = self._init_gist_pool()   # before the KV budget is computed, so it is charged
+         self.allocate_kv_cache()
+         if not self.enforce_eager:
+             self.capture_cudagraph()
+@@ -244,6 +249,23 @@ class BaseModelRunner:
+     def dtype(self) -> torch.dtype:
+         raise NotImplementedError()
+ 
++    def _init_gist_pool(self):
++        """GistKV server gist (GISTKV_GIST_CKPT): one GistPool over the causal attention layers."""
++        from nanovllm_voxcpm.engine.gist_pool import ENV_CKPT, GistPool, gist_enabled, load_gates, num_gist_slots
++        if not gist_enabled():
++            return None
++        if self.world_size != 1:
++            raise ValueError("GistKV server gist supports tensor_parallel_size=1 only")
++        window = int(os.environ.get("GISTKV_WINDOW", "0"))
++        if window <= 0:
++            raise ValueError("GISTKV_GIST_CKPT needs GISTKV_WINDOW > 0 (the gist reads evicted KV)")
++        layers = [m for m in self.model.modules() if isinstance(m, Attention) and m.is_causal]
++        gates = load_gates(os.environ[ENV_CKPT], window, self.block_size)
++        pool = GistPool(layers, [g.to(self.dtype) for g in gates], num_gist_slots(self._config.max_num_seqs))
++        print(f"[GistKV] server gist on {len(layers)} layers, {pool.n_slots} slots, "
++              f"{pool.bytes_per_slot() / 1e6:.2f} MB/slot", flush=True)
++        return pool
++
+     def init_model(self, model_config, model_path: str):
+         raise NotImplementedError()
+ 
+@@ -593,6 +615,8 @@ class BaseModelRunner:
+         return torch.tensor(block_tables_list, dtype=torch.int32, pin_memory=True).cuda(non_blocking=True)
+ 
+     def prepare_prefill_context(self, seqs: list[RunnerTask]):
++        if self.gist_pool is not None:   # a (re)prefill starts the stream's gist from zero
++            self.gist_pool.reset([s.gist_slot for s in seqs if s.gist_slot >= 0])
+         positions_list: list[int] = []
+         cu_seqlens_q_list: list[int] = [0]
+         cu_seqlens_k_list: list[int] = [0]
+@@ -654,11 +678,20 @@ class BaseModelRunner:
+         slot_mapping = torch.tensor(slot_mapping_list, dtype=torch.int32, pin_memory=True).cuda(non_blocking=True)
+         context_lens = torch.tensor(context_lens_list, dtype=torch.int32, pin_memory=True).cuda(non_blocking=True)
+         block_tables = self.prepare_block_tables(seqs)
++        gist_slots = None
++        if self.gist_pool is not None:
++            # Fold the blocks the scheduler evicted for this step BEFORE the forward can
++            # overwrite them (see engine/gist_pool.py "Ordering contract").
++            pairs = [(s.gist_slot, b) for s in seqs if s.gist_slot >= 0 for b in s.gist_fold_blocks]
++            self.gist_pool.fold([p[0] for p in pairs], [p[1] for p in pairs])
++            gist_slots = torch.tensor([s.gist_slot if s.gist_slot >= 0 else self.gist_pool.dummy for s in seqs],
++                                      dtype=torch.int64, pin_memory=True).cuda(non_blocking=True)
+         set_context(
+             False,
+             slot_mapping=slot_mapping,
+             context_lens=context_lens,
+             block_tables=block_tables,
++            gist_slots=gist_slots,
+         )
+         for domain, lora_context in self._build_lora_contexts(seqs, [1 for _ in seqs]).items():
+             set_lora_context(lora_context, domain=domain)
+@@ -780,6 +813,8 @@ class BaseModelRunner:
+         slot_mapping = torch.zeros(max_bs, dtype=torch.int32)
+         context_lens = torch.zeros(max_bs, dtype=torch.int32)
+         block_tables = torch.zeros(max_bs, max_num_blocks, dtype=torch.int32)
++        gist_slots = (torch.full((max_bs,), self.gist_pool.dummy, dtype=torch.int64)
++                      if self.gist_pool is not None else None)
+         max_lora_buckets = self.max_loras + 1
+         lora_domains = {
+             LM_LORA_DOMAIN: self._make_graph_domain_buffers(max_bs, max_lora_buckets),
+@@ -805,6 +840,7 @@ class BaseModelRunner:
+                 slot_mapping=slot_mapping[:bs],
+                 context_lens=context_lens[:bs],
+                 block_tables=block_tables[:bs],
++                gist_slots=None if gist_slots is None else gist_slots[:bs],
+             )
+             self._set_graph_lora_contexts(
+                 {"lora_domains": lora_domains},
+@@ -845,6 +881,7 @@ class BaseModelRunner:
+                     slot_mapping=slot_mapping[:bs],
+                     context_lens=context_lens[:bs],
+                     block_tables=block_tables[:bs],
++                    gist_slots=None if gist_slots is None else gist_slots[:bs],
+                 )
+                 self._set_graph_lora_contexts({"lora_domains": lora_domains}, dummy_contexts)
+                 if isinstance(outputs, torch.Tensor):
+@@ -868,6 +905,7 @@ class BaseModelRunner:
+             block_tables=block_tables,
+             lora_domains=lora_domains,
+             outputs=outputs,
++            gist_slots=gist_slots,
+         )
+ 
+     @torch.inference_mode()
+@@ -900,6 +938,9 @@ class BaseModelRunner:
+             graph_vars["context_lens"].zero_()
+             graph_vars["context_lens"][:bs] = context.context_lens
+             graph_vars["block_tables"][:bs, : context.block_tables.size(1)] = context.block_tables
++            if graph_vars["gist_slots"] is not None:
++                graph_vars["gist_slots"].fill_(self.gist_pool.dummy)
++                graph_vars["gist_slots"][:bs] = context.gist_slots
+             self._set_graph_lora_contexts(graph_vars, lora_contexts)
+             graph.replay()
+             if isinstance(graph_vars["outputs"], torch.Tensor):
+diff --git a/nanovllm_voxcpm/engine/scheduler.py b/nanovllm_voxcpm/engine/scheduler.py
+index 9fd7d35..e1697d1 100644
+--- a/nanovllm_voxcpm/engine/scheduler.py
++++ b/nanovllm_voxcpm/engine/scheduler.py
+@@ -60,6 +60,7 @@ returned sequences via the model runner. Model-specific postprocessing sets
+ :meth:`Scheduler.finish` to deallocate KV resources and remove the request.
+ """
+ 
++import os
+ from collections import deque
+ 
+ from nanovllm_voxcpm.config import Config
+@@ -77,6 +78,34 @@ class Scheduler:
+         self.callbacks = callbacks
+ 
+         self._id_to_seq: dict[str, Sequence] = {}
++        # GistKV: gist slots (GISTKV_GIST_CKPT), admission reservation (GISTKV_RESERVE=1).
++        from nanovllm_voxcpm.engine.gist_pool import gist_enabled, num_gist_slots
++        self.gist_enabled = gist_enabled()
++        self._free_gist_slots = list(range(num_gist_slots(config.max_num_seqs) - 1, -1, -1)) if self.gist_enabled else []
++        self.reserve = os.environ.get("GISTKV_RESERVE", "0") == "1"
++        self.num_preemptions = 0
++
++    @staticmethod
++    def _max_blocks(seq: Sequence) -> int:
++        return seq.max_blocks if seq.max_blocks > 0 else max(seq.num_blocks, len(seq.block_table))
++
++    def _admissible(self, seq: Sequence) -> bool:
++        """GistKV admission. Gist streams need a free gist slot. With reservation, a stream
++        is admitted only if the pool can hold every running stream's MAXIMUM footprint
++        plus its own, so decode never has to preempt (bounded streams have a small, exact
++        maximum: sink + window + 1 blocks)."""
++        if self.gist_enabled and seq.gist_eligible and not self._free_gist_slots:
++            return False
++        if self.reserve:
++            outstanding = sum(max(0, self._max_blocks(r) - len(r.block_table)) for r in self.running)
++            return len(self.block_manager.free_block_ids) - outstanding >= self._max_blocks(seq)
++        return True
++
++    def _release_gist(self, seq: Sequence):
++        if seq.gist_slot >= 0:
++            self._free_gist_slots.append(seq.gist_slot)
++            seq.gist_slot = -1
++        seq.gist_pending.clear()
+ 
+     def is_finished(self):
+         return not self.waiting and not self.running
+@@ -94,6 +123,7 @@ class Scheduler:
+         except KeyError:
+             return
+ 
++        self._release_gist(seq)
+         self.block_manager.deallocate(seq)
+         was_running = seq.status == SequenceStatus.RUNNING
+         if seq.status == SequenceStatus.RUNNING:
+@@ -115,13 +145,16 @@ class Scheduler:
+             if not self.waiting or num_seqs >= self.max_num_seqs:
+                 break
+             seq = self.waiting.popleft()
+-            if num_batched_tokens + len(seq) > self.max_num_batched_tokens or not self.block_manager.can_allocate(seq):
++            if (num_batched_tokens + len(seq) > self.max_num_batched_tokens or not self.block_manager.can_allocate(seq)
++                    or not self._admissible(seq)):
+                 self.waiting.appendleft(seq)
+                 break
+             if self.callbacks is not None and not self.callbacks.can_schedule(self._running_adapter_ids(), seq):
+                 deferred_waiting.append(seq)
+                 continue
+             self.block_manager.allocate(seq)
++            if self.gist_enabled and seq.gist_eligible:
++                seq.gist_slot = self._free_gist_slots.pop()   # reset by the runner at prefill
+             seq.status = SequenceStatus.RUNNING
+             self.running.append(seq)
+             if self.callbacks is not None:
+@@ -159,11 +192,20 @@ class Scheduler:
+             used = len(bm.used_block_ids)
+             self._peak_used = max(getattr(self, "_peak_used", 0), used)
+             print(f"[blocks] running={len(scheduled_seqs)} used={used}/{total} "
+-                  f"peak={self._peak_used} maxconc~{total // max(1, self._peak_used // max(1, len(scheduled_seqs)))}",
++                  f"peak={self._peak_used} maxconc~{total // max(1, self._peak_used // max(1, len(scheduled_seqs)))} "
++                  f"preemptions={self.num_preemptions}",
+                   flush=True)
+         return scheduled_seqs, False
+ 
+     def preempt(self, seq: Sequence):
++        # GistKV: a preempted bounded stream is re-prefilled over its WHOLE history later
++        # (full attention, all blocks); its gist slot is released and rebuilt from the
++        # re-prefilled KV as blocks are evicted again. GISTKV_RESERVE=1 avoids this path.
++        self.num_preemptions += 1
++        if os.environ.get("GISTKV_STATS_FILE"):      # lets benchmarks count preemptions across processes
++            with open(os.environ["GISTKV_STATS_FILE"], "a") as f:
++                f.write(f"preempt {seq.seq_id} len={len(seq)}\n")
++        self._release_gist(seq)
+         seq.status = SequenceStatus.WAITING
+         self.block_manager.deallocate(seq)
+         self.waiting.appendleft(seq)
+@@ -172,6 +214,7 @@ class Scheduler:
+ 
+     def finish(self, seq: Sequence):
+         seq.status = SequenceStatus.FINISHED
++        self._release_gist(seq)
+         self.block_manager.deallocate(seq)
+         self.running.remove(seq)
+         self._id_to_seq.pop(seq.seq_id)
+diff --git a/nanovllm_voxcpm/engine/sequence.py b/nanovllm_voxcpm/engine/sequence.py
+index 92a9a87..dd7206d 100644
+--- a/nanovllm_voxcpm/engine/sequence.py
++++ b/nanovllm_voxcpm/engine/sequence.py
+@@ -97,6 +97,14 @@ class Sequence(Generic[PlayloadType]):
+         # sink_blocks: pinned prefix blocks; window_blocks: retained trailing blocks.
+         self.sink_blocks = 0
+         self.window_blocks = 0
++        # GistKV gist (GISTKV_GIST_CKPT): slot in the runner's GistPool (-1 = none) and the
++        # blocks evicted while building this step, folded by the runner before the forward.
++        self.gist_eligible = False
++        self.gist_slot = -1
++        self.gist_pending: list[int] = []
++        # GistKV admission reservation (GISTKV_RESERVE=1): the most blocks this sequence can
++        # ever hold (0 = unknown -> reserve only what it holds now).
++        self.max_blocks = 0
+ 
+     def __len__(self):
+         return self.num_tokens
+diff --git a/nanovllm_voxcpm/layers/attention.py b/nanovllm_voxcpm/layers/attention.py
+index aa0a7bc..a04ff63 100644
+--- a/nanovllm_voxcpm/layers/attention.py
++++ b/nanovllm_voxcpm/layers/attention.py
+@@ -64,6 +64,8 @@ class Attention(nn.Module):
+         self.num_kv_heads = num_kv_heads
+         self.k_cache = self.v_cache = torch.tensor([])
+         self.is_causal = is_causal
++        self.gist = None        # GistKV: set by GistPool (engine/gist_pool.py)
++        self.gist_idx = -1
+ 
+     def forward(self, q: torch.Tensor, k: torch.Tensor, v: torch.Tensor):
+         if self.is_causal:
+@@ -96,6 +98,8 @@ class Attention(nn.Module):
+                     softmax_scale=self.scale,
+                     causal=True,
+                 )
++                if self.gist is not None and context.gist_slots is not None:
++                    o = o + self.gist.read(self.gist_idx, q, context.gist_slots).unsqueeze(1)
+         else:
+             # non causal attention, no kvcache required
+             o = flash_attn_func(q, k, v, softmax_scale=self.scale, causal=False)
+diff --git a/nanovllm_voxcpm/models/voxcpm2/engine.py b/nanovllm_voxcpm/models/voxcpm2/engine.py
+index a24f9de..b640324 100644
+--- a/nanovllm_voxcpm/models/voxcpm2/engine.py
++++ b/nanovllm_voxcpm/models/voxcpm2/engine.py
+@@ -63,8 +63,10 @@ class VoxCPM2Engine(LLMEngineBase):
+                     padding_decode=seq.custom_payload.decode_pad,
+                 ),
+                 adapter_id=seq.adapter_id,
++                gist_slot=seq.gist_slot,
+             )
+ 
++        folds, seq.gist_pending = seq.gist_pending, []   # GistKV: blocks evicted for this step
+         return RunnerTask(
+             seq.block_table,
+             len(seq),
+@@ -79,6 +81,8 @@ class VoxCPM2Engine(LLMEngineBase):
+                 padding_decode=seq.custom_payload.decode_pad,
+             ),
+             adapter_id=seq.adapter_id,
++            gist_slot=seq.gist_slot,
++            gist_fold_blocks=folds,
+         )
+ 
+     def postprocess_seq(self, seq: Sequence[VoxCPM2SeqPayload], outputs: dict, is_prefill: bool):
+@@ -203,6 +207,10 @@ class VoxCPM2Engine(LLMEngineBase):
+         if _win > 0:
+             seq.sink_blocks = (prompt_len + self.block_size - 1) // self.block_size
+             seq.window_blocks = (_win + self.block_size - 1) // self.block_size
++            seq.gist_eligible = True   # used only when GISTKV_GIST_CKPT is set
++        # GistKV reservation (GISTKV_RESERVE=1): the most blocks this stream can ever hold.
++        _total_blocks = (total_len_upper_bound + self.block_size - 1) // self.block_size
++        seq.max_blocks = (min(_total_blocks, seq.sink_blocks + seq.window_blocks + 1) if _win > 0 else _total_blocks)
+ 
+         self.add_sequence(seq)
+ 
+diff --git a/nanovllm_voxcpm/utils/context.py b/nanovllm_voxcpm/utils/context.py
+index e8b1052..0b97bc3 100644
+--- a/nanovllm_voxcpm/utils/context.py
++++ b/nanovllm_voxcpm/utils/context.py
+@@ -16,6 +16,7 @@ class Context:
+     slot_mapping: torch.Tensor | None = None
+     context_lens: torch.Tensor | None = None
+     block_tables: torch.Tensor | None = None
++    gist_slots: torch.Tensor | None = None   # GistKV: per-row GistPool slot (decode only)
+ 
+ 
+ @dataclass
+@@ -56,6 +57,7 @@ def set_context(
+     slot_mapping=None,
+     context_lens=None,
+     block_tables=None,
++    gist_slots=None,
+ ):
+     global _CONTEXT
+     _CONTEXT = Context(
+@@ -67,6 +69,7 @@ def set_context(
+         slot_mapping,
+         context_lens,
+         block_tables,
++        gist_slots,
+     )
+ 
+ 

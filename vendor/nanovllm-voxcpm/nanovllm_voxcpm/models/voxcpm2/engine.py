@@ -63,8 +63,10 @@ class VoxCPM2Engine(LLMEngineBase):
                     padding_decode=seq.custom_payload.decode_pad,
                 ),
                 adapter_id=seq.adapter_id,
+                gist_slot=seq.gist_slot,
             )
 
+        folds, seq.gist_pending = seq.gist_pending, []   # GistKV: blocks evicted for this step
         return RunnerTask(
             seq.block_table,
             len(seq),
@@ -79,6 +81,8 @@ class VoxCPM2Engine(LLMEngineBase):
                 padding_decode=seq.custom_payload.decode_pad,
             ),
             adapter_id=seq.adapter_id,
+            gist_slot=seq.gist_slot,
+            gist_fold_blocks=folds,
         )
 
     def postprocess_seq(self, seq: Sequence[VoxCPM2SeqPayload], outputs: dict, is_prefill: bool):
@@ -203,6 +207,10 @@ class VoxCPM2Engine(LLMEngineBase):
         if _win > 0:
             seq.sink_blocks = (prompt_len + self.block_size - 1) // self.block_size
             seq.window_blocks = (_win + self.block_size - 1) // self.block_size
+            seq.gist_eligible = True   # used only when GISTKV_GIST_CKPT is set
+        # GistKV reservation (GISTKV_RESERVE=1): the most blocks this stream can ever hold.
+        _total_blocks = (total_len_upper_bound + self.block_size - 1) // self.block_size
+        seq.max_blocks = (min(_total_blocks, seq.sink_blocks + seq.window_blocks + 1) if _win > 0 else _total_blocks)
 
         self.add_sequence(seq)
 

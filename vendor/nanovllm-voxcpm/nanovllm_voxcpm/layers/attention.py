@@ -64,6 +64,8 @@ class Attention(nn.Module):
         self.num_kv_heads = num_kv_heads
         self.k_cache = self.v_cache = torch.tensor([])
         self.is_causal = is_causal
+        self.gist = None        # GistKV: set by GistPool (engine/gist_pool.py)
+        self.gist_idx = -1
 
     def forward(self, q: torch.Tensor, k: torch.Tensor, v: torch.Tensor):
         if self.is_causal:
@@ -96,6 +98,8 @@ class Attention(nn.Module):
                     softmax_scale=self.scale,
                     causal=True,
                 )
+                if self.gist is not None and context.gist_slots is not None:
+                    o = o + self.gist.read(self.gist_idx, q, context.gist_slots).unsqueeze(1)
         else:
             # non causal attention, no kvcache required
             o = flash_attn_func(q, k, v, softmax_scale=self.scale, causal=False)

@@ -197,6 +197,8 @@ class BlockManager:
         keep = seq.sink_blocks + seq.window_blocks
         while len(seq.block_table) > keep:
             block_id = seq.block_table.pop(seq.sink_blocks)  # oldest non-sink block
+            if seq.gist_slot >= 0:
+                seq.gist_pending.append(block_id)            # folded by the runner before reuse
             block = self.blocks[block_id]
             if block.hash != -1 and self.hash_to_block_id.get(block.hash) == block_id:
                 del self.hash_to_block_id[block.hash]

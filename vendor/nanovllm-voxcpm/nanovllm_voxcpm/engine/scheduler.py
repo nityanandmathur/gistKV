@@ -60,6 +60,7 @@ returned sequences via the model runner. Model-specific postprocessing sets
 :meth:`Scheduler.finish` to deallocate KV resources and remove the request.
 """
 
+import os
 from collections import deque
 
 from nanovllm_voxcpm.config import Config
@@ -77,6 +78,34 @@ class Scheduler:
         self.callbacks = callbacks
 
         self._id_to_seq: dict[str, Sequence] = {}
+        # GistKV: gist slots (GISTKV_GIST_CKPT), admission reservation (GISTKV_RESERVE=1).
+        from nanovllm_voxcpm.engine.gist_pool import gist_enabled, num_gist_slots
+        self.gist_enabled = gist_enabled()
+        self._free_gist_slots = list(range(num_gist_slots(config.max_num_seqs) - 1, -1, -1)) if self.gist_enabled else []
+        self.reserve = os.environ.get("GISTKV_RESERVE", "0") == "1"
+        self.num_preemptions = 0
+
+    @staticmethod
+    def _max_blocks(seq: Sequence) -> int:
+        return seq.max_blocks if seq.max_blocks > 0 else max(seq.num_blocks, len(seq.block_table))
+
+    def _admissible(self, seq: Sequence) -> bool:
+        """GistKV admission. Gist streams need a free gist slot. With reservation, a stream
+        is admitted only if the pool can hold every running stream's MAXIMUM footprint
+        plus its own, so decode never has to preempt (bounded streams have a small, exact
+        maximum: sink + window + 1 blocks)."""
+        if self.gist_enabled and seq.gist_eligible and not self._free_gist_slots:
+            return False
+        if self.reserve:
+            outstanding = sum(max(0, self._max_blocks(r) - len(r.block_table)) for r in self.running)
+            return len(self.block_manager.free_block_ids) - outstanding >= self._max_blocks(seq)
+        return True
+
+    def _release_gist(self, seq: Sequence):
+        if seq.gist_slot >= 0:
+            self._free_gist_slots.append(seq.gist_slot)
+            seq.gist_slot = -1
+        seq.gist_pending.clear()
 
     def is_finished(self):
         return not self.waiting and not self.running
@@ -94,6 +123,7 @@ class Scheduler:
         except KeyError:
             return
 
+        self._release_gist(seq)
         self.block_manager.deallocate(seq)
         was_running = seq.status == SequenceStatus.RUNNING
         if seq.status == SequenceStatus.RUNNING:
@@ -115,13 +145,16 @@ class Scheduler:
             if not self.waiting or num_seqs >= self.max_num_seqs:
                 break
             seq = self.waiting.popleft()
-            if num_batched_tokens + len(seq) > self.max_num_batched_tokens or not self.block_manager.can_allocate(seq):
+            if (num_batched_tokens + len(seq) > self.max_num_batched_tokens or not self.block_manager.can_allocate(seq)
+                    or not self._admissible(seq)):
                 self.waiting.appendleft(seq)
                 break
             if self.callbacks is not None and not self.callbacks.can_schedule(self._running_adapter_ids(), seq):
                 deferred_waiting.append(seq)
                 continue
             self.block_manager.allocate(seq)
+            if self.gist_enabled and seq.gist_eligible:
+                seq.gist_slot = self._free_gist_slots.pop()   # reset by the runner at prefill
             seq.status = SequenceStatus.RUNNING
             self.running.append(seq)
             if self.callbacks is not None:
@@ -159,11 +192,20 @@ class Scheduler:
             used = len(bm.used_block_ids)
             self._peak_used = max(getattr(self, "_peak_used", 0), used)
             print(f"[blocks] running={len(scheduled_seqs)} used={used}/{total} "
-                  f"peak={self._peak_used} maxconc~{total // max(1, self._peak_used // max(1, len(scheduled_seqs)))}",
+                  f"peak={self._peak_used} maxconc~{total // max(1, self._peak_used // max(1, len(scheduled_seqs)))} "
+                  f"preemptions={self.num_preemptions}",
                   flush=True)
         return scheduled_seqs, False
 
     def preempt(self, seq: Sequence):
+        # GistKV: a preempted bounded stream is re-prefilled over its WHOLE history later
+        # (full attention, all blocks); its gist slot is released and rebuilt from the
+        # re-prefilled KV as blocks are evicted again. GISTKV_RESERVE=1 avoids this path.
+        self.num_preemptions += 1
+        if os.environ.get("GISTKV_STATS_FILE"):      # lets benchmarks count preemptions across processes
+            with open(os.environ["GISTKV_STATS_FILE"], "a") as f:
+                f.write(f"preempt {seq.seq_id} len={len(seq)}\n")
+        self._release_gist(seq)
         seq.status = SequenceStatus.WAITING
         self.block_manager.deallocate(seq)
         self.waiting.appendleft(seq)
@@ -172,6 +214,7 @@ class Scheduler:
 
     def finish(self, seq: Sequence):
         seq.status = SequenceStatus.FINISHED
+        self._release_gist(seq)
         self.block_manager.deallocate(seq)
         self.running.remove(seq)
         self._id_to_seq.pop(seq.seq_id)
