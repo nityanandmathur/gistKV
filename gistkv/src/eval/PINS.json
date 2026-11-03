@@ -24,5 +24,13 @@
     "kind": "MOS proxy (EVALS permits a pinned MOS-predictor proxy)",
     "non_matching_reference": "self",
     "note": "SQUIM_SUBJECTIVE predicts a subjective MOS from a signal + a non-matching clean reference (NMR). The harness API takes no reference argument, so each segment is scored with itself as its own NMR. Documented deviation: DNSMOS/SIGMOS not used; SQUIM_SUBJECTIVE self-NMR is the pinned proxy."
+  },
+  "utmos": {
+    "backend": "torch.hub",
+    "repo": "tarepan/SpeechMOS:v1.2.0",
+    "entry": "utmos22_strong",
+    "sample_rate": 16000,
+    "segment_s": 10,
+    "note": "UTMOS22 strong learner (SpeechMOS). Trained on short utterances, so long audio is scored per 10 s chunk and averaged. Pinned by repo tag; first use downloads weights (needs network)."
   }
 }

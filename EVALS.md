@@ -87,3 +87,36 @@ band at 5 min while the 10s point is fully in-band.
 - Every figure from a script; every table from metrics.json.
 - Report per-arm sample audio (fixed 6 items) in results/<run>/samples/.
 - Negative results reported with the same completeness as positive ones.
+
+## P5 statistics (VoxCPM2 paper protocol, added 2026-11-03)
+
+Used by `gistkv/src/eval/stats.py`, `runaway.py`, `utmos.py`, `listening.py` and
+`gistkv/scripts/p5_*`. Pre-registered here before any P5 run.
+
+- **Unit of evidence:** one generation = (arm, item, seed). Every arm runs the same
+  items × seeds (`p5_summarize.py` prints a coverage report; unmatched pairs are
+  listed, never silently dropped). Primary set: the full 40-item long set, 3 seeds
+  per item (120 generations per arm). Generation seed = `seed_for(item_id) + seed`.
+- **Confidence intervals:** 95% percentile CI from a 2,000-resample **cluster
+  bootstrap over items** (all seeds of a resampled item are kept). With a single
+  item the CI falls back to i.i.d. resampling of generations and is labeled so.
+- **Headline WER statistics:** mean, median and **p90** WER per arm, each with CI.
+- **Runaway rate:** fraction of generations that hit the `max_len` cap **or** have
+  WER > 0.5. Reported with CI. (v1's "dur ≥ 415 s" rule is the cap case of this.)
+- **Failure class** (diagnostic, `runaway.classify_failure`): `cap_hit` → `loop`
+  (ASR-hypothesis 4-gram repetition rate > 0.30) → `drift` (WER > 0.5) → `ok`.
+- **Paired comparison:** for arms A, B, delta = B − A on generations matched by
+  (item, seed); mean delta with item-cluster CI, fraction of pairs where B is
+  better, exact two-sided sign test (ties excluded).
+- **Length guard:** optional `max_len = ceil(ratio × expected patches)`, expected
+  patches = words / words_per_s × patches_per_s (words_per_s measured from the
+  full-attention arm's median). Reported as its own arm, never mixed in silently.
+- **UTMOS:** pinned SpeechMOS `utmos22_strong` (PINS.json["utmos"]), per 10 s chunk,
+  averaged; per-chunk curve kept for drift plots.
+- **CMOS (human):** blinded A/B on 20 s excerpts centred at 75% of each clip,
+  −3..+3 scale (positive = right better), side randomized per pair; CMOS of B over
+  A with pair-cluster CI + sign test. Target: 30 items × 10 raters per comparison.
+- **Pass bands for "gist tames the tail" (v2):** gist arm runaway rate ≤ full's
+  (CI overlap allowed) **and** paired mean ΔWER(gist − same-window bounded) < 0
+  with CI excluding 0. "Matches full" = paired ΔWER(gist − full) CI includes 0
+  and upper bound ≤ +0.02.

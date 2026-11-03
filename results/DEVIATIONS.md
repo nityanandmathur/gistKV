@@ -70,3 +70,15 @@ One line + reason each.
 - **2026-07-11 — spksim (WavLM x-vector) needs a minimum segment length.** It
   crashes on very short audio ("kernel size 5 > input 3"); longcheck_eval guards it
   (→ NaN). The shared `spksim.py` should apply the same guard for the final grid.
+
+- **2026-11-03 — P5 protocol added to EVALS.md (before any P5 run).** New, pre-registered:
+  item-cluster bootstrap CIs, p90 WER, runaway rate (cap or WER > 0.5), failure classes,
+  paired (item, seed) deltas, optional length guard, UTMOS (pinned), CMOS kit and the
+  v2 "gist tames the tail" pass bands. Reason: the v1/v2 frontier tables used one long
+  item and n=4–8 with run-to-run swings larger than the effects (e.g. W1024 0.519 vs
+  0.675 in two runs), so claims need CIs on a multi-item set.
+
+- **2026-11-03 — Server gist state is fp32.** The plain-PyTorch decode gist (GistState)
+  accumulates S/z in the backbone dtype (bf16). The nanovllm gist pool accumulates in
+  fp32 (4.7 MB/stream on VoxCPM2, vs ~2.4 MB in bf16). Applied to every server gist
+  run; per-stream gist bytes are reported from the pool, not projected.
