@@ -104,3 +104,41 @@ def conditioning_forward(model, text_tokens, text_mask, audio_feats, audio_mask)
     residual_hidden = torch.cat((torch.zeros_like(residual_outputs[:, 0:1, :]), residual_outputs[:, :-1, :]), dim=1)
 
     return model.lm_to_dit_proj(lm_hidden) + model.res_to_dit_proj(residual_hidden)
+
+
+def conditioning_forward_v2(model, text_tokens, text_mask, audio_feats, audio_mask):
+    """VoxCPM2 counterpart of conditioning_forward: replicates VoxCPM2Model.forward up to
+    `dit_hidden` ([B, T, 2*h_dit]). v2 differs from v1 in two places: the residual LM
+    input is fusion_concat_proj([enc_out, feat_embed]) and the two DiT projections are
+    CONCATENATED, not summed. Verified against model.forward by
+    gistkv/tests/gpu/test_v2_gist_gpu.py::test_conditioning_forward_v2_matches_model."""
+    dtype = model._dtype()
+    text_tokens = text_tokens.to(model.device, dtype=torch.long)
+    text_mask = text_mask.to(model.device, dtype=dtype)
+    audio_feats = audio_feats.to(model.device, dtype=dtype)
+    audio_mask = audio_mask.to(model.device, dtype=dtype)
+
+    feat_embed = model.enc_to_lm_proj(model.feat_encoder(audio_feats))
+    scale_emb = getattr(model.config.lm_config, "scale_emb", 1.0)
+    if not getattr(model.config.lm_config, "use_mup", False):
+        scale_emb = 1.0
+    text_embed = model.base_lm.embed_tokens(text_tokens) * scale_emb
+    combined = text_mask.unsqueeze(-1) * text_embed + audio_mask.unsqueeze(-1) * feat_embed
+
+    enc_outputs, _ = model.base_lm(inputs_embeds=combined, is_causal=True)
+    enc_outputs = enc_outputs.to(dtype)
+    enc_outputs = model.fsq_layer(enc_outputs) * audio_mask.unsqueeze(-1) + enc_outputs * text_mask.unsqueeze(-1)
+    lm_hidden = torch.cat((torch.zeros_like(enc_outputs[:, 0:1, :]), enc_outputs[:, :-1, :]), dim=1)
+
+    residual_inputs = model.fusion_concat_proj(torch.cat((enc_outputs, audio_mask.unsqueeze(-1) * feat_embed), dim=-1))
+    residual_outputs, _ = model.residual_lm(inputs_embeds=residual_inputs, is_causal=True)
+    residual_outputs = residual_outputs.to(dtype)
+    residual_hidden = torch.cat((torch.zeros_like(residual_outputs[:, 0:1, :]), residual_outputs[:, :-1, :]), dim=1)
+
+    return torch.cat((model.lm_to_dit_proj(lm_hidden), model.res_to_dit_proj(residual_hidden)), dim=-1)
+
+
+def conditioning_forward_auto(model, *args):
+    """v2 models have fusion_concat_proj; v1 models do not."""
+    fn = conditioning_forward_v2 if hasattr(model, "fusion_concat_proj") else conditioning_forward
+    return fn(model, *args)

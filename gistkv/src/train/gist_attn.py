@@ -100,6 +100,30 @@ def build_gist_masks(text_mask, window, gamma=None):
     win = (causal.view(1, L, L) & (recent.view(1, L, L) | sink)).unsqueeze(1)
     audio = (~text_mask.bool())[0].view(1, L)
     ev = (causal & (idx.view(1, L) <= (idx.view(L, 1) - window)) & audio)          # [L,L] bool
+    return _finish_masks(win, ev, idx, L)
+
+
+def build_block_gist_masks(text_mask, window, block_size):
+    """Block-granular masks matching the nanovllm server (BlockManager.evict_middle):
+    the sink is the prompt rounded UP to a block (generated tokens sharing the last
+    prompt block are pinned), and query i keeps the ceil(window/block_size) most recent
+    blocks including its own. Same outputs as build_gist_masks. Assumes one prompt
+    layout for the batch (B=1 in training)."""
+    B, L = text_mask.shape
+    dev = text_mask.device
+    idx = torch.arange(L, device=dev)
+    tm = text_mask[0].bool()
+    S = int((~tm).nonzero()[0]) if (~tm).any() else L          # prompt length = first audio position
+    sink_end = -(-S // block_size) * block_size
+    wb = -(-window // block_size)
+    causal = idx.view(L, 1) >= idx.view(1, L)
+    keep = causal & ((idx.view(1, L) < sink_end) | (idx.view(1, L) // block_size > idx.view(L, 1) // block_size - wb))
+    win = keep.view(1, 1, L, L).expand(B, 1, L, L)
+    ev = causal & ~keep & (~tm).view(1, L)
+    return _finish_masks(win, ev, idx, L)
+
+
+def _finish_masks(win, ev, idx, L):
     if MODE == "landmark":
         return win, ev.view(1, 1, L, L)
     dist = (idx.view(L, 1) - idx.view(1, L)).clamp(min=0).float()

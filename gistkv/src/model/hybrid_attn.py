@@ -14,6 +14,7 @@ import torch.nn.functional as F
 
 from voxcpm.modules.minicpm4.model import apply_rotary_pos_emb
 from ..cache.manager import ThreeRegionCache, region_decode_step, CounterCache
+from ..cache.scored import ScoredCache, scored_decode_step
 
 
 def _hybrid_prefill(self, hidden_states, position_emb, is_causal):
@@ -43,19 +44,34 @@ def _hybrid_step(self, hidden_states, position_emb, position_id, kv_cache):
     k = self.k_proj(hidden_states).view(bsz, 1, self.num_key_value_heads, self.head_dim).transpose(1, 2)
     v = self.v_proj(hidden_states).view(bsz, 1, self.num_key_value_heads, self.head_dim).transpose(1, 2)
 
-    out = region_decode_step(self._region_cache, q, k, v, self._rope_emb)  # [B,Hq,1,d]
+    step = scored_decode_step if isinstance(self._region_cache, ScoredCache) else region_decode_step
+    out = step(self._region_cache, q, k, v, self._rope_emb)  # [B,Hq,1,d]
     out = out.transpose(1, 2).contiguous().reshape(bsz, self.num_heads * self.head_dim)
     return self.o_proj(out)
 
 
-def install_hybrid_cache(minicpm_model, window, mode="sink_window", position_mode="compact", evict_factory=None):
+def install_hybrid_cache(minicpm_model, window, mode="sink_window", position_mode="compact", evict_factory=None,
+                         head_windows=None, policy="h2o", recent=None, **cache_kw):
     """Patch one MiniCPMModel in place. `evict_factory(attn) -> callback` lets P2
-    attach a per-layer gist-fold hook to each layer's cache."""
+    attach a per-layer gist-fold hook to each layer's cache.
+
+    mode "scored": H2O/TOVA baseline (ScoredCache, budget = window; `policy`, `recent`).
+    head_windows: per-layer list of per-KV-head windows (window := max over the layer).
+    cache_kw: block_size, kv_quant, quant_group, text_evict -> ThreeRegionCache."""
     rope_emb = minicpm_model.rope_emb  # None for a no-RoPE backbone (VoxCPM2 residual_lm)
-    for layer in minicpm_model.layers:
+    if head_windows is not None:
+        assert len(head_windows) == len(minicpm_model.layers), "one head-window list per layer"
+    for i, layer in enumerate(minicpm_model.layers):
         attn = layer.self_attn
         cb = evict_factory(attn) if evict_factory is not None else None
-        attn._region_cache = ThreeRegionCache(window=window, mode=mode, position_mode=position_mode, evict_callback=cb)
+        if mode == "scored":
+            assert not cache_kw and head_windows is None, "scored mode takes only policy/recent"
+            attn._region_cache = ScoredCache(budget=window, policy=policy, recent=recent)
+        else:
+            hw = None if head_windows is None else head_windows[i]
+            attn._region_cache = ThreeRegionCache(window=window if hw is None else max(hw), mode=mode,
+                                                  position_mode=position_mode, evict_callback=cb,
+                                                  head_windows=hw, **cache_kw)
         attn._rope_emb = rope_emb
         attn.forward = types.MethodType(_hybrid_prefill, attn)
         attn.forward_step = types.MethodType(_hybrid_step, attn)
@@ -74,13 +90,26 @@ def reset_hybrid_caches(minicpm_model):
 
 
 def install_on_voxcpm(tts_model, window, mode="sink_window", position_mode="compact",
-                     window_residual=None, evict_factory=None):
-    """Install the hybrid cache on both VoxCPM backbones."""
-    install_hybrid_cache(tts_model.base_lm, window, mode, position_mode, evict_factory)
+                     window_residual=None, evict_factory=None, head_windows=None, text_probe_layer=None,
+                     **cache_kw):
+    """Install the hybrid cache on both VoxCPM backbones.
+
+    head_windows: {"base_lm": [[w per kv head] per layer], "residual_lm": [...]}.
+    cache_kw (block_size, kv_quant, quant_group, text_evict, policy, recent) apply to both.
+    With text_evict, base_lm layer `text_probe_layer` (default: middle) estimates progress."""
+    hw = head_windows or {}
+    install_hybrid_cache(tts_model.base_lm, window, mode, position_mode, evict_factory,
+                         head_windows=hw.get("base_lm"), **cache_kw)
     install_hybrid_cache(tts_model.residual_lm, window if window_residual is None else window_residual,
-                         mode, position_mode, evict_factory)
+                         mode, position_mode, evict_factory, head_windows=hw.get("residual_lm"), **cache_kw)
+    if cache_kw.get("text_evict") is not None:
+        layers = tts_model.base_lm.layers
+        probe = len(layers) // 2 if text_probe_layer is None else text_probe_layer
+        layers[0].self_attn._region_cache.text_commit = True
+        layers[probe].self_attn._region_cache.text_probe = True
     tts_model._gistkv_installed = {"window": window, "mode": mode, "position_mode": position_mode,
-                                   "window_residual": window_residual}
+                                   "window_residual": window_residual,
+                                   **{k: v for k, v in cache_kw.items() if k != "text_evict"}}
     return tts_model
 
 
@@ -115,8 +144,17 @@ def cache_occupancy_bytes(tts_model, dtype_bytes=2):
     total = 0
     for lm in (tts_model.base_lm, tts_model.residual_lm):
         for layer in lm.layers:
-            c = layer.self_attn._region_cache
-            # per position: k + v, each n_kv_heads * head_dim
-            per_pos = 2 * c.sink_k.size(1) * c.sink_k.size(3) * dtype_bytes if c.sink_k is not None else 0
-            total += per_pos * c.occupied
+            # per position: k + v, each n_kv_heads * head_dim (quant / per-head aware)
+            total += layer.self_attn._region_cache.occupied_bytes(dtype_bytes)
+    return total
+
+
+def gist_state_bytes(tts_model):
+    """Bytes of the attached decode gist states (S + z per layer), 0 if none."""
+    total = 0
+    for lm in (tts_model.base_lm, tts_model.residual_lm):
+        for layer in lm.layers:
+            g = layer.self_attn._region_cache.gist
+            if g is not None and g.S is not None:
+                total += g.S.numel() * g.S.element_size() + g.z.numel() * g.z.element_size()
     return total
